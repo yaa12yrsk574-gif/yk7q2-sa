@@ -1,0 +1,61 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>ASHURA / EYE 03</title><style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#25292e;color:#eae6de;font:13px system-ui;touch-action:none}canvas{position:fixed;inset:0;display:block;touch-action:none}header,nav,#status{position:fixed;z-index:1}header{top:calc(12px + env(safe-area-inset-top));left:14px;right:14px;display:flex;justify-content:space-between;pointer-events:none}header b{letter-spacing:1.2px}small{display:block;color:#abb2ba;margin-top:5px}nav{bottom:calc(12px + env(safe-area-inset-bottom));left:8px;right:8px;display:flex;justify-content:center;gap:5px;flex-wrap:wrap}button{background:#343a42;color:#eee;border:1px solid #555b64;border-radius:8px;padding:10px 12px;font:12px system-ui;touch-action:manipulation}button.on{background:#dcd6c9;color:#222}#status{inset:0;display:grid;place-items:center;pointer-events:none}</style></head><body><header><div><b>ASHURA / EYE 03</b><small>ランドマーク直指定・ローポリ</small></div><span id="count"></span></header><nav><button data-a="0" class="on">正面</button><button data-a="0.7854">斜め</button><button data-a="1.5708">側面</button><button id="flat" class="on">面表示</button><button id="wire">メッシュ</button><button id="obj">OBJ</button></nav><div id="status">生成中</div><script src="../vendor/three.min.js"></script><script>
+function makeHead(){
+ // Half-face landmarks, from midline to temple. Coordinates are x,y,z.
+ // Each row follows an anatomical feature, not an angular sampling.
+ const R=[
+ [[0,-.86,.41],[.075,-.86,.40],[.14,-.84,.35],[.20,-.81,.25],[.25,-.77,.02]],
+ [[0,-.72,.53],[.13,-.72,.51],[.25,-.69,.43],[.37,-.63,.26],[.47,-.55,-.01]],
+ [[0,-.51,.56],[.16,-.51,.53],[.32,-.49,.46],[.47,-.45,.32],[.60,-.39,-.015]],
+ [[0,-.42,.575],[.175,-.43,.53],[.34,-.42,.47],[.50,-.38,.34],[.64,-.31,-.025]],
+ [[0,-.29,.60],[.15,-.30,.55],[.35,-.29,.49],[.53,-.25,.36],[.67,-.22,-.035]],
+ [[0,-.16,.70],[.205,-.002,.535],[.37,-.038,.49],[.555,.047,.39],[.70,-.12,-.035]],
+ [[0,.055,.615],[.126,.072,.56],[.37,.12,.50],[.625,.135,.345],[.72,.12,-.045]],
+ [[0,.23,.59],[.207,.185,.55],[.365,.245,.51],[.555,.205,.41],[.73,.29,-.045]],
+ [[0,.39,.60],[.18,.395,.575],[.37,.41,.54],[.56,.40,.39],[.72,.46,-.045]],
+ [[0,.73,.55],[.19,.75,.53],[.36,.74,.48],[.52,.70,.32],[.65,.68,-.045]],
+ [[0,.99,.25],[.13,.995,.23],[.25,.985,.19],[.35,.96,.11],[.43,.93,-.045]]
+ ];
+ const back=[[-.78,.23,.20],[-.59,.43,.36],[-.42,.55,.47],[-.32,.60,.52],[-.22,.64,.56],[-.12,.66,.59],[.12,.69,.64],[.29,.70,.66],[.46,.69,.65],[.68,.61,.57],[.93,.40,.33]];
+ const V=[],F=[],group=[],add=p=>{let i=V.length/3;V.push(...p);return i;};
+ const tri=(a,b,c,flip=false)=>F.push(a,flip?c:b,flip?b:c);
+ const quad=(a,b,c,d,flip=false)=>{tri(a,b,c,flip);tri(a,c,d,flip);};
+ const rows=R.map((r,j)=>{
+  const neg=r.slice(1).reverse().map(([x,y,z])=>[-x,y,z]);
+  const [y,w,d]=back[j],side=r[4][2];
+  return [...neg,...r,[w*.87,y,side-d*.55],[w*.49,y,side-d*.88],[0,y,side-d],[-w*.49,y,side-d*.88],[-w*.87,y,side-d*.55]].map(add);
+ });
+ const n=rows[0].length;
+ const hole=(j,k)=>j>=5&&j<7&&((k>=5&&k<7)||(k>=1&&k<3));
+ for(let j=0;j<rows.length-1;j++)for(let k=0;k<n;k++){if(hole(j,k))continue;let l=(k+1)%n;quad(rows[j][k],rows[j][l],rows[j+1][l],rows[j+1][k]);}
+ const chin=add([0,-.90,.19]),crown=add([0,1.055,-.07]);
+ for(let k=0;k<n;k++){let l=(k+1)%n;tri(chin,rows[0][l],rows[0][k]);tri(crown,rows.at(-1)[k],rows.at(-1)[l]);}
+ const rim=[[5,5],[5,6],[5,7],[6,7],[7,7],[7,6],[7,5],[6,5]];
+ for(const sign of [1,-1]){
+  const flip=sign<0,ids=rim.map(([j,k])=>rows[j][sign>0?k:8-k]);
+  const center=[sign*.365,.114,.492];
+  // Inner eye surface is set back from the eyelid and is gently convex.
+  const inner=ids.map(i=>{let [x,y,z]=V.slice(i*3,i*3+3);return add([x*.94+center[0]*.06,y*.88+center[1]*.12,z-.025]);});
+  for(let k=0;k<8;k++){let l=(k+1)%8;quad(ids[k],ids[l],inner[l],inner[k],flip);}
+  const c=add(center);for(let k=0;k<8;k++)tri(inner[k],inner[(k+1)%8],c,flip);
+ }
+ const used=new Map(),P=[],I=F.map(i=>{if(!used.has(i)){used.set(i,P.length/3);P.push(...V.slice(i*3,i*3+3));}return used.get(i);});
+ return {V:P,F:I,group,N:8};
+}
+try{
+ const data=makeHead(),scene=new THREE.Scene(),renderer=new THREE.WebGLRenderer({antialias:true}),camera=new THREE.OrthographicCamera(-1,1,1,-1,.01,100);
+ renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.setClearColor(0x25292e);renderer.outputColorSpace=THREE.SRGBColorSpace;document.body.prepend(renderer.domElement);
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(data.V,3));geo.setIndex(data.F);geo.computeVertexNormals();
+ const mat=new THREE.MeshStandardMaterial({color:0xd4c8b7,roughness:.85,side:THREE.FrontSide,flatShading:true});scene.add(new THREE.Mesh(geo,mat));
+ scene.add(new THREE.HemisphereLight(0xf4f4ff,0x66605a,1.45));const key=new THREE.DirectionalLight(0xfff2df,2.15);key.position.set(3,5,6);scene.add(key);const rim=new THREE.DirectionalLight(0xd3e3ff,.85);rim.position.set(-4,2,-4);scene.add(rim);
+ let az=0,el=0,zoom=2.55;const p=new Map(),can=renderer.domElement;
+ function draw(){const aspect=innerWidth/innerHeight,h=Math.max(zoom,zoom*.72/aspect);camera.left=-h*aspect/2;camera.right=h*aspect/2;camera.top=h/2;camera.bottom=-h/2;camera.updateProjectionMatrix();camera.position.set(5*Math.sin(az)*Math.cos(el),.09+5*Math.sin(el),5*Math.cos(az)*Math.cos(el));camera.lookAt(0,.09,0);renderer.render(scene,camera);}
+ function resize(){renderer.setSize(innerWidth,innerHeight);draw();}addEventListener('resize',resize);
+ can.addEventListener('pointerdown',e=>{can.setPointerCapture(e.pointerId);p.set(e.pointerId,[e.clientX,e.clientY]);});
+ can.addEventListener('pointermove',e=>{if(!p.has(e.pointerId))return;const a=p.get(e.pointerId),b=[e.clientX,e.clientY];if(p.size===1){az-=(b[0]-a[0])*.009;el=Math.max(-1.2,Math.min(1.2,el+(b[1]-a[1])*.008));}else{const q=[...p].find(([id])=>id!==e.pointerId)[1],d=Math.hypot(a[0]-q[0],a[1]-q[1]),n=Math.hypot(b[0]-q[0],b[1]-q[1]);if(n>4)zoom=Math.max(.8,Math.min(5,zoom*d/n));}p.set(e.pointerId,b);draw();});for(const e of ['pointerup','pointercancel','lostpointercapture'])can.addEventListener(e,a=>p.delete(a.pointerId));can.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.8,Math.min(5,zoom*Math.exp(e.deltaY*.001)));draw();},{passive:false});
+ document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{az=Number(b.dataset.a);el=0;document.querySelectorAll('[data-a]').forEach(x=>x.classList.toggle('on',x===b));draw();});
+ document.querySelector('#flat').onclick=e=>{mat.flatShading=!mat.flatShading;mat.needsUpdate=true;e.target.classList.toggle('on',mat.flatShading);draw();};document.querySelector('#wire').onclick=e=>{mat.wireframe=!mat.wireframe;e.target.classList.toggle('on',mat.wireframe);draw();};
+ document.querySelector('#obj').onclick=()=>{let s='# ASHURA EYE 03\n';for(let i=0;i<data.V.length;i+=3)s+='v '+data.V.slice(i,i+3).join(' ')+'\n';for(let i=0;i<data.F.length;i+=3)s+='f '+data.F.slice(i,i+3).map(x=>x+1).join(' ')+'\n';const u=URL.createObjectURL(new Blob([s],{type:'text/plain'})),a=document.createElement('a');a.href=u;a.download='ashura-eye-03.obj';a.click();setTimeout(()=>URL.revokeObjectURL(u),30000);};
+ document.querySelector('#count').textContent=data.V.length/3+' 頂点';document.querySelector('#status').remove();resize();
+}catch(e){document.querySelector('#status').textContent=e.message;}
+</script></body></html>
