@@ -1,0 +1,131 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>ASHURA / FACE 07</title><style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#25292e;color:#eae6de;font:13px system-ui;touch-action:none}canvas{position:fixed;inset:0;display:block;touch-action:none}header,nav,#status{position:fixed;z-index:1}header{top:calc(12px + env(safe-area-inset-top));left:14px;right:14px;display:flex;justify-content:space-between;pointer-events:none}header b{letter-spacing:1.2px}small{display:block;color:#abb2ba;margin-top:5px}nav{bottom:calc(12px + env(safe-area-inset-bottom));left:8px;right:8px;display:flex;justify-content:center;gap:5px;flex-wrap:wrap}button{background:#343a42;color:#eee;border:1px solid #555b64;border-radius:8px;padding:10px 12px;font:12px system-ui;touch-action:manipulation}button.on{background:#dcd6c9;color:#222}#status{inset:0;display:grid;place-items:center;pointer-events:none}</style></head><body><header><div><b>ASHURA / FACE 07</b><small>特徴点と面の流れから再構築</small></div><span id="count"></span></header><nav><button data-a="0" class="on">正面</button><button data-a="0.7854">斜め45°</button><button data-a="1.5708">側面</button><button id="flat" class="on">面表示</button><button id="wire">メッシュ</button><button id="guide">構造線</button><button id="json">座標</button><button id="obj">OBJ</button></nav><div id="status">生成中</div><script src="../vendor/three.min.js"></script><script>
+function makeHead(){
+ // Coordinate correspondence: x from front, y shared, z from profile.
+ // Named landmarks define the actual mesh. No automatic horizontal slicing.
+ const H={
+ crown:[0,1.025,-.08],
+ f0:[0,.69,.57],f1:[.28,.70,.53],f2:[.49,.65,.43],f3:[.65,.54,.26],f4:[.76,.37,-.075],
+ h0:[0,.92,.27],h1:[.24,.92,.24],h2:[.43,.85,.16],h3:[.58,.77,.055],h4:[.63,.71,-.15],
+ brow0:[0,.15,.745],brow1:[.22,.17,.747],brow2:[.43,.205,.69],brow3:[.63,.145,.46],temple:[.755,-.065,.18],
+ bridge:[0,-.055,.727],orbitInner:[.12,-.095,.719],orbitNasal:[.16,-.30,.733],cheek:[.42,-.30,.65],cheekSide:[.64,-.245,.40],
+ eye0:[.183,-.105,.735],eye1:[.25,-.193,.726],eye2:[.40,-.222,.674],eye3:[.535,-.183,.582],eye4:[.605,-.075,.486],eye5:[.535,.026,.587],eye6:[.39,.064,.692],eye7:[.255,.027,.742],
+ noseTip:[0,-.302,.88],noseWing:[.105,-.343,.753],noseBase:[0,-.385,.765],phil:[0,-.49,.727],
+ cheekMed:[.185,-.475,.707],cheekLow:[.36,-.51,.625],cheekTurn:[.555,-.445,.408],
+ templeLow:[.735,-.335,.115],jawHinge:[.65,-.55,.065],jawSide:[.50,-.71,.32],jawFront:[.26,-.87,.58],chin:[0,-.985,.68],
+ lipUp:[0,-.575,.75],lipUpSide:[.105,-.578,.74],mouthCorner:[.205,-.615,.692],lipLine:[0,-.615,.727],lipLineSide:[.105,-.616,.718],lipDown:[0,-.654,.746],lipDownSide:[.105,-.651,.735],chinAbove:[0,-.767,.718],chinSide:[.178,-.748,.68],
+ skull1:[.47,.77,-.57],rear1:[0,.83,-.72],skull2:[.69,.39,-.64],rear2:[0,.43,-.91],skull3:[.70,-.065,-.655],rear3:[0,-.065,-.94],skull4:[.61,-.36,-.57],rear4:[0,-.36,-.80],skull5:[.42,-.615,-.45],rear5:[0,-.65,-.53],
+ earBackTop:[.755,-.065,-.27],earBackMid:[.73,-.31,-.31],earBackLow:[.62,-.53,-.24],
+ ear0:[.795,-.07,.085],ear1:[.84,-.245,.10],ear2:[.76,-.49,.035],ear3:[.85,-.445,-.155],ear4:[.915,-.245,-.23],ear5:[.875,-.055,-.165],
+ neck0:[0,-1.025,.195],neck1:[.18,-.96,.145],neck2:[.25,-.87,-.035],neck3:[.24,-.775,-.28],neck4:[0,-.74,-.40],
+ base0:[0,-1.49,.14],base1:[.21,-1.47,.10],base2:[.34,-1.44,-.07],base3:[.30,-1.44,-.36],base4:[0,-1.46,-.49],
+ baseCenter:[0,-1.49,-.17]
+ };
+ const patches=[];
+ const p=(...a)=>patches.push(a);
+ // Forehead from the eyebrow arc to the skull; distinct front/temple planes.
+ const brow=['brow0','brow1','brow2','brow3','temple'];
+ const fore=['f0','f1','f2','f3','f4'],top=['h0','h1','h2','h3','h4'];
+ for(let i=0;i<4;i++){p(brow[i],brow[i+1],fore[i+1],fore[i]);p(fore[i],fore[i+1],top[i+1],top[i]);p(top[i],top[i+1],'crown');}
+ // Local eyelid and orbital loop, from inner corner along lower lid.
+ const outer=['orbitInner','orbitNasal','cheek','cheekSide','temple','brow3','brow2','brow1'];
+ const eye=Array.from({length:8},(_,i)=>'eye'+i),inEye=[];
+ for(let i=0;i<8;i++){
+  const [x,y,z]=H[eye[i]],name='ocular'+i;H[name]=[x*.965+.395*.035,y*.94-.088*.06,z-.019];inEye.push(name);
+ }
+ // The convex eye surface is sculpted, not drawn. Two main planes.
+ H.ocularCenter=[.392,-.085,.716];
+ for(let i=0;i<8;i++){let k=(i+1)%8;p(outer[i],outer[k],eye[k],eye[i]);p(eye[i],eye[k],inEye[k],inEye[i]);p(inEye[i],inEye[k],'ocularCenter');}
+ // Nose wedge, philtrum, continuous cheek planes.
+ p('brow0','brow1','orbitInner','bridge');
+ p('bridge','orbitInner','orbitNasal','noseWing','noseTip');
+ p('noseTip','noseWing','noseBase');
+ p('noseBase','noseWing','cheekMed','phil');
+ p('noseWing','orbitNasal','cheekMed');
+ p('orbitNasal','cheek','cheekLow','cheekMed');
+ p('cheek','cheekSide','cheekTurn','cheekLow');
+ p('cheekSide','temple','templeLow','cheekTurn');
+ p('templeLow','jawHinge','jawSide','cheekTurn');
+ p('cheekTurn','jawSide','jawFront','cheekLow');
+ // Mouth is an actual small fold, not a line overlay.
+ p('phil','cheekMed','lipUpSide','lipUp');
+ p('cheekMed','cheekLow','mouthCorner','lipUpSide');
+ p('lipUp','lipUpSide','lipLineSide','lipLine');
+ p('lipUpSide','mouthCorner','lipLineSide');
+ p('lipLine','lipLineSide','lipDownSide','lipDown');
+ p('lipLineSide','mouthCorner','lipDownSide');
+ p('lipDown','lipDownSide','chinSide','chinAbove');
+ p('lipDownSide','mouthCorner','cheekLow','chinSide');
+ p('chinAbove','chinSide','jawFront','chin');
+ p('chinSide','cheekLow','jawFront');
+ // Side and cranium: front surface boundaries connect to explicit rear planes.
+ p('crown','h4','skull1','rear1');
+ p('h4','f4','skull2','skull1');
+ p('rear1','skull1','skull2','rear2');
+ p('f4','temple','earBackTop','skull3','skull2');
+ p('rear2','skull2','skull3','rear3');
+ p('skull3','earBackTop','earBackMid','skull4');
+ p('rear3','skull3','skull4','rear4');
+ p('skull4','earBackMid','earBackLow','skull5');
+ p('rear4','skull4','skull5','rear5');
+ p('earBackLow','jawHinge','skull5');
+ // Six points describe the ear rim; one bowl loop gives actual relief.
+ const earBoundary=['temple','templeLow','jawHinge','earBackLow','earBackMid','earBackTop'];
+ const ear=Array.from({length:6},(_,i)=>'ear'+i),earIn=[];
+ for(let i=0;i<6;i++){const [x,y,z]=H[ear[i]],name='earIn'+i;H[name]=[.765+(x-.765)*.46,-.25+(y+.25)*.59,-.085+(z+.085)*.55];earIn.push(name);}
+ H.earBowl=[.775,-.26,-.10];
+ for(let i=0;i<6;i++){let k=(i+1)%6;p(earBoundary[i],earBoundary[k],ear[k],ear[i]);p(ear[i],ear[k],earIn[k],earIn[i]);p(earIn[i],earIn[k],'earBowl');}
+ // Separate jaw-underplane and neck. Neck front starts well behind chin.
+ p('chin','jawFront','neck1','neck0');
+ p('jawFront','jawSide','neck2','neck1');
+ p('jawSide','jawHinge','neck2');
+ p('jawHinge','skull5','neck3','neck2');
+ p('skull5','rear5','neck4','neck3');
+ for(let i=0;i<4;i++){p('neck'+i,'neck'+(i+1),'base'+(i+1),'base'+i);p('base'+i,'base'+(i+1),'baseCenter');}
+ // Mirror the half design and share midline vertices exactly.
+ const V=[],names=[],P=[],idx=new Map(),id=(name,s)=>{let a=H[name],key=a[0]===0?name:name+(s>0?'_R':'_L');if(!idx.has(key)){idx.set(key,V.length/3);V.push(a[0]*s,a[1],a[2]);names.push(key);}return idx.get(key);};
+ for(const s of [1,-1])for(const face of patches){let a=face.map(k=>id(k,s));if(s<0)a.reverse();P.push(a);}
+ // Make the winding of every patch consistent by walking shared edges.
+ const edgeMap=new Map();
+ for(let i=0;i<P.length;i++)for(let j=0;j<P[i].length;j++){const a=P[i][j],b=P[i][(j+1)%P[i].length],k=Math.min(a,b)+','+Math.max(a,b);if(!edgeMap.has(k))edgeMap.set(k,[]);edgeMap.get(k).push([i,a<b?1:-1]);}
+ const bad=[...edgeMap.values()].filter(a=>a.length!==2);if(bad.length)throw Error('Open patch edges: '+bad.length);
+ const adj=P.map(()=>[]);for(const [a,b] of edgeMap.values()){adj[a[0]].push([b[0],-a[1]*b[1]]);adj[b[0]].push([a[0],-a[1]*b[1]]);}
+ const signs=P.map(()=>0);signs[0]=1;const todo=[0];for(let i=0;i<todo.length;i++){const j=todo[i];for(const [k,s] of adj[j]){if(!signs[k]){signs[k]=signs[j]*s;todo.push(k);}else if(signs[k]!==signs[j]*s)throw Error('Nonorientable');}}
+ if(todo.length!==P.length)throw Error('Disconnected patch');
+ for(let i=0;i<P.length;i++)if(signs[i]<0)P[i].reverse();
+ const at=i=>V.slice(i*3,i*3+3),sub=(a,b)=>a.map((x,k)=>x-b[k]),cross=(u,v)=>[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0);
+ // For each quadrilateral choose the diagonal that gives the more coherent
+ // pair of face normals. Pentagons are small local side/nose patches.
+ function triangulate(poly){if(poly.length===3)return [...poly];let best=null,score=-Infinity;
+ for(let j=0;j<poly.length;j++){const q=[...poly.slice(j),...poly.slice(0,j)],f=[],ns=[];let quality=Infinity;
+ for(let k=1;k<q.length-1;k++){const a=at(q[0]),b=at(q[k]),c=at(q[k+1]),u=sub(b,a),v=sub(c,a),n=cross(u,v),l=Math.hypot(...n);quality=Math.min(quality,l/(dot(u,u)+dot(v,v)+dot(sub(c,b),sub(c,b))));ns.push(n.map(x=>x/(l||1)));f.push(q[0],q[k],q[k+1]);}
+ let align=1;for(let k=1;k<ns.length;k++)align=Math.min(align,dot(ns[k-1],ns[k]));let s=align+.4*quality;if(s>score){score=s;best=f;}}
+ return best;
+ }
+ let F=P.flatMap(triangulate);let vol=0;for(let i=0;i<F.length;i+=3){const a=at(F[i]),b=at(F[i+1]),c=at(F[i+2]);vol+=dot(a,cross(b,c))/6;}if(vol<0){for(let i=0;i<F.length;i+=3)[F[i+1],F[i+2]]=[F[i+2],F[i+1]];P.forEach(a=>a.reverse());}
+ const loops={brow,eye,cheek:['orbitNasal','cheek','cheekSide','templeLow','jawHinge'],mouth:['lipLine','lipLineSide','mouthCorner','cheekLow','jawFront'],jaw:['chin','jawFront','jawSide','jawHinge'],neck:['neck0','neck1','neck2','neck3','neck4']};
+ const guides=Object.entries(loops).map(([name,l])=>({name,sides:[1,-1].map(s=>l.map(k=>id(k,s)))}));
+ return {V,F,P,names,guides};
+}
+try{
+ const data=makeHead(),scene=new THREE.Scene(),renderer=new THREE.WebGLRenderer({antialias:true}),camera=new THREE.OrthographicCamera(-1,1,1,-1,.01,100);
+ renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.setClearColor(0x25292e);renderer.outputColorSpace=THREE.SRGBColorSpace;document.body.prepend(renderer.domElement);
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(data.V,3));geo.setIndex(data.F);geo.computeVertexNormals();
+ const mat=new THREE.MeshStandardMaterial({color:0xd4c8b7,roughness:.85,side:THREE.FrontSide,flatShading:true});scene.add(new THREE.Mesh(geo,mat));
+ const lines=[],seen=new Set();for(const f of data.P)for(let i=0;i<f.length;i++){const a=f[i],b=f[(i+1)%f.length],k=Math.min(a,b)+','+Math.max(a,b);if(seen.has(k))continue;seen.add(k);lines.push(...data.V.slice(a*3,a*3+3),...data.V.slice(b*3,b*3+3));}
+ const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.Float32BufferAttribute(lines,3));const topology=new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:0x242b32,transparent:true,opacity:.85}));topology.visible=false;scene.add(topology);
+ const guideGroup=new THREE.Group(),colors=[0xed6861,0x589ae8,0x72bb77,0xe8be62,0xad86e8,0x63cdd3];data.guides.forEach((g,i)=>g.sides.forEach(s=>{const seq=g.name==='eye'?[...s,s[0]]:s;for(let j=0;j<seq.length-1;j++){const a=new THREE.Vector3(...data.V.slice(seq[j]*3,seq[j]*3+3)),b=new THREE.Vector3(...data.V.slice(seq[j+1]*3,seq[j+1]*3+3)),d=b.clone().sub(a);const c=new THREE.Mesh(new THREE.CylinderGeometry(.008,.008,d.length(),6),new THREE.MeshBasicMaterial({color:colors[i]}));c.position.copy(a.clone().add(b).multiplyScalar(.5));c.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());guideGroup.add(c);}}));guideGroup.visible=false;scene.add(guideGroup);
+ scene.add(new THREE.HemisphereLight(0xf4f4ff,0x66605a,1.45));const key=new THREE.DirectionalLight(0xfff2df,2.15);key.position.set(3,5,6);scene.add(key);const rim=new THREE.DirectionalLight(0xd3e3ff,.85);rim.position.set(-4,2,-4);scene.add(rim);
+ let az=0,el=0,zoom=3.35;const p=new Map(),can=renderer.domElement;
+ function draw(){const aspect=innerWidth/innerHeight,h=Math.max(zoom,zoom*.72/aspect);camera.left=-h*aspect/2;camera.right=h*aspect/2;camera.top=h/2;camera.bottom=-h/2;camera.updateProjectionMatrix();camera.position.set(5*Math.sin(az)*Math.cos(el),-.18+5*Math.sin(el),5*Math.cos(az)*Math.cos(el));camera.lookAt(0,-.18,0);renderer.render(scene,camera);}
+ function resize(){renderer.setSize(innerWidth,innerHeight);draw();}addEventListener('resize',resize);
+ can.addEventListener('pointerdown',e=>{can.setPointerCapture(e.pointerId);p.set(e.pointerId,[e.clientX,e.clientY]);});
+ can.addEventListener('pointermove',e=>{if(!p.has(e.pointerId))return;const a=p.get(e.pointerId),b=[e.clientX,e.clientY];if(p.size===1){az-=(b[0]-a[0])*.009;el=Math.max(-1.2,Math.min(1.2,el+(b[1]-a[1])*.008));}else{const q=[...p].find(([id])=>id!==e.pointerId)[1],d=Math.hypot(a[0]-q[0],a[1]-q[1]),n=Math.hypot(b[0]-q[0],b[1]-q[1]);if(n>4)zoom=Math.max(.8,Math.min(5,zoom*d/n));}p.set(e.pointerId,b);draw();});for(const e of ['pointerup','pointercancel','lostpointercapture'])can.addEventListener(e,a=>p.delete(a.pointerId));can.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.8,Math.min(5,zoom*Math.exp(e.deltaY*.001)));draw();},{passive:false});
+ document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{az=Number(b.dataset.a);el=0;document.querySelectorAll('[data-a]').forEach(x=>x.classList.toggle('on',x===b));draw();});
+ document.querySelector('#flat').onclick=e=>{mat.flatShading=!mat.flatShading;mat.needsUpdate=true;e.target.classList.toggle('on',mat.flatShading);draw();};document.querySelector('#wire').onclick=e=>{topology.visible=!topology.visible;e.target.classList.toggle('on',topology.visible);draw();};
+ document.querySelector('#guide').onclick=e=>{guideGroup.visible=!guideGroup.visible;e.target.classList.toggle('on',guideGroup.visible);draw();};
+ document.querySelector('#json').onclick=()=>{const blob=new Blob([JSON.stringify({axes:'x width, y height, z front',vertices:data.names.map((name,i)=>({name,xyz:data.V.slice(i*3,i*3+3)})),faces:data.P,guides:data.guides},null,2)],{type:'application/json'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='ashura-face-07.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),30000);};
+ document.querySelector('#obj').onclick=()=>{let s='# ASHURA FACE 07\n';for(let i=0;i<data.V.length;i+=3)s+='v '+data.V.slice(i,i+3).join(' ')+'\n';for(const face of data.P)s+='f '+face.map(x=>x+1).join(' ')+'\n';const u=URL.createObjectURL(new Blob([s],{type:'text/plain'})),a=document.createElement('a');a.href=u;a.download='ashura-face-07.obj';a.click();setTimeout(()=>URL.revokeObjectURL(u),30000);};
+ document.querySelector('#count').textContent=data.V.length/3+' 頂点';document.querySelector('#status').remove();resize();
+}catch(e){document.querySelector('#status').textContent=e.message;}
+</script></body></html>
