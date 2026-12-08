@@ -1,0 +1,73 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ASHURA / 融合操作 01</title><style>
+*{box-sizing:border-box;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#16191c;color:#eee;font:13px system-ui,sans-serif}body{display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}header{display:flex;align-items:center;gap:10px;padding:9px 12px;flex:none;border-bottom:1px solid #41474d}header strong{letter-spacing:1px}header span{color:#afb5b9;font-size:11px}button{color:#eee;background:#343a40;border:1px solid #616971;border-radius:6px;padding:7px 11px;font:inherit}#reset{margin-left:auto}#field{display:block;flex:1 1 0;width:100%;min-height:0;background:#e8e5db}#controls{flex:none;height:clamp(148px,28dvh,220px);display:flex;justify-content:space-evenly;align-items:center;gap:12px;background:#22262b;padding:5px 10px}#controls canvas{width:min(42vw,200px,26dvh);height:min(42vw,200px,26dvh);min-width:120px;min-height:120px;display:block}#info{position:relative;text-align:center;flex:1;max-width:160px;min-width:65px;color:#b6bdc5;font-size:10px;line-height:1.5}#state{font-size:15px;color:#fff;font-weight:bold;margin-bottom:8px}#meter{height:6px;background:#464a50;border-radius:4px;overflow:hidden;margin:7px 0}#fill{height:100%;width:0%;background:#edb659}#hint{font-size:11px;color:#aaa;padding:4px 10px 7px;text-align:center}@media(orientation:landscape){#controls{height:clamp(116px,33dvh,190px)}#controls canvas{width:min(30vw,29dvh);height:min(30vw,29dvh);min-width:100px;min-height:100px}}
+</style></head><body><header><strong>ASHURA</strong><span>融合操作 01 / 稽古場</span><button id="reset">リセット</button></header><canvas id="field"></canvas><div id="controls"><canvas id="left"></canvas><div id="info"><div id="state">構え</div><div id="meter"><div id="fill"></div></div>中央長押しで共通溜め<br>前へ剣・後ろへ弓<br>画面をなぞると壁</div><canvas id="right"></canvas></div><div id="hint">右パッドの白い矢印＝前方。剣は振り回す／弓は離して射つ。</div><script>
+"use strict";
+const $=s=>document.getElementById(s),field=$("field"),left=$("left"),right=$("right"),fc=field.getContext("2d"),lc=left.getContext("2d"),rc=right.getContext("2d");
+const TAU=Math.PI*2,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),len=(x,y)=>Math.hypot(x,y),dot=(x,y,a,b)=>x*a+y*b,unit=(x,y)=>{let d=len(x,y)||1;return [x/d,y/d]},wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+let W=1,H=1,L=1,R=1,dpr=1,p={x:0,y:0,a:0},move={x:0,y:0,id:null},g=null,wallDraw=null,walls=[],arrows=[],targets=[],fx=[],last=0,now=0,notice="",noticeUntil=0;
+const C={sword:"#539c69",bow:"#c48a35",charge:"#efba53",wall:"#8f83d5"};
+function resize(){dpr=Math.min(2,window.devicePixelRatio||1);for(let c of [field,left,right]){let b=c.getBoundingClientRect();c.width=Math.round(b.width*dpr);c.height=Math.round(b.height*dpr)}W=field.width/dpr;H=field.height/dpr;L=left.width/dpr;R=right.width/dpr;if(!p.x)reset();p.x=clamp(p.x,15,W-15);p.y=clamp(p.y,15,H-15)}
+function reset(){p={x:W*.24,y:H*.55,a:0};move={x:0,y:0,id:null};g=null;wallDraw=null;walls=[];arrows=[];fx=[];targets=[[.56,.33],[.72,.55],[.83,.24],[.59,.74],[.88,.76]].map(([x,y])=>({x:W*x,y:H*y,hp:5,max:5,hit:0}));notice="";noticeUntil=0;}
+function loc(e,c){let r=c.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top}}
+function padVector(q,S){let x=(q.x-S/2)/(S*.36),y=(q.y-S/2)/(S*.36),d=len(x,y);if(d>1){x/=d;y/=d}return{x,y,d:Math.min(1,d)}}
+function label(s){notice=s;noticeUntil=now+.8}
+function chargeAt(t){return clamp((t-.17)/.8,0,1)}
+function beginGesture(id,x,y,t){g={id,kind:"pending",a:p.a,start:t,charge:0,x:0,y:0,depth:0,prevA:null,prevT:t,lastHit:new Map(),speed:0};changeGesture(x,y,t)}
+function changeGesture(x,y,t){if(!g)return;let d=len(x,y);g.x=x;g.y=y;if(g.kind==="pending"){
+ if(d<.19){g.charge=chargeAt(t-g.start);return}
+ g.charge=chargeAt(t-g.start);g.kind=dot(x,y,Math.cos(g.a),Math.sin(g.a))>=0?"sword":"bow";
+ if(g.kind==="sword"){g.prevA=g.a;g.prevT=t-.016;g.first=true}
+ }
+ if(g.kind==="bow"){g.depth=clamp((d-.08)/.92,0,1);if(d>.08)p.a=Math.atan2(-y,-x)}
+ if(g.kind==="sword"&&d>.12){let a=Math.atan2(y,x),delta=wrap(a-g.prevA),speed=Math.abs(delta)/Math.max(.016,t-g.prevT);g.speed=speed;p.a=a;if(Math.abs(delta)>.025||g.first){slash(g.prevA,a,speed,g.charge,g.lastHit,g.first);g.first=false;g.charge=0}g.prevA=a;g.prevT=t}
+}
+function endGesture(cancel=false){if(!g)return;let q=g;g=null;if(!cancel&&q.kind==="bow"&&q.depth>.10){let a=Math.atan2(-q.y,-q.x);p.a=a;let power=q.depth*(.42+.58*q.charge),speed=240+550*power;arrows.push({x:p.x+Math.cos(a)*18,y:p.y+Math.sin(a)*18,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,power,life:1.8,ref:0,trail:[]});label(q.charge>.95?"溜め射撃":"射撃")}}
+function hit(t,n){if(t.hp<=0)return;t.hp=Math.max(0,t.hp-n);t.hit=now+.16;fx.push({x:t.x,y:t.y,a:0,b:0,r:22,life:.25,max:.25,color:"#e9a14d",type:"hit"});if(t.hp===0){t.revive=now+1.4}}
+function slash(a,b,speed,charge,hits,first){let arc=wrap(b-a),r=66+charge*40,fast=clamp(speed/14,0,1),damage=1+(fast>.8?1:0)+(charge>.95?3:0);if(first&&Math.abs(arc)<.2){a=b-.20;arc=.40;b=a+arc}
+ for(let t of targets){let dx=t.x-p.x,dy=t.y-p.y,dist=len(dx,dy),ang=Math.atan2(dy,dx);if(dist>r+14||dist<4||now-(hits.get(t)||-99)<.19)continue;let k=wrap(ang-a),tol=Math.asin(Math.min(1,16/dist));if(dist<16||(arc>=0?k>=-tol&&k<=arc+tol:k<=tol&&k>=arc-tol)){hit(t,damage);hits.set(t,now)}}
+ fx.push({x:p.x,y:p.y,a,b,r,life:.16,max:.16,color:charge>.95?"#d68e30":"#497e58",type:"slash"});if(charge>.95)label("溜め斬り");else if(fast>.8)label("一太刀");
+}
+function lineIntersection(x,y,xx,yy,a,b){let rx=xx-x,ry=yy-y,sx=b.x-a.x,sy=b.y-a.y,den=rx*sy-ry*sx;if(Math.abs(den)<1e-7)return null;let qx=a.x-x,qy=a.y-y,t=(qx*sy-qy*sx)/den,u=(qx*ry-qy*rx)/den;return t>.001&&t<=1&&u>=0&&u<=1?t:null}
+function stepArrow(a,dt){let x=a.x,y=a.y,xx=x+a.vx*dt,yy=y+a.vy*dt,best=Infinity,seg=null;
+ for(let w of walls)for(let i=1;i<w.pts.length;i++){let b=w.pts[i-1],c=w.pts[i],t=lineIntersection(x,y,xx,yy,b,c);if(t!==null&&t<best){best=t;seg=[b,c]}}
+ let enemy=null,eh=Infinity;for(let t of targets){if(!t.hp)continue;let dx=xx-x,dy=yy-y,q=clamp(dot(t.x-x,t.y-y,dx,dy)/(dx*dx+dy*dy||1),0,1);if(len(x+dx*q-t.x,y+dy*q-t.y)<14&&q<eh){enemy=t;eh=q}}
+ if(enemy&&eh<=best){hit(enemy,a.power>.92?4:a.power>.55?2:1);a.life=0;return}
+ if(seg){let [b,c]=seg,[nx,ny]=unit(-(c.y-b.y),c.x-b.x),dp=dot(a.vx,a.vy,nx,ny);a.x=x+(xx-x)*best;a.y=y+(yy-y)*best;a.vx-=2*dp*nx;a.vy-=2*dp*ny;let [ux,uy]=unit(a.vx,a.vy);a.x+=ux*2;a.y+=uy*2;a.ref++;label("反射");if(a.ref>6)a.life=0}
+ else{a.x=xx;a.y=yy}
+ a.trail.push([x,y]);if(a.trail.length>6)a.trail.shift();a.life-=dt;if(a.x<-10||a.x>W+10||a.y<-10||a.y>H+10)a.life=0;
+}
+function capture(c,e){e.preventDefault();try{c.setPointerCapture(e.pointerId)}catch(_){}}
+left.onpointerdown=e=>{if(move.id!==null)return;capture(left,e);move.id=e.pointerId;Object.assign(move,padVector(loc(e,left),L))};
+left.onpointermove=e=>{if(move.id===e.pointerId)Object.assign(move,padVector(loc(e,left),L))};
+left.onpointerup=left.onpointercancel=left.onlostpointercapture=e=>{if(move.id===e.pointerId)move={x:0,y:0,id:null}};
+right.onpointerdown=e=>{if(g)return;capture(right,e);let q=padVector(loc(e,right),R);beginGesture(e.pointerId,q.x,q.y,performance.now()/1000)};
+right.onpointermove=e=>{if(g?.id===e.pointerId){let q=padVector(loc(e,right),R);changeGesture(q.x,q.y,performance.now()/1000)}};
+right.onpointerup=e=>{if(g?.id===e.pointerId)endGesture()};
+right.onpointercancel=right.onlostpointercapture=e=>{if(g?.id===e.pointerId)endGesture(true)};
+field.onpointerdown=e=>{if(wallDraw)return;capture(field,e);wallDraw={id:e.pointerId,pts:[loc(e,field)]}};
+field.onpointermove=e=>{if(wallDraw?.id!==e.pointerId)return;let q=loc(e,field),z=wallDraw.pts.at(-1);if(len(q.x-z.x,q.y-z.y)>5&&wallDraw.pts.length<160)wallDraw.pts.push(q)};
+field.onpointerup=e=>{if(wallDraw?.id!==e.pointerId)return;let pts=wallDraw.pts;wallDraw=null;if(pts.length<3)return;let distance=pts.slice(1).reduce((s,q,i)=>s+len(q.x-pts[i].x,q.y-pts[i].y),0);if(distance<26)return;walls.push({pts,until:now+12});if(walls.length>4)walls.shift();label("結界")};
+field.onpointercancel=field.onlostpointercapture=e=>{if(wallDraw?.id===e.pointerId)wallDraw=null};
+function circle(ctx,x,y,r,col,stroke=null,w=1){ctx.beginPath();ctx.arc(x,y,r,0,TAU);if(col){ctx.fillStyle=col;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=w;ctx.stroke()}}
+function line(ctx,x,y,xx,yy,col,w=1){ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(xx,yy);ctx.strokeStyle=col;ctx.lineWidth=w;ctx.lineCap="round";ctx.stroke()}
+function wallPath(w,col,width){fc.beginPath();fc.moveTo(w.pts[0].x,w.pts[0].y);for(let q of w.pts.slice(1))fc.lineTo(q.x,q.y);fc.lineCap="round";fc.lineJoin="round";fc.strokeStyle=col;fc.lineWidth=width;fc.stroke()}
+function paintField(){fc.setTransform(dpr,0,0,dpr,0,0);fc.clearRect(0,0,W,H);fc.fillStyle="#e8e5db";fc.fillRect(0,0,W,H);for(let x=0;x<W;x+=28)line(fc,x,0,x,H,"#dcd9d0",.6);for(let y=0;y<H;y+=28)line(fc,0,y,W,y,"#dcd9d0",.6);
+ for(let w of walls){wallPath(w,"#bfb8e7",12);wallPath(w,C.wall,4)}
+ if(wallDraw)wallPath(wallDraw,"#9b8bd8",3);
+ for(let t of targets){if(!t.hp)continue;circle(fc,t.x,t.y,13,t.hit>now?"#f6b37c":"#646c75","#363e46",2);for(let i=0;i<t.max;i++){fc.fillStyle=i<t.hp?"#545c63":"#ccc8bd";fc.fillRect(t.x-15+i*6,t.y-23,5,3)}}
+ for(let f of fx){fc.globalAlpha=clamp(f.life/f.max,0,1);if(f.type==="hit"){circle(fc,f.x,f.y,f.r*(1+(1-f.life/f.max)*.6),null,f.color,2)}else{let delta=wrap(f.b-f.a);fc.beginPath();fc.moveTo(f.x,f.y);fc.arc(f.x,f.y,f.r,f.a,f.a+delta,delta<0);fc.closePath();fc.fillStyle=f.color;fc.fill();fc.globalAlpha*=.9;fc.strokeStyle="#fff";fc.lineWidth=2;fc.stroke()}fc.globalAlpha=1}
+ if(g?.kind==="bow"&&g.depth>.10){let a=p.a,range=55+g.depth*150;fc.setLineDash([5,6]);line(fc,p.x,p.y,p.x+Math.cos(a)*range,p.y+Math.sin(a)*range,"#a87835",2);fc.setLineDash([])}
+ for(let a of arrows){for(let i=1;i<a.trail.length;i++)line(fc,...a.trail[i-1],...a.trail[i],"#c39859",1);let [ux,uy]=unit(a.vx,a.vy);line(fc,a.x-ux*17,a.y-uy*17,a.x,a.y,a.power>.92?"#f4af23":"#8c632c",3);circle(fc,a.x,a.y,2.5,"#3c3227")}
+ if(g?.charge>0)circle(fc,p.x,p.y,21+7*g.charge,null,"#dc9f40",2+3*g.charge);
+ circle(fc,p.x,p.y,13,"#202932","#fff",2);let a=p.a;line(fc,p.x,p.y,p.x+Math.cos(a)*22,p.y+Math.sin(a)*22,"#202932",3);circle(fc,p.x+Math.cos(a)*18,p.y+Math.sin(a)*18,3,"#f4f1e9");
+ if(g?.kind==="sword"){let r=58,a=p.a;line(fc,p.x+Math.cos(a)*8,p.y+Math.sin(a)*8,p.x+Math.cos(a)*r,p.y+Math.sin(a)*r,"#385748",4);circle(fc,p.x+Math.cos(a)*r,p.y+Math.sin(a)*r,2,"#eee")}
+}
+function paintPad(ctx,S,isRight){ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,S,S);let x=S/2,y=S/2,r=S*.36;circle(ctx,x,y,r+9,"#30363d","#626972",1);if(isRight){let a=g?.a??p.a;ctx.beginPath();ctx.moveTo(x,y);ctx.arc(x,y,r+7,a-Math.PI/2,a+Math.PI/2);ctx.closePath();ctx.fillStyle="#365644";ctx.fill();ctx.beginPath();ctx.moveTo(x,y);ctx.arc(x,y,r+7,a+Math.PI/2,a+Math.PI*1.5);ctx.closePath();ctx.fillStyle="#584c37";ctx.fill();let ux=Math.cos(a),uy=Math.sin(a);line(ctx,x,y,x+ux*(r+7),y+uy*(r+7),"#f7f4ed",2);ctx.font="bold 11px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle="#e2ebe3";ctx.fillText("剣",x+ux*r*.64,y+uy*r*.64);ctx.fillStyle="#f0dfc3";ctx.fillText("弓",x-ux*r*.64,y-uy*r*.64);circle(ctx,x,y,r*.19,null,"#d3bd87",1);if(g?.charge){ctx.beginPath();ctx.arc(x,y,r+9,-Math.PI/2,-Math.PI/2+TAU*g.charge);ctx.strokeStyle=C.charge;ctx.lineWidth=4;ctx.stroke()}circle(ctx,x+(g?.x||0)*r,y+(g?.y||0)*r,r*.23,g?.kind==="sword"?C.sword:g?.kind==="bow"?C.bow:"#a8a9a5","#e2e0da",1)}
+ else{line(ctx,x-r,y,x+r,y,"#535b63",1);line(ctx,x,y-r,x,y+r,"#535b63",1);circle(ctx,x+move.x*r,y+move.y*r,r*.24,"#929ca5","#c8cdd0",1)}}
+function frame(ms){now=ms/1000;let dt=last?clamp(now-last,0,.04):0;last=now;if(g?.kind==="pending")g.charge=chargeAt(now-g.start);
+ let m=len(move.x,move.y);if(m>.08){let speed=145*(g?.kind==="bow"?1-.55*g.depth:1);p.x=clamp(p.x+move.x*speed*dt,14,W-14);p.y=clamp(p.y+move.y*speed*dt,14,H-14);if(!g)p.a=Math.atan2(move.y,move.x)}
+ for(let t of targets){if(!t.hp&&now>t.revive)t.hp=t.max}
+ walls=walls.filter(w=>w.until>now);for(let a of arrows)stepArrow(a,dt);arrows=arrows.filter(a=>a.life>0);for(let f of fx)f.life-=dt;fx=fx.filter(f=>f.life>0);
+ paintField();paintPad(lc,L,false);paintPad(rc,R,true);$("fill").style.width=Math.round((g?.charge||0)*100)+"%";$("state").textContent=g?.kind==="pending"?"溜め "+Math.round(g.charge*100)+"%":g?.kind==="sword"?"剣":g?.kind==="bow"?"弓 "+Math.round(g.depth*100)+"%":noticeUntil>now?notice:"構え";requestAnimationFrame(frame)}
+$("reset").onclick=reset;window.addEventListener("resize",resize);resize();requestAnimationFrame(frame);
+</script></body></html>
