@@ -1,0 +1,79 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>ASHURA / EYE 01</title><style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#25292e;color:#eae6de;font:13px system-ui;touch-action:none}canvas{position:fixed;inset:0;display:block;touch-action:none}header,nav,#status{position:fixed;z-index:1}header{top:calc(12px + env(safe-area-inset-top));left:14px;right:14px;display:flex;justify-content:space-between;pointer-events:none}header b{letter-spacing:1.2px}small{display:block;color:#abb2ba;margin-top:5px}nav{bottom:calc(12px + env(safe-area-inset-bottom));left:8px;right:8px;display:flex;justify-content:center;gap:5px;flex-wrap:wrap}button{background:#343a42;color:#eee;border:1px solid #555b64;border-radius:8px;padding:10px 12px;font:12px system-ui;touch-action:manipulation}button.on{background:#dcd6c9;color:#222}#status{inset:0;display:grid;place-items:center;pointer-events:none}</style></head><body><header><div><b>ASHURA / EYE 01</b><small>単色・目の面構成実験</small></div><span id="count"></span></header><nav><button data-a="0" class="on">正面</button><button data-a="0.7854">斜め</button><button data-a="1.5708">側面</button><button id="flat">面表示</button><button id="wire">メッシュ</button><button id="obj">OBJ</button></nav><div id="status">生成中</div><script src="../vendor/three.min.js"></script><script>
+function makeHead(){
+ const V=[],F=[],group=[],map=new Map();
+ const add=(x,y,z)=>{const k=[x,y,z].map(v=>Math.round(v*1e6)).join(',');if(map.has(k))return map.get(k);const i=V.length/3;V.push(x,y,z);map.set(k,i);return i;};
+ const tri=(a,b,c,type=0,flip=false)=>{if(a===b||b===c||a===c)return;F.push(a,flip?c:b,flip?b:c);group.push(type);};
+ const quad=(a,b,c,d,type=0,flip=false)=>{tri(a,b,c,type,flip);tri(a,c,d,type,flip);};
+ const center=[.365,.095];
+ // Deliberately designed silhouette in the XY plane, including centerline features.
+ const outline=[[0,1.06],[.27,1.06],[.49,.98],[.65,.80],[.73,.55],[.75,.29],[.73,.04],[.69,-.19],[.60,-.43],[.44,-.66],[.25,-.82],[.09,-.89],[0,-.89],[0,-.73],[0,-.59],[0,-.48],[0,-.40],[0,-.33],[0,-.25],[0,-.18],[0,-.10],[0,.02],[0,.15],[0,.29],[0,.43],[0,.67],[0,.88]];
+ // eye opening, outer canthus first; counterclockwise along upper lid
+ const eye=[[.626,.141],[.566,.207],[.469,.250],[.362,.251],[.264,.218],[.181,.153],[.122,.079],[.183,.035],[.274,.012],[.386,.011],[.496,.040],[.576,.086]];
+ const angle=p=>Math.atan2(p[1]-center[1],p[0]-center[0]);
+ let angles=[...outline.map(angle),...eye.map(angle),...Array.from({length:48},(_,i)=>-Math.PI+i*Math.PI/24)].sort((a,b)=>a-b);
+ angles=angles.filter((v,i)=>i===0||v-angles[i-1]>1e-6);
+ const cross=(a,b)=>a[0]*b[1]-a[1]*b[0];
+ function ray(poly,a){const d=[Math.cos(a),Math.sin(a)];let best=Infinity;
+  for(let i=0;i<poly.length;i++){const p=poly[i],q=poly[(i+1)%poly.length],s=[q[0]-p[0],q[1]-p[1]],v=[p[0]-center[0],p[1]-center[1]],det=cross(d,s);if(Math.abs(det)<1e-10)continue;const t=cross(v,s)/det,u=cross(v,d)/det;if(t>=0&&u>=-1e-7&&u<=1+1e-7)best=Math.min(best,t);}
+  return [Math.max(0,center[0]+d[0]*best),center[1]+d[1]*best];
+ }
+ function interp(rows,y){if(y<=rows[0][0])return rows[0][1];for(let i=1;i<rows.length;i++){if(y<=rows[i][0]){let a=rows[i-1],b=rows[i],t=(y-a[0])/(b[0]-a[0]);return a[1]+(b[1]-a[1])*t;}}return rows.at(-1)[1];}
+ const widths=[[-.89,.09],[-.82,.25],[-.66,.44],[-.43,.60],[-.19,.69],[.04,.73],[.29,.75],[.55,.73],[.80,.65],[.98,.49],[1.06,.27]];
+ const depths=[[-.89,.43],[-.82,.53],[-.66,.55],[-.48,.55],[-.40,.54],[-.33,.55],[-.25,.56],[-.18,.57],[-.10,.57],[.02,.56],[.15,.55],[.29,.57],[.43,.60],[.67,.60],[.88,.51],[.98,.34],[1.06,.15]];
+ const nose=[[-.48,0],[-.40,.015],[-.33,.045],[-.25,.14],[-.18,.235],[-.10,.19],[.02,.105],[.15,.065],[.29,.024],[.43,0]];
+ const ga=(x,s)=>Math.exp(-((x/s)**2));
+ function surface(x,y){const w=interp(widths,y),edge=.07+.055*ga(y+.5,.3),u=Math.min(1,x/w);
+  const base=edge+(interp(depths,y)-edge)*Math.pow(Math.max(0,1-u*u),.62);
+  const ridge=interp(nose,y)*ga(x,.075+.037*ga(y+.2,.15));
+  const cheek=.045*ga(x-.43,.16)*ga(y+.20,.20);
+  const mouth=(.031*ga(y+.455,.039)-.016*ga(y+.50,.021)+.025*ga(y+.55,.045))*ga(x,.18);
+  return base+ridge+cheek+mouth;
+ }
+ function rim(x,y){return .565-.29*(x-.20)+.025*ga(y-.11,.13);}
+ const inner=angles.map(a=>ray(eye,a)),outer=angles.map(a=>ray(outline,a)),N=angles.length;
+ for(const sign of [1,-1]){
+  const flip=sign<0;
+  // Rings: inner eyelid wall, rim, lid roll, orbital plane, cheek/brow, outline.
+  const layers=[0,.035,.13,.32,.62,1],rings=[];
+  for(let j=0;j<layers.length;j++){let t=layers[j];const ring=[];
+   for(let i=0;i<N;i++){const [ex,ey]=inner[i],[ox,oy]=outer[i],x=ex+(ox-ex)*t,y=ey+(oy-ey)*t,upper=ey>center[1]+.035*(ex-center[0]),corners=Math.pow(Math.abs(Math.cos(angles[i])),4),b=surface(x,y);
+    let z;if(j===0)z=rim(ex,ey)-.026;else if(j===1)z=rim(ex,ey)+(.031+(upper?.018:0))*(1-.80*corners);else if(j===2)z=.62*b+.38*rim(ex,ey)+(upper?.052:.026)*(1-.78*corners);else if(j===3)z=b+(upper?.018:.012)*(1-corners);else z=b;
+    ring.push(add(sign*x,y,z));
+   }rings.push(ring);
+  }
+  // CCW ring around the eye; outward direction has front-facing normals.
+  for(let j=0;j<rings.length-1;j++)for(let i=0;i<N;i++){const k=(i+1)%N;quad(rings[j][i],rings[j+1][i],rings[j+1][k],rings[j][k],0,flip);}
+  // A separate convex, almond-shaped ocular surface. Not a decal or a sphere.
+  const ocular=[];
+  for(const t of [1,.73,.40]){const ring=[];for(let i=0;i<N;i++){const [ex,ey]=inner[i],x=center[0]+(ex-center[0])*t,y=center[1]+(ey-center[1])*t;let z=rim(x,y)-.032+.105*(1-t*t);ring.push(add(sign*x,y,z));}ocular.push(ring);}
+  for(let j=0;j<ocular.length-1;j++)for(let i=0;i<N;i++){let k=(i+1)%N;quad(ocular[j][i],ocular[j][k],ocular[j+1][k],ocular[j+1][i],1,flip);}
+  const cp=add(sign*center[0],center[1],rim(...center)-.032+.105);
+  for(let i=0;i<N;i++)tri(ocular.at(-1)[i],ocular.at(-1)[(i+1)%N],cp,1,flip);
+  // Back of cranium joins the right/left face silhouette, not the central seam.
+  // The boundary chain goes from crown to chin along the outer side.
+  const side=outer.map((p,i)=>({p,i})).filter(({p})=>p[0]>1e-6||Math.abs(p[1]-1.06)<1e-6||Math.abs(p[1]+.89)<1e-6).sort((a,b)=>Math.atan2(a.p[1]-.085,a.p[0])-Math.atan2(b.p[1]-.085,b.p[0]));
+  const back=[side.map(({i})=>rings.at(-1)[i])];
+  for(const t of [.33,.66,1]){const rr=[];for(const {p} of side){const [x,y]=p,cy=.13,ry=y-cy,zFront=surface(x,y),zBack=-.64*Math.sqrt(Math.max(.025,1-(ry/1.05)**2));const xx=x*Math.cos(t*Math.PI/2),yy=cy+ry*(1-.14*Math.sin(t*Math.PI/2)),zz=zFront*(1-t)+zBack*Math.sin(t*Math.PI/2);rr.push(add(sign*xx,yy,zz));}back.push(rr);}
+  // side sorted bottom to top: back winding faces away from face.
+  for(let j=0;j<back.length-1;j++)for(let i=0;i<side.length-1;i++)quad(back[j][i],back[j+1][i],back[j+1][i+1],back[j][i+1],0,flip);
+ }
+ return {V,F,group,N};
+}
+try{
+ const data=makeHead(),scene=new THREE.Scene(),renderer=new THREE.WebGLRenderer({antialias:true}),camera=new THREE.OrthographicCamera(-1,1,1,-1,.01,100);
+ renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.setClearColor(0x25292e);renderer.outputColorSpace=THREE.SRGBColorSpace;document.body.prepend(renderer.domElement);
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(data.V,3));geo.setIndex(data.F);geo.computeVertexNormals();
+ const mat=new THREE.MeshStandardMaterial({color:0xd4c8b7,roughness:.85,side:THREE.DoubleSide});scene.add(new THREE.Mesh(geo,mat));
+ scene.add(new THREE.HemisphereLight(0xf4f4ff,0x66605a,1.45));const key=new THREE.DirectionalLight(0xfff2df,2.15);key.position.set(3,5,6);scene.add(key);const rim=new THREE.DirectionalLight(0xd3e3ff,.85);rim.position.set(-4,2,-4);scene.add(rim);
+ let az=0,el=0,zoom=2.55;const p=new Map(),can=renderer.domElement;
+ function draw(){const aspect=innerWidth/innerHeight,h=Math.max(zoom,zoom*.72/aspect);camera.left=-h*aspect/2;camera.right=h*aspect/2;camera.top=h/2;camera.bottom=-h/2;camera.updateProjectionMatrix();camera.position.set(5*Math.sin(az)*Math.cos(el),.09+5*Math.sin(el),5*Math.cos(az)*Math.cos(el));camera.lookAt(0,.09,0);renderer.render(scene,camera);}
+ function resize(){renderer.setSize(innerWidth,innerHeight);draw();}addEventListener('resize',resize);
+ can.addEventListener('pointerdown',e=>{can.setPointerCapture(e.pointerId);p.set(e.pointerId,[e.clientX,e.clientY]);});
+ can.addEventListener('pointermove',e=>{if(!p.has(e.pointerId))return;const a=p.get(e.pointerId),b=[e.clientX,e.clientY];if(p.size===1){az-=(b[0]-a[0])*.009;el=Math.max(-1.2,Math.min(1.2,el+(b[1]-a[1])*.008));}else{const q=[...p].find(([id])=>id!==e.pointerId)[1],d=Math.hypot(a[0]-q[0],a[1]-q[1]),n=Math.hypot(b[0]-q[0],b[1]-q[1]);if(n>4)zoom=Math.max(.8,Math.min(5,zoom*d/n));}p.set(e.pointerId,b);draw();});for(const e of ['pointerup','pointercancel','lostpointercapture'])can.addEventListener(e,a=>p.delete(a.pointerId));can.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.8,Math.min(5,zoom*Math.exp(e.deltaY*.001)));draw();},{passive:false});
+ document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{az=Number(b.dataset.a);el=0;document.querySelectorAll('[data-a]').forEach(x=>x.classList.toggle('on',x===b));draw();});
+ document.querySelector('#flat').onclick=e=>{mat.flatShading=!mat.flatShading;mat.needsUpdate=true;e.target.classList.toggle('on',mat.flatShading);draw();};document.querySelector('#wire').onclick=e=>{mat.wireframe=!mat.wireframe;e.target.classList.toggle('on',mat.wireframe);draw();};
+ document.querySelector('#obj').onclick=()=>{let s='# ASHURA EYE 01\n';for(let i=0;i<data.V.length;i+=3)s+='v '+data.V.slice(i,i+3).join(' ')+'\n';for(let i=0;i<data.F.length;i+=3)s+='f '+data.F.slice(i,i+3).map(x=>x+1).join(' ')+'\n';const u=URL.createObjectURL(new Blob([s],{type:'text/plain'})),a=document.createElement('a');a.href=u;a.download='ashura-eye-01.obj';a.click();setTimeout(()=>URL.revokeObjectURL(u),30000);};
+ document.querySelector('#count').textContent=data.V.length/3+' 頂点';document.querySelector('#status').remove();resize();
+}catch(e){document.querySelector('#status').textContent=e.message;}
+</script></body></html>
