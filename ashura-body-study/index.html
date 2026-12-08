@@ -1,0 +1,108 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>ASHURA 人体造形研究 01</title><style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#25292e;color:#e9e7df;font:13px system-ui;touch-action:none}canvas{display:block;width:100%;height:100%;touch-action:none}header{position:fixed;top:calc(12px + env(safe-area-inset-top));left:14px;right:14px;pointer-events:none;display:flex;align-items:flex-start;justify-content:space-between}header b{font-size:13px;letter-spacing:1.2px}small{color:#a7adb4;display:block;font-size:11px;margin-top:5px}#count{font-size:10px;color:#a7adb4}nav{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom));left:8px;right:8px;display:flex;justify-content:center;gap:5px;flex-wrap:wrap}button{background:#353a42;color:#e6e6e2;border:1px solid #505661;border-radius:9px;padding:9px 12px;font-size:12px;touch-action:manipulation}button.on{background:#dedbd1;color:#20242b}#status{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;color:#ddd;font-size:14px}#help{position:fixed;bottom:calc(70px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;pointer-events:none;color:#a7adb4;font-size:11px}</style></head><body>
+<header><div><b>ASHURA / BODY 01</b><small>連続メッシュ・素体造形実験</small></div><span id="count"></span></header><div id="status">人体メッシュを生成中</div><div id="help">ドラッグ：回転　ピンチ：拡大・縮小</div><nav><button data-v="front" class="on">正面</button><button data-v="side">側面</button><button data-v="back">背面</button><button data-v="face">顔</button><button id="wire">メッシュ</button><button id="export">GLB</button></nav>
+<script src="../vendor/three.min.js"></script><script>
+function build(step=0.032) {
+ const torso=[
+ [3.20,0,.035,.015,.055,.055],[3.30,0,.34,.015,.23,.23],[3.46,0,.53,.025,.27,.31],[3.68,0,.54,.018,.27,.31],[3.89,0,.47,0,.25,.27],[4.10,0,.405,-.015,.245,.24],[4.35,0,.43,-.005,.25,.235],[4.63,0,.50,0,.28,.26],[4.90,0,.56,0,.31,.275],[5.17,0,.61,.005,.325,.28],[5.40,0,.65,.005,.31,.275],[5.58,0,.60,.005,.25,.24],[5.72,0,.43,.0,.19,.20],[5.84,0,.235,-.015,.165,.19],[6.03,0,.19,-.015,.15,.17],[6.17,0,.17,-.015,.13,.15],[6.24,0,.035,-.015,.035,.035]];
+ const head=[
+ [6.04,0,.03,.17,.035,.035],[6.11,0,.145,.12,.14,.17],[6.22,0,.238,.055,.205,.23],[6.34,0,.315,.008,.265,.30],[6.48,0,.365,-.018,.29,.35],[6.64,0,.375,-.033,.30,.37],[6.82,0,.369,-.04,.285,.36],[6.98,0,.325,-.045,.245,.31],[7.10,0,.22,-.045,.17,.22],[7.16,0,.045,-.045,.045,.05],[7.17,0,.012,-.045,.012,.012]];
+ const arm=[
+ [3.69,1.38,-.0,.0+.084,.082,.083],[3.80,1.335,.097,.015,.09,.093],[4.02,1.265,.123,.025,.122,.115],[4.25,1.19,.153,.014,.143,.131],[4.48,1.11,.158,0,.145,.137],[4.61,1.045,.139,-.015,.132,.13],[4.73,.99,.151,-.025,.153,.148],[4.97,.90,.184,-.01,.185,.157],[5.17,.82,.202,.0,.19,.185],[5.40,.736,.228,.0,.212,.205],[5.58,.66,.225,-.012,.21,.22],[5.74,.59,.155,-.02,.16,.17],[5.81,.55,.025,-.02,.035,.035]];
+ // Section convention: y, half-body x centre, x radius, z centre, forward radius, rear radius.
+ arm[0]=[3.69,1.38,.084,0,.082,.083];
+ const hand=[
+ [3.16,1.55,.014,.055,.02,.02],[3.23,1.53,.064,.04,.05,.065],[3.37,1.49,.094,.025,.078,.078],[3.51,1.44,.12,.012,.085,.09],[3.62,1.40,.112,.005,.079,.082],[3.76,1.355,.078,.005,.074,.077],[3.82,1.34,.025,.005,.025,.025]];
+ const thumb=[[3.35,1.365,.018,.115,.018,.018],[3.43,1.35,.053,.10,.049,.045],[3.54,1.35,.066,.073,.066,.06],[3.64,1.38,.052,.035,.047,.052],[3.70,1.39,.012,.026,.012,.012]];
+ const leg=[
+ [0.17,.38,.08,-.025,.085,.095],[0.30,.39,.116,-.025,.115,.10],[0.51,.40,.116,-.026,.113,.115],[0.75,.40,.128,-.033,.13,.16],[1.00,.397,.165,-.044,.16,.203],[1.23,.389,.184,-.04,.178,.223],[1.48,.377,.17,-.013,.18,.19],[1.66,.366,.15,.028,.169,.147],[1.85,.355,.169,.035,.175,.15],[2.04,.346,.195,.025,.21,.18],[2.28,.333,.216,.005,.245,.215],[2.59,.32,.243,-.015,.27,.25],[2.88,.304,.265,-.025,.27,.28],[3.13,.282,.27,-.012,.265,.29],[3.36,.27,.248,.003,.23,.25],[3.53,.26,.15,.015,.16,.17],[3.59,.26,.025,.015,.03,.03]];
+ const foot=[[.025,.39,.03,.15,.07,.055],[.065,.39,.135,.14,.31,.23],[.13,.39,.162,.145,.34,.255],[.22,.39,.155,.11,.31,.24],[.30,.39,.134,.036,.225,.17],[.39,.39,.11,-.008,.14,.12],[.46,.39,.037,-.01,.045,.045]];
+ const ears=[[6.35,.354,.018,-.055,.022,.025],[6.40,.383,.055,-.055,.065,.05],[6.51,.405,.065,-.05,.072,.052],[6.63,.398,.048,-.05,.06,.045],[6.70,.37,.014,-.05,.02,.02]];
+ const sets=[torso,head,arm,hand,thumb,leg,foot,ears];
+ function profile(rows,y) {
+   if(y<rows[0][0]||y>rows[rows.length-1][0])return null;
+   let i=0;while(i<rows.length-2&&rows[i+1][0]<y)i++;
+   const a=rows[i],b=rows[i+1],d=b[0]-a[0],t=(y-a[0])/d;
+   const s=(u,v)=>u*v<=0?0:2*u*v/(u+v);
+   const p=[];
+   for(let j=1;j<6;j++){
+     const m=(b[j]-a[j])/d, m0=i?s((a[j]-rows[i-1][j])/(a[0]-rows[i-1][0]),m):m,m1=i+2<rows.length?s(m,(rows[i+2][j]-b[j])/(rows[i+2][0]-b[0])):m;
+     p.push((2*t*t*t-3*t*t+1)*a[j]+(t*t*t-2*t*t+t)*d*m0+(-2*t*t*t+3*t*t)*b[j]+(t*t*t-t*t)*d*m1);
+   }return p;
+ }
+ const G=(x,y,sx,sy)=>Math.exp(-((x/sx)**2+(y/sy)**2));
+ function smin(a,b,k){const h=Math.max(k-Math.abs(a-b),0)/k;return Math.min(a,b)-h*h*k*.25;}
+ function sect(x,z,p,rel=0,power=2){if(!p)return 1;let u=(x-p[0])/p[1],dz=z-p[2]-rel,r=dz>=0?p[3]:p[4];let d=power===2?Math.sqrt(u*u+(dz/r)**2):Math.sqrt(Math.abs(u)**power+(dz/r)**2);return (d-1)*Math.min(p[1],r);}
+ const x0=-1.8,y0=-.06,z0=-.56,nx=Math.ceil(3.6/step)+1,ny=Math.ceil(7.31/step)+1,nz=Math.ceil(1.25/step)+1,N=nx*ny*nz;
+ const field=new Float32Array(N),stride=nx*nz,idx=(i,j,k)=>j*stride+k*nx+i;
+ for(let j=0;j<ny;j++){
+  const y=y0+j*step,p=sets.map(s=>profile(s,y));
+  for(let i=0;i<nx;i++){
+   const x=x0+i*step,u=Math.abs(x);
+   // Local front-surface relief: pectorals, sternum, abdominal plane and facial anatomy.
+   const chest=.042*G(u-.27,y-5.18,.19,.24)-.017*G(u,y-5.15,.065,.25)+.018*G(u-.16,y-4.62,.12,.42)-.013*G(u,y-4.53,.06,.39);
+   const eyeY=y-(6.56+.105*(u-.18));
+   const face=.112*G(u,y-6.415,.071,.116)+.045*G(u,y-6.34,.10,.045)
+      -.037*G(u-.184,eyeY,.113,.057)+.028*G(u-.184,eyeY-.073,.13,.038)
+      +.016*G(u-.18,eyeY+.067,.11,.029)+.033*G(u-.23,y-6.38,.12,.10)
+      +.022*G(u,y-6.23,.13,.028)-.013*G(u,y-6.199,.113,.018)+.018*G(u,y-6.13,.10,.04);
+   for(let k=0;k<nz;k++){
+    const z=z0+k*step;
+    let v=sect(u,z,p[0],z>0?chest:0);
+    v=smin(v,sect(u,z,p[1],z>.06?face:0,2.6),.045);
+    v=smin(v,sect(u,z,p[2]),.085);
+    v=smin(v,sect(u,z,p[3]),.04);
+    v=smin(v,sect(u,z,p[4]),.033);
+    v=smin(v,sect(u,z,p[5]),.075);
+    v=smin(v,sect(u,z,p[6]),.047);
+    v=smin(v,sect(u,z,p[7]),.027);
+    field[idx(i,j,k)]=v;
+   }
+  }
+ }
+ const vertices=[],normals=[],faces=[],edges=new Map();
+ const coords=id=>{const j=Math.floor(id/stride),r=id-j*stride,k=Math.floor(r/nx),i=r-k*nx;return [i,j,k];};
+ function grad(id){const [i,j,k]=coords(id);return [field[idx(Math.min(nx-1,i+1),j,k)]-field[idx(Math.max(0,i-1),j,k)],field[idx(i,Math.min(ny-1,j+1),k)]-field[idx(i,Math.max(0,j-1),k)],field[idx(i,j,Math.min(nz-1,k+1))]-field[idx(i,j,Math.max(0,k-1))]];}
+ function edge(a,b){if(a>b){const c=a;a=b;b=c;}const key=a*N+b;let vi=edges.get(key);if(vi!==undefined)return vi;
+  const t=field[a]/(field[a]-field[b]),pa=coords(a),pb=coords(b),ga=grad(a),gb=grad(b),n=ga.map((v,i)=>v+(gb[i]-v)*t),l=Math.hypot(...n)||1;
+  vi=vertices.length/3;vertices.push(x0+(pa[0]+(pb[0]-pa[0])*t)*step,y0+(pa[1]+(pb[1]-pa[1])*t)*step,z0+(pa[2]+(pb[2]-pa[2])*t)*step);normals.push(n[0]/l,n[1]/l,n[2]/l);edges.set(key,vi);return vi;}
+ function tri(a,b,c){if(a===b||b===c||c===a)return;const i=a*3,j=b*3,k=c*3,ux=vertices[j]-vertices[i],uy=vertices[j+1]-vertices[i+1],uz=vertices[j+2]-vertices[i+2],vx=vertices[k]-vertices[i],vy=vertices[k+1]-vertices[i+1],vz=vertices[k+2]-vertices[i+2];const d=(uy*vz-uz*vy)*(normals[i]+normals[j]+normals[k])+(uz*vx-ux*vz)*(normals[i+1]+normals[j+1]+normals[k+1])+(ux*vy-uy*vx)*(normals[i+2]+normals[j+2]+normals[k+2]);if(d<0)faces.push(a,c,b);else faces.push(a,b,c);}
+ const tets=[[0,5,1,6],[0,1,2,6],[0,2,3,6],[0,3,7,6],[0,7,4,6],[0,4,5,6]];
+ for(let j=0;j<ny-1;j++)for(let k=0;k<nz-1;k++)for(let i=0;i<nx-1;i++){
+  const b=idx(i,j,k),ids=[b,b+1,b+stride+1,b+stride,b+nx,b+nx+1,b+stride+nx+1,b+stride+nx];
+  let mask=0;for(let c=0;c<8;c++)if(field[ids[c]]<0)mask|=1<<c;if(mask===0||mask===255)continue;
+  for(const tet of tets){const ins=[],out=[];for(const a of tet)(field[ids[a]]<0?ins:out).push(ids[a]);if(ins.length===0||ins.length===4)continue;
+   if(ins.length===1)tri(...out.map(b=>edge(ins[0],b)));
+   else if(ins.length===3)tri(...ins.map(a=>edge(a,out[0])));
+   else{const a=edge(ins[0],out[0]),b=edge(ins[0],out[1]),c=edge(ins[1],out[0]),d=edge(ins[1],out[1]);tri(a,b,d);tri(a,d,c);}
+  }
+ }
+ return {vertices,normals,faces};
+}
+let data,renderer,scene,camera,model,mat,az=0,el=.025,dist=11,targetY=3.59;
+const status=document.querySelector('#status'),q=s=>document.querySelector(s),pts=new Map();
+function init(){try{
+ data=build(.032);
+ renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.setClearColor(0x25292e);renderer.outputColorSpace=THREE.SRGBColorSpace;document.body.prepend(renderer.domElement);
+ scene=new THREE.Scene();camera=new THREE.OrthographicCamera(-4,4,4,-4,.1,100);
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(data.vertices,3));geo.setAttribute('normal',new THREE.Float32BufferAttribute(data.normals,3));geo.setIndex(data.faces);geo.computeBoundingSphere();
+ mat=new THREE.MeshStandardMaterial({color:0xd2c8b9,roughness:.82,metalness:0});model=new THREE.Mesh(geo,mat);scene.add(model);
+ scene.add(new THREE.HemisphereLight(0xf0f2ff,0x655b51,1.65));const key=new THREE.DirectionalLight(0xfff4de,2.05);key.position.set(4,9,7);scene.add(key);const rim=new THREE.DirectionalLight(0xb1cdff,1.1);rim.position.set(-4,5,-6);scene.add(rim);
+ const ground=new THREE.GridHelper(10,20,0x5a5b61,0x373b40);ground.position.y=.008;scene.add(ground);
+ const can=renderer.domElement;can.style.position='fixed';can.style.inset='0';can.style.zIndex='0';for(const el of document.querySelectorAll('header,nav,#help,#status'))el.style.zIndex='1';
+ function draw(){let aspect=innerWidth/innerHeight,vertical=dist*.75;camera.left=-vertical*aspect/2;camera.right=vertical*aspect/2;camera.top=vertical/2;camera.bottom=-vertical/2;camera.updateProjectionMatrix();camera.position.set(Math.sin(az)*Math.cos(el)*15,targetY+Math.sin(el)*15,Math.cos(az)*Math.cos(el)*15);camera.lookAt(0,targetY,0);renderer.render(scene,camera);}
+ function resize(){renderer.setSize(innerWidth,innerHeight);draw();}addEventListener('resize',resize);
+ can.addEventListener('pointerdown',e=>{can.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});});
+ can.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;const old=pts.get(e.pointerId),next={x:e.clientX,y:e.clientY};if(pts.size===1){az-=(next.x-old.x)*.009;el=Math.max(-1.2,Math.min(1.2,el+(next.y-old.y)*.008));}else{const other=[...pts].find(([id])=>id!==e.pointerId)[1],before=Math.hypot(old.x-other.x,old.y-other.y),after=Math.hypot(next.x-other.x,next.y-other.y);if(after>4)dist=Math.max(1.35,Math.min(25,dist*before/after));}pts.set(e.pointerId,next);draw();});
+ for(const event of ['pointerup','pointercancel','lostpointercapture'])can.addEventListener(event,e=>pts.delete(e.pointerId));
+ can.addEventListener('wheel',e=>{e.preventDefault();dist=Math.max(1.35,Math.min(25,dist*Math.exp(e.deltaY*.001)));draw();},{passive:false});
+ document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-v]').forEach(v=>v.classList.toggle('on',v===b));const v=b.dataset.v;az=v==='side'?Math.PI/2:v==='back'?Math.PI:0;el=0;targetY=v==='face'?6.57:3.59;dist=v==='face'?2:11;draw();});
+ q('#wire').onclick=()=>{mat.wireframe=!mat.wireframe;q('#wire').classList.toggle('on',mat.wireframe);draw();};
+ q('#export').onclick=exportGLB;
+ q('#count').textContent=(data.vertices.length/3).toLocaleString()+' 頂点';status.remove();draw();
+ }catch(e){status.textContent='生成エラー：'+e.message;console.error(e);}}
+function exportGLB(){const p=new Float32Array(data.vertices),n=new Float32Array(data.normals),f=new Uint32Array(data.faces),mn=[Infinity,Infinity,Infinity],mx=[-Infinity,-Infinity,-Infinity];for(let i=0;i<p.length;i++){let a=i%3;mn[a]=Math.min(mn[a],p[i]);mx[a]=Math.max(mx[a],p[i]);}const total=p.byteLength+n.byteLength+f.byteLength;
+ const json={asset:{version:'2.0',generator:'ASHURA body study 01'},scene:0,scenes:[{nodes:[0]}],nodes:[{mesh:0,name:'ASHURA_BODY_01'}],meshes:[{primitives:[{attributes:{POSITION:0,NORMAL:1},indices:2,material:0}]}],materials:[{pbrMetallicRoughness:{baseColorFactor:[.68,.60,.50,1],metallicFactor:0,roughnessFactor:.82}}],buffers:[{byteLength:total}],bufferViews:[{buffer:0,byteOffset:0,byteLength:p.byteLength,target:34962},{buffer:0,byteOffset:p.byteLength,byteLength:n.byteLength,target:34962},{buffer:0,byteOffset:p.byteLength+n.byteLength,byteLength:f.byteLength,target:34963}],accessors:[{bufferView:0,componentType:5126,count:p.length/3,type:'VEC3',min:mn,max:mx},{bufferView:1,componentType:5126,count:n.length/3,type:'VEC3'},{bufferView:2,componentType:5125,count:f.length,type:'SCALAR'}]};
+ const raw=new TextEncoder().encode(JSON.stringify(json)),jsLen=(raw.length+3)&~3,ab=new ArrayBuffer(28+jsLen+total),v=new DataView(ab),u=new Uint8Array(ab);v.setUint32(0,0x46546c67,true);v.setUint32(4,2,true);v.setUint32(8,ab.byteLength,true);v.setUint32(12,jsLen,true);v.setUint32(16,0x4e4f534a,true);u.fill(32,20,20+jsLen);u.set(raw,20);v.setUint32(20+jsLen,total,true);v.setUint32(24+jsLen,0x004e4942,true);let at=28+jsLen;for(const arr of [p,n,f]){u.set(new Uint8Array(arr.buffer),at);at+=arr.byteLength;}const url=URL.createObjectURL(new Blob([ab],{type:'model/gltf-binary'})),a=document.createElement('a');a.href=url;a.download='ashura-body-01.glb';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);}
+setTimeout(init,40);
+</script></body></html>
