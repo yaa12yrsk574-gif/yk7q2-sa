@@ -1,0 +1,110 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>ASHURA / FACE 06</title><style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#25292e;color:#eae6de;font:13px system-ui;touch-action:none}canvas{position:fixed;inset:0;display:block;touch-action:none}header,nav,#status{position:fixed;z-index:1}header{top:calc(12px + env(safe-area-inset-top));left:14px;right:14px;display:flex;justify-content:space-between;pointer-events:none}header b{letter-spacing:1.2px}small{display:block;color:#abb2ba;margin-top:5px}nav{bottom:calc(12px + env(safe-area-inset-bottom));left:8px;right:8px;display:flex;justify-content:center;gap:5px;flex-wrap:wrap}button{background:#343a42;color:#eee;border:1px solid #555b64;border-radius:8px;padding:10px 12px;font:12px system-ui;touch-action:manipulation}button.on{background:#dcd6c9;color:#222}#status{inset:0;display:grid;place-items:center;pointer-events:none}</style></head><body><header><div><b>ASHURA / FACE 06</b><small>面整理・輪郭維持</small></div><span id="count"></span></header><nav><button data-a="0" class="on">正面</button><button data-a="0.7854">斜め45°</button><button data-a="1.5708">側面</button><button id="flat" class="on">面表示</button><button id="wire">メッシュ</button><button id="obj">OBJ</button></nav><div id="status">生成中</div><script src="../vendor/three.min.js"></script><script>
+function makeHead(){
+ // x: half width from front reference; y: height from the alignment guides;
+ // z: depth from the profile reference (front positive). All feature rows
+ // have independent heights at chin, cheek, ear and occiput.
+ // Six landmarks per half face: midline, nose/lip transition, inner eye,
+ // eye/cheek, outer eye, temple/jaw hinge.
+ const R=[
+ [[0,-1.46,.23],[.09,-1.46,.23],[.17,-1.46,.19],[.24,-1.46,.11],[.30,-1.46,-.04],[.34,-1.46,-.19]],
+ [[0,-1.01,.29],[.08,-1.01,.28],[.14,-.99,.25],[.19,-.93,.17],[.23,-.84,-.02],[.27,-.72,-.16]],
+ [[0,-.99,.70],[.10,-.985,.70],[.22,-.94,.65],[.40,-.85,.50],[.56,-.73,.28],[.69,-.57,-.04]],
+ [[0,-.79,.78],[.10,-.79,.77],[.22,-.77,.72],[.39,-.72,.60],[.55,-.61,.38],[.70,-.49,-.04]],
+ [[0,-.726,.786],[.10,-.73,.78],[.23,-.72,.72],[.43,-.65,.60],[.59,-.53,.40],[.73,-.43,-.04]],
+ [[0,-.68,.817],[.10,-.69,.795],[.24,-.66,.73],[.44,-.59,.61],[.61,-.48,.42],[.75,-.39,-.04]],
+ [[0,-.465,.865],[.082,-.47,.817],[.23,-.45,.74],[.44,-.42,.63],[.63,-.36,.45],[.76,-.34,-.045]],
+ [[0,-.438,.935],[.085,-.40,.80],[.25,-.275,.745],[.43,-.344,.66],[.565,-.248,.52],[.77,-.26,-.04]],
+ [[0,-.20,.815],[.10,-.20,.79],[.208,-.126,.75],[.415,-.194,.686],[.592,-.129,.49],[.78,-.12,-.045]],
+ [[0,.015,.865],[.11,.018,.84],[.251,-.083,.765],[.415,-.075,.69],[.55,-.098,.53],[.80,.04,-.045]],
+ [[0,.40,.90],[.13,.405,.88],[.30,.40,.81],[.47,.39,.70],[.65,.35,.48],[.86,.35,-.04]],
+ [[0,.79,.66],[.13,.795,.65],[.29,.80,.60],[.47,.77,.47],[.64,.71,.27],[.78,.68,-.045]],
+ [[0,.99,.12],[.12,.99,.12],[.24,.98,.10],[.36,.95,.07],[.44,.92,.015],[.50,.87,-.045]]
+ ];
+ // Back of the skull, independent of the front of the face. Neck is
+ // underneath/behind the jaw rather than following the chin silhouette.
+ // [side-back height, half width, back depth, rear centre height]
+ const B=[
+ [-1.46,.34,-.53,-1.46],[-.73,.27,-.36,-.66],[-.65,.70,-.62,-.70],[-.53,.75,-.81,-.55],[-.44,.79,-.87,-.45],[-.37,.81,-.91,-.37],[-.32,.83,-.95,-.32],[-.24,.86,-.97,-.24],[-.10,.88,-.98,-.10],[.05,.90,-.98,.05],[.35,.90,-.94,.35],[.68,.79,-.73,.68],[.87,.50,-.40,.91]
+ ];
+ // Plane-first cleanup: preserve reference silhouette; align cheek surfaces
+ // between the lower eyelid and the mandible, and localize the mouth relief.
+ const depth=[
+  [0,0,0,0,0], [0,0,0,0,0], [.70,.70,.65,.50,.28],
+  [.78,.768,.705,.565,.378],
+  [.773,.766,.725,.590,.401],
+  [.802,.788,.739,.610,.423],
+  [.865,.817,.765,.654,.464],
+  [.935,.80,.745,.66,.52],
+  [.815,.79,.75,.686,.49],
+  [.865,.84,.765,.69,.53]
+ ];
+ for(let j=3;j<=6;j++)for(let k=0;k<5;k++)R[j][k][2]=depth[j][k];
+ // Recess the mouth only at its center and corners; interpolate the larger
+ // cheek plane across the redundant horizontal crease.
+ for(let k=2;k<=4;k++){
+  const a=R[3][k],b=R[5][k],p=R[4][k],t=(p[1]-a[1])/(b[1]-a[1]);
+  p[2]=a[2]+(b[2]-a[2])*t;
+ }
+ // A straight jaw-side plane: reduce the abrupt cross-section changes
+ // on the cheek between the mandible and the temple.
+ for(let j=3;j<=6;j++){
+  const r=R[j],a=r[4],b=r[5]; 
+  // Move only interior surface depth; front and profile outlines stay put.
+  const p=r[3],q=r[2],t=(p[0]-q[0])/(a[0]-q[0]);
+  p[2]=q[2]+(a[2]-q[2])*t+.012;
+ }
+ const V=[],F=[],group=[],add=p=>{let i=V.length/3;V.push(...p);return i;};
+ const tri=(a,b,c,flip=false)=>{F.push(a,flip?c:b,flip?b:c);};
+ const quad=(a,b,c,d,flip=false)=>{tri(a,b,c,flip);tri(a,c,d,flip);};
+ const rows=R.map((r,j)=>{let [y,w,zb,yb]=B[j],zs=r[5][2];return [...r.slice(1).reverse().map(([x,y,z])=>[-x,y,z]),...r,[w*.79,y,zs+(zb-zs)*.66],[0,yb,zb],[-w*.79,y,zs+(zb-zs)*.66]].map(add);});
+ const n=rows[0].length,nt=rows.length,mid=5;
+ const eyeHole=(j,k)=>j>=7&&j<9&&((k>=7&&k<9)||(k>=1&&k<3));
+ const earHole=(j,k)=>j>=2+2&&j<9&&(k===10||k===13);
+ for(let j=0;j<nt-1;j++)for(let k=0;k<n;k++){if(eyeHole(j,k)||earHole(j,k))continue;let l=(k+1)%n;quad(rows[j][k],rows[j][l],rows[j+1][l],rows[j+1][k]);}
+ const base=add([0,-1.46,-.19]),crown=add([0,1.012,-.065]);
+ for(let k=0;k<n;k++){let l=(k+1)%n;tri(base,rows[0][l],rows[0][k]);tri(crown,rows.at(-1)[k],rows.at(-1)[l]);}
+ const eyeRim=[[7,7],[7,8],[7,9],[8,9],[9,9],[9,8],[9,7],[8,7]];
+ for(const s of [1,-1]){
+  const flip=s<0,mirror=k=>s>0?k:(10-k+n)%n;
+  const ids=eyeRim.map(([j,k])=>rows[j][mirror(k)]);
+  // The eye is an actual shaped surface, with a deliberately narrow lid crease.
+  const center=[s*.402,-.201,.663];
+  const inner=ids.map((i,k)=>{let [x,y,z]=V.slice(i*3,i*3+3);return add([x*.96+center[0]*.04,y*.93+center[1]*.07,z-(k>=4?.018:.012)]);});
+  for(let k=0;k<8;k++){let l=(k+1)%8;quad(ids[k],ids[l],inner[l],inner[k],flip);}
+  const cp=add(center);for(let k=0;k<8;k++)tri(inner[k],inner[(k+1)%8],cp,flip);
+  // Ear boundary on temple/occiput; external rim is set back in depth
+  // with a distinct lobe, helix and shallow concha.
+  const e=[[4,10],[4,11],[5,11],[6,11],[7,11],[8,11],[9,11],[9,10],[8,10],[7,10],[6,10],[5,10]];
+  const loop=e.map(([j,k])=>rows[j][mirror(k)]);
+  const shape=[[.77,-.56,-.045],[.80,-.57,-.16],[.86,-.52,-.27],[.91,-.42,-.34],[.925,-.28,-.36],[.93,-.13,-.32],[.89,-.045,-.23],[.825,-.07,-.055],[.86,-.13,-.025],[.875,-.24,-.025],[.86,-.37,-.015],[.81,-.48,-.02]];
+  const out=shape.map(([x,y,z])=>add([s*x,y,z]));
+  // One ear rim, with a single shallow bowl; no redundant concentric ring.
+  const ce=add([s*.805,-.30,-.18]);
+  for(let k=0;k<loop.length;k++){let l=(k+1)%loop.length;quad(loop[k],loop[l],out[l],out[k],flip);tri(out[k],out[l],ce,flip);}
+ }
+ // Collapse six redundant vertices of the cheek-only segment of the mouth row.
+ const collapse=new Map();
+ for(const k of [2,3,7,8])collapse.set(rows[4][k],rows[5][k]);
+ const clean=[];
+ for(let i=0;i<F.length;i+=3){const t=F.slice(i,i+3).map(v=>collapse.get(v)??v);if(new Set(t).size===3)clean.push(...t);}
+ const used=new Map(),P=[],I=clean.map(i=>{if(!used.has(i)){used.set(i,P.length/3);P.push(...V.slice(i*3,i*3+3));}return used.get(i);});
+ return {V:P,F:I,group,N:8};
+}
+try{
+ const data=makeHead(),scene=new THREE.Scene(),renderer=new THREE.WebGLRenderer({antialias:true}),camera=new THREE.OrthographicCamera(-1,1,1,-1,.01,100);
+ renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.setClearColor(0x25292e);renderer.outputColorSpace=THREE.SRGBColorSpace;document.body.prepend(renderer.domElement);
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(data.V,3));geo.setIndex(data.F);geo.computeVertexNormals();
+ const mat=new THREE.MeshStandardMaterial({color:0xd4c8b7,roughness:.85,side:THREE.FrontSide,flatShading:true});scene.add(new THREE.Mesh(geo,mat));
+ scene.add(new THREE.HemisphereLight(0xf4f4ff,0x66605a,1.45));const key=new THREE.DirectionalLight(0xfff2df,2.15);key.position.set(3,5,6);scene.add(key);const rim=new THREE.DirectionalLight(0xd3e3ff,.85);rim.position.set(-4,2,-4);scene.add(rim);
+ let az=0,el=0,zoom=3.35;const p=new Map(),can=renderer.domElement;
+ function draw(){const aspect=innerWidth/innerHeight,h=Math.max(zoom,zoom*.72/aspect);camera.left=-h*aspect/2;camera.right=h*aspect/2;camera.top=h/2;camera.bottom=-h/2;camera.updateProjectionMatrix();camera.position.set(5*Math.sin(az)*Math.cos(el),-.18+5*Math.sin(el),5*Math.cos(az)*Math.cos(el));camera.lookAt(0,-.18,0);renderer.render(scene,camera);}
+ function resize(){renderer.setSize(innerWidth,innerHeight);draw();}addEventListener('resize',resize);
+ can.addEventListener('pointerdown',e=>{can.setPointerCapture(e.pointerId);p.set(e.pointerId,[e.clientX,e.clientY]);});
+ can.addEventListener('pointermove',e=>{if(!p.has(e.pointerId))return;const a=p.get(e.pointerId),b=[e.clientX,e.clientY];if(p.size===1){az-=(b[0]-a[0])*.009;el=Math.max(-1.2,Math.min(1.2,el+(b[1]-a[1])*.008));}else{const q=[...p].find(([id])=>id!==e.pointerId)[1],d=Math.hypot(a[0]-q[0],a[1]-q[1]),n=Math.hypot(b[0]-q[0],b[1]-q[1]);if(n>4)zoom=Math.max(.8,Math.min(5,zoom*d/n));}p.set(e.pointerId,b);draw();});for(const e of ['pointerup','pointercancel','lostpointercapture'])can.addEventListener(e,a=>p.delete(a.pointerId));can.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.8,Math.min(5,zoom*Math.exp(e.deltaY*.001)));draw();},{passive:false});
+ document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{az=Number(b.dataset.a);el=0;document.querySelectorAll('[data-a]').forEach(x=>x.classList.toggle('on',x===b));draw();});
+ document.querySelector('#flat').onclick=e=>{mat.flatShading=!mat.flatShading;mat.needsUpdate=true;e.target.classList.toggle('on',mat.flatShading);draw();};document.querySelector('#wire').onclick=e=>{mat.wireframe=!mat.wireframe;e.target.classList.toggle('on',mat.wireframe);draw();};
+ document.querySelector('#obj').onclick=()=>{let s='# ASHURA FACE 06\n';for(let i=0;i<data.V.length;i+=3)s+='v '+data.V.slice(i,i+3).join(' ')+'\n';for(let i=0;i<data.F.length;i+=3)s+='f '+data.F.slice(i,i+3).map(x=>x+1).join(' ')+'\n';const u=URL.createObjectURL(new Blob([s],{type:'text/plain'})),a=document.createElement('a');a.href=u;a.download='ashura-face-06.obj';a.click();setTimeout(()=>URL.revokeObjectURL(u),30000);};
+ document.querySelector('#count').textContent=data.V.length/3+' 頂点';document.querySelector('#status').remove();resize();
+}catch(e){document.querySelector('#status').textContent=e.message;}
+</script></body></html>
