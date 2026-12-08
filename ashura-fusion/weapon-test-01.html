@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ASHURA / 神具実験 01</title><style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#151e25;color:#dbe5e2;font:12px system-ui;touch-action:none;overscroll-behavior:none;user-select:none;-webkit-user-select:none}canvas{width:100%;height:100%;display:block;touch-action:none}#hud{position:fixed;top:calc(env(safe-area-inset-top) + 10px);left:calc(env(safe-area-inset-left) + 12px);pointer-events:none;display:flex;gap:14px;align-items:center;color:#bbc8c9}#hud b{font-size:11px;letter-spacing:1px}#hud span{font-variant-numeric:tabular-nums}#reset{position:fixed;top:calc(env(safe-area-inset-top) + 8px);right:calc(env(safe-area-inset-right) + 10px);background:#25323a;color:#cbd8d7;border:1px solid #44535c;border-radius:6px;padding:7px 10px}#hint{position:fixed;bottom:calc(env(safe-area-inset-bottom) + 7px);width:100%;text-align:center;color:#809299;pointer-events:none;font-size:11px}</style></head><body>
+<canvas id="c" aria-label="左半分で移動、右半分で神具を操作"></canvas><div id="hud"><b>神具 01</b><span id="len"></span><span id="charge"></span><span id="phase"></span></div><button id="reset">RESET</button><div id="hint">左：移動　　右：伸縮・保持・回転</div>
+<script>
+"use strict";
+const c=document.querySelector('#c'),g=c.getContext('2d'),hudL=document.querySelector('#len'),hudQ=document.querySelector('#charge'),phase=document.querySelector('#phase');
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),delta=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
+let w=0,h=0,dpr=1,rad=56,x=0,y=0,L=null,R=null,len=.35,aim=-.7,q=0,turn=0,attack=null,recovery=0,trail=[],bursts=[],last=0;
+function resize(){w=innerWidth;h=innerHeight;dpr=Math.min(devicePixelRatio||1,2);rad=clamp(Math.min(w,h)*.16,42,70);c.width=Math.round(w*dpr);c.height=Math.round(h*dpr);g.setTransform(dpr,0,0,dpr,0,0);reset();}
+function reset(){L=R=attack=null;len=.35;aim=-.7;q=turn=recovery=0;trail=[];bursts=[];x=w/2;y=h*.42;}
+addEventListener('resize',resize);resize();document.querySelector('#reset').addEventListener('click',reset);
+function down(e){e.preventDefault();const s={id:e.pointerId,ox:e.clientX,oy:e.clientY,x:e.clientX,y:e.clientY,r:0,a:aim,active:false,moved:performance.now()};if(e.clientX<w/2&&!L)L=s;else if(e.clientX>=w/2&&!R){R=s;q=turn=0;}else return;c.setPointerCapture(e.pointerId);}
+function move(e){const s=L?.id===e.pointerId?L:R?.id===e.pointerId?R:null;if(!s)return;e.preventDefault();const dx=e.clientX-s.ox,dy=e.clientY-s.oy,r=Math.hypot(dx,dy),a=Math.atan2(dy,dx),prevR=s.r,prevA=s.a,was=s.active;s.x=e.clientX;s.y=e.clientY;s.r=r;s.a=a;if(s!==R)return;s.active=r>rad*.19;if(!s.active){turn=0;if(!attack)q=0;return;}if(!was||Math.abs(delta(a,prevA))>.012||Math.abs(r-prevR)>2)s.moved=performance.now();if(attack||recovery>0)return;len=clamp(r/rad,.12,1);aim=a;if(!was){turn=0;return;}const da=delta(a,prevA);if(Math.abs(da)>.012){if(turn*da<0)turn=0;turn+=da;if(Math.abs(turn)>.27){attack={t:0,start:a-turn,dir:Math.sign(turn),len,q,dur:.18+q*.25};q=turn=0;trail=[];}}}
+function up(e){if(L?.id===e.pointerId)L=null;if(R?.id===e.pointerId){R=null;q=turn=0;}}
+c.addEventListener('pointerdown',down);c.addEventListener('pointermove',move);for(const n of ['pointerup','pointercancel','lostpointercapture'])c.addEventListener(n,up);
+function line(ax,ay,bx,by,col,width=1){g.strokeStyle=col;g.lineWidth=width;g.lineCap='round';g.beginPath();g.moveTo(ax,ay);g.lineTo(bx,by);g.stroke();}
+function circle(cx,cy,r,fill,stroke){g.beginPath();g.arc(cx,cy,r,0,Math.PI*2);if(fill){g.fillStyle=fill;g.fill();}if(stroke){g.strokeStyle=stroke;g.lineWidth=1;g.stroke();}}
+function stick(s,cx,cy){let ox=s?s.ox:cx,oy=s?s.oy:cy,dx=s?s.x-ox:0,dy=s?s.y-oy:0,k=Math.min(1,rad/(Math.hypot(dx,dy)||1));circle(ox,oy,rad,'rgba(148,174,183,.04)','#43545c');circle(ox,oy,rad*.55,null,'#34434a');line(ox,oy,ox+dx*k,oy+dy*k,'#6b8185');circle(ox+dx*k,oy+dy*k,rad*.22,'#50686b','#9cc7be');}
+function reach(l){return 30+l*clamp(Math.min(w,h)*.24,60,120);}
+function weapon(a,l,v){const r=reach(l),mass=4+v*22,col=v>.48?'#f3be78':'#9ce3d5';g.save();g.translate(x,y);g.rotate(a);g.shadowColor=col;g.shadowBlur=5+v*10;line(8,0,r-8,0,col,3+v*3);g.beginPath();g.moveTo(r+7,0);g.lineTo(r-7,-mass);g.lineTo(r-22,-mass*.8);g.lineTo(r-16,0);g.lineTo(r-22,mass*.8);g.lineTo(r-7,mass);g.closePath();g.fillStyle=col;g.fill();g.shadowBlur=0;circle(12,0,4,'#e7f8f0');g.restore();}
+function frame(t){const dt=Math.min((t-last)/1000||.016,.04);last=t;
+if(L&&L.r>8){const v=Math.min(L.r/rad,1)*185;x=clamp(x+Math.cos(L.a)*v*dt,20,w-20);y=clamp(y+Math.sin(L.a)*v*dt,35,h-24);}
+recovery=Math.max(0,recovery-dt);
+if(R?.active&&!attack&&!recovery&&t-R.moved>110){q=clamp(q+dt/1.35,0,1);turn=0;aim=R.a;}
+let a=aim,l=len,v=q,swung=!!attack;
+if(attack){attack.t+=dt;const p=clamp(attack.t/attack.dur,0,1),e=1-(1-p)**2;a=attack.start+attack.dir*e*(1.55+attack.q*.35);l=attack.len;v=attack.q;if(p===1){aim=a;attack=null;recovery=.12;turn=0;if(R)R.moved=t;bursts.push({x:x+Math.cos(a)*reach(l),y:y+Math.sin(a)*reach(l),age:0,q:v});}}
+g.fillStyle='#151e25';g.fillRect(0,0,w,h);g.strokeStyle='#223039';g.lineWidth=1;g.beginPath();for(let i=0;i<w;i+=32){g.moveTo(i,0);g.lineTo(i,h);}for(let i=0;i<h;i+=32){g.moveTo(0,i);g.lineTo(w,i);}g.stroke();
+circle(x,y,reach(l),null,'rgba(144,187,177,.12)');
+if(swung)trail.push({x:x+Math.cos(a)*reach(l),y:y+Math.sin(a)*reach(l),age:0,q:v});
+trail=trail.filter(z=>(z.age+=dt)<.20);for(let i=1;i<trail.length;i++){const z=trail[i];g.globalAlpha=(1-z.age/.2)*.55;line(trail[i-1].x,trail[i-1].y,z.x,z.y,z.q>.48?'#eab56c':'#92ebd7',8+z.q*12);}g.globalAlpha=1;
+bursts=bursts.filter(z=>(z.age+=dt)<.35);for(const z of bursts){g.globalAlpha=1-z.age/.35;circle(z.x,z.y,5+z.age*55,null,z.q>.48?'#f3c480':'#8ce2d0');}g.globalAlpha=1;
+if(v>.05){g.globalAlpha=.15+v*.25;circle(x,y,20+v*6+Math.sin(t/80)*2,null,'#e9c080');g.globalAlpha=1;}
+g.save();g.translate(x,y);g.rotate(a);g.fillStyle='#e0dfd4';g.beginPath();g.moveTo(16,0);g.lineTo(-9,-10);g.lineTo(-13,0);g.lineTo(-9,10);g.closePath();g.fill();circle(0,0,5,'#6e8989');g.restore();weapon(a,l,v);
+stick(L,w*.22,h-rad-25);stick(R,w*.78,h-rad-25);
+hudL.textContent='長さ '+Math.round(l*100)+'%';hudQ.textContent='溜め '+Math.round(v*100)+'%';phase.textContent=swung?'確定':recovery?'振り切り':R?.active?(v>.65?'重撃':v>.1?'溜め':'構え'):'待機';requestAnimationFrame(frame);}
+requestAnimationFrame(frame);
+</script></body></html>
