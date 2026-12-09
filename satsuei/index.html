@@ -170,15 +170,15 @@ const START_ROWS=[{s:'speed',q:'raw',t:'length',a:.3,qa:.5,qb:.5},{s:'rhythm',q:
 if(!Array.isArray(V.rows))V.rows=JSON.parse(JSON.stringify(START_ROWS));
 const SIG={speed:0,accel:0,turn:0,stick:0,rhythm:0,bite:0,dash:0,yuragi:0},TG={};let RS=[];
 const isPhase=k=>k==='rhythm',isTrig=k=>k==='bite'||k==='dash';
-function runRowsWith(rows,RSa,SIGo,TGo,dt,now){for(const[k]of TGT)TGo[k]=0;rows.forEach((r,i)=>{const st=RSa[i]||(RSa[i]={x:0,v:0,buf:[],env:-1,eu:0,last:0,hold:0,ht:0});let inp=SIGo[r.s]||0;const raw=isPhase(r.s)?Math.sin(inp*Math.PI*2):inp;let out=raw;
+function runRowsWith(rows,RSa,SIGo,TGo,dt,now,base){for(const[k]of TGT)TGo[k]=0;rows.forEach((r,i)=>{const st=RSa[i]||(RSa[i]={x:0,v:0,buf:[],env:-1,eu:0,last:0,hold:0,ht:0});let inp=SIGo[r.s]||0;const raw=isPhase(r.s)?Math.sin(inp*Math.PI*2):inp;let out=raw;
   if(r.q==='tame'){if(isTrig(r.s)){if(inp>.5&&st.last<=.5){st.env=0;st.eu=0}st.last=inp;if(st.env>=0){const Ta=lerp(.02,.6,r.qa),Tf=lerp(.6,.03,r.qb);st.eu+=dt;if(st.env===0){const u=Math.min(1,st.eu/Ta);out=Math.pow(u,lerp(.6,3,r.qa));if(u>=1){st.env=1;st.eu=0}}else if(st.env===1){out=1;if(st.eu>.08){st.env=2;st.eu=0}}else{const u=Math.min(1,st.eu/Tf);out=1-smooth(u);if(u>=1)st.env=-1}}else out=0}
    else if(isPhase(r.s)){const c=lerp(.12,.5,r.qa),th=lerp(.2,.06,r.qb),p=inp;if(p<c)out=-smooth(p/c);else if(p<c+th){const u=(p-c)/th;out=-1+2*(1-Math.pow(1-u,3))}else{const u=(p-c-th)/Math.max(.01,1-c-th);out=1-Math.min(1,u*1.3)}}
    else{const tau=raw>st.x?lerp(.02,.6,r.qa):lerp(.6,.02,r.qb);st.x+=(raw-st.x)*(1-Math.exp(-dt/tau));out=st.x}}
   else if(r.q==='delay'){st.buf.push([now,raw]);const D=lerp(0,.6,r.qa);while(st.buf.length>2&&st.buf[1][0]<=now-D)st.buf.shift();const val=st.buf[0][0]<=now-D?st.buf[0][1]:raw*0;st.x+=(val-st.x)*(1-Math.exp(-dt/lerp(.01,.3,r.qb)));out=st.x}
   else if(r.q==='spring'){const K=lerp(400,15,r.qa),Z=lerp(1.2,.06,r.qb);st.v+=(K*(raw-st.x)-2*Z*Math.sqrt(K)*st.v)*dt;st.x+=st.v*dt;out=st.x}
   else if(r.q==='koma'){const N=1+Math.round(r.qa*5);st.ht+=dt;if(st.ht>=N/24){st.ht=0;st.hold=raw}out=st.hold}
-  TGo[r.t]+=out*r.a})}
-function runRows(dt,now){runRowsWith(V.rows,RS,SIG,TG,dt,now)}
+  TGo[r.t]+=out*r.a});if(base)for(const k in base)if(k in TGo)TGo[k]+=base[k]}
+function runRows(dt,now){runRowsWith(V.rows,RS,SIG,TG,dt,now,V.base)}
 const CR={psi:0,wasOn:false,kvx:0,kvy:0,phi:0,turnS:0,squash:0,dashT:-1,biteT:-1,ate:false,aim:null,pv:0,ys:0,bg:0,dg:0};
 function stepMe(dt){const vmax=SW*lerp(.15,.9,V.speed);let tx=0,ty=0,des=null,mag=0;const dashing=CR.dashT>=0&&CR.dashT<lerp(.12,.7,V.dashTime);
  if(ST.on&&Math.hypot(ST.vx,ST.vy)>V.dead*.6){const m=Math.min(1,Math.hypot(ST.vx,ST.vy)),u=(m-V.dead*.6)/(1-V.dead*.6),d=m||1;tx=ST.vx/d*vmax*u;ty=ST.vy/d*vmax*u;des=Math.atan2(ST.vy,ST.vx);mag=u}
@@ -297,29 +297,35 @@ try{const o=JSON.parse(localStorage.getItem(LABK)||'null');if(o){Object.assign(L
 const labSave=()=>{try{localStorage.setItem(LABK,JSON.stringify(LAB))}catch(e){}};
 const SENSE={fang:{bite:4,dash:3},speedT:{rhythm:3,stick:1},length:{speed:2,rhythm:2,accel:2,bite:1,dash:2},width:{speed:1,rhythm:2,accel:2,bite:1,dash:1},bend:{turn:4,yuragi:1},wave:{rhythm:3,speed:2,yuragi:1},inner:{accel:3,turn:2},jiggle:{accel:3,bite:2,dash:2,turn:2},glow:{bite:2,dash:2,rhythm:2,speed:1},size:{bite:1,rhythm:1,dash:1},rot:{turn:2,yuragi:2}};
 const pickW=arr=>{let t=arr.reduce((a,x)=>a+x[1],0),r=Math.random()*t;for(const x of arr){r-=x[1];if(r<=0)return x[0]}return arr[0][0]};
+const BASE_RG={length:.55,width:.45,bend:.35,fang:.5,wave:.35,inner:.6};
 function genMotion(){const n=2+Math.floor(Math.random()*4),rows=[],used=new Set();for(let i=0;i<n*3&&rows.length<n;i++){const t=pickW(TGT.map(([k])=>[k,1]));const s=pickW(SRC.map(([k])=>[k,((SENSE[t]||{})[k]||.25)*(LAB.w[k+'>'+t]??1)]));if(used.has(s+'>'+t))continue;used.add(s+'>'+t);
-  const q=pickW(QUAL.map(([k])=>[k,k==='raw'?1.2:1]));const sg=(t==='fang'||t==='speedT')?1:(Math.random()<.3?-1:1);rows.push({s,q,t,a:+(sg*LAB.rg[t]*(.35+.65*Math.random())).toFixed(2),qa:+(.15+.7*Math.random()).toFixed(2),qb:+(.15+.7*Math.random()).toFixed(2)})}return{rows}}
+  const q=pickW(QUAL.map(([k])=>[k,k==='raw'?1:1.3]));const sg=(t==='fang'||t==='speedT')?1:(Math.random()<.3?-1:1);const amt=rows.length===0?.8+.2*Math.random():.25+.6*Math.random();rows.push({s,q,t,a:+(sg*LAB.rg[t]*amt).toFixed(2),qa:+(.1+.8*Math.random()).toFixed(2),qb:+(.1+.8*Math.random()).toFixed(2)})}
+ const base={},nb=Math.floor(Math.random()*3);const ks=Object.keys(BASE_RG).sort(()=>Math.random()-.5);for(let i=0;i<nb;i++){const k=ks[i],r=BASE_RG[k];base[k]=+((k==='fang'||k==='wave')?r*(.3+.7*Math.random()):r*(Math.random()*2-1)).toFixed(2)}return{rows,base}}
+function feat(m){const f={};for(const[k]of TGT)f[k]=0;for(const r of m.rows)f[r.t]+=Math.abs(r.a)/(LAB.rg[r.t]||1)*(r.q==='raw'?1:1.2);for(const k in m.base||{})f[k]+=Math.abs(m.base[k])*1.5;f._q=m.rows[0].q;f._s=m.rows[0].s;return f}
+function fdist(a,b){let d=0;for(const[k]of TGT)d+=(a[k]-b[k])**2;return Math.sqrt(d)+(a._q!==b._q?.5:0)+(a._s!==b._s?.5:0)}
 function demoStep(c,dt){c.t+=dt;const w=1.1,ox=Math.sin(c.t*w),oy=Math.sin(2*c.t*w)*.5;const dash=(c.t%3.7)>1.2&&(c.t%3.7)<1.5;const vx=(ox-c.px)/dt,vy=(oy-c.py)/dt;c.px=ox;c.py=oy;let sp=Math.hypot(vx,vy)/1.3*(dash?1.8:1);const ang=Math.atan2(vy,vx);const da=((ang-c.ang+Math.PI*3)%(Math.PI*2))-Math.PI;c.ang=ang;
  c.S.speed=Math.min(1.5,sp);c.S.accel=clamp((sp-c.ps)/dt/3,-1,1);c.ps=sp;c.S.turn=clamp(da/dt/4,-1,1);c.S.stick=1;c.ph=(c.ph+dt*1.5)%1;c.S.rhythm=c.ph;c.S.bite=(c.t%2.4)<.07?1:0;c.S.dash=((c.t%3.7)>1.2&&(c.t%3.7)<1.27)?1:0;c.S.yuragi=Math.sin(c.t*1.7)*.6+Math.sin(c.t*2.9+1)*.4;
- if(c.S.bite)c.sq=1;c.sq=Math.max(0,c.sq-dt*4);runRowsWith(c.m.rows,c.RS,c.S,c.TG,dt,c.t);stepMochi(c.MO,c.TG.jiggle,dt);c.phi+=dt*1.6*(.3+.9*Math.min(1,sp))}
-const newCell=m=>({m,t:0,px:0,py:0,ang:0,ps:0,ph:0,phi:0,sq:0,S:{},TG:{},RS:[],MO:Array.from({length:MN},()=>({x:0,y:0,vx:0,vy:0})),mark:0});
+ if(c.S.bite)c.sq=1;c.sq=Math.max(0,c.sq-dt*4);runRowsWith(c.m.rows,c.RS,c.S,c.TG,dt,c.t,c.m.base);stepMochi(c.MO,c.TG.jiggle,dt);c.phi+=dt*1.6*(.3+.9*Math.min(1,sp))}
+const newCell=(m,t0=0)=>({m,t:t0,px:0,py:0,ang:0,ps:0,ph:0,phi:0,sq:0,S:{},TG:{},RS:[],MO:Array.from({length:MN},()=>({x:0,y:0,vx:0,vy:0})),mark:0});
 function autoCheck(m){const c=newCell(m);let prev=null,pp=null,fl=0,lo=1e9,hi=-1e9,sum=0,sum2=0,n=0;for(let i=0;i<110;i++){demoStep(c,1/30);const T=c.TG,xs=1+T.length*.5,ys=(1+T.width*.5)/Math.sqrt(Math.max(.3,xs));if(xs<.4||xs>2.1||ys<.4||ys>2||Math.abs(T.bend)>1.4||Math.abs(T.inner)>1.6)return false;
   const v=xs+ys+T.bend+T.fang*.5+T.inner*.3+T.wave*.3;if(prev!=null&&pp!=null)fl+=Math.abs(v-2*prev+pp);pp=prev;prev=v;sum+=v;sum2+=v*v;n++}const sd=Math.sqrt(Math.max(0,sum2/n-(sum/n)**2));return fl/n<.03&&sd>.04}
 let cells=[],rejected=0,labMode='new';
-function fillCells(){cells=[];rejected=0;while(cells.length<12){const m=genMotion();if(autoCheck(m))cells.push(newCell(m));else if(++rejected>400)break}$('#linfo').textContent=`自動で落とした ${rejected}`;$('#llib').textContent='📚 '+LAB.lib.length}
-function libCells(){cells=LAB.lib.slice(-12).map(m=>newCell(m));$('#linfo').textContent='タップで自分に使う'}
+function fillCells(){cells=[];rejected=0;const pool=[];let tries=0;while(pool.length<70&&tries<900){tries++;const m=genMotion();if(autoCheck(m))pool.push({m,f:feat(m)});else rejected++}
+ const pick=[];if(pool.length){pick.push(pool.splice(Math.random()*pool.length|0,1)[0])}while(pick.length<12&&pool.length){let bi=0,bd=-1;pool.forEach((c,i)=>{const d=Math.min(...pick.map(p=>fdist(p.f,c.f)))*(.85+.3*Math.random());if(d>bd){bd=d;bi=i}});pick.push(pool.splice(bi,1)[0])}
+ cells=pick.map(p=>newCell(p.m,Math.random()*5));$('#linfo').textContent=`自動で落とした ${rejected}`;$('#llib').textContent='📚 '+LAB.lib.length}
+function libCells(){cells=LAB.lib.slice(-12).map(m=>newCell(m,Math.random()*5));$('#linfo').textContent='タップで自分に使う'}
 const lc2=$('#lc2'),lx2=lc2.getContext('2d');let labRaf=0;
 function cellRects(){const W=lc2.clientWidth,H=lc2.clientHeight,port=H>W,cols=port?3:4,rows=port?4:3,cw=W/cols,ch=H/rows;return cells.map((_,i)=>({x:(i%cols)*cw,y:Math.floor(i/cols)*ch,w:cw,h:ch}))}
 function labLoop(){labRaf=requestAnimationFrame(labLoop);const d=Math.min(2,devicePixelRatio);if(lc2.width!==lc2.clientWidth*d){lc2.width=lc2.clientWidth*d;lc2.height=lc2.clientHeight*d}lx2.setTransform(d,0,0,d,0,0);lx2.fillStyle='#05090e';lx2.fillRect(0,0,lc2.clientWidth,lc2.clientHeight);
- const R2=cellRects(),gc=V.glowC;cells.forEach((c,i)=>{demoStep(c,1/60);const r=R2[i];const S2=creatureWith({TG:c.TG,MO:c.MO,squash:c.sq,phi:c.phi},c.t,Math.min(1,c.S.speed||0));const sc=Math.min(r.w,r.h)*.27,cx=r.x+r.w/2+c.px*r.w*.16,cy=r.y+r.h/2+c.py*r.h*.18,ca=Math.cos(c.ang),sn=Math.sin(c.ang);
+ const R2=cellRects(),gc=V.glowC;cells.forEach((c,i)=>{demoStep(c,1/60);const r=R2[i];const S2=creatureWith({TG:c.TG,MO:c.MO,squash:c.sq,phi:c.phi},c.t,Math.min(1,c.S.speed||0));const sc=Math.min(r.w,r.h)*.27*Math.max(.4,1+(c.TG.size||0)*.4),gk=clamp(1+(c.TG.glow||0),.2,2.2),cx=r.x+r.w/2+c.px*r.w*.16,cy=r.y+r.h/2+c.py*r.h*.18,ca=Math.cos(c.ang),sn=Math.sin(c.ang);
   lx2.save();lx2.beginPath();lx2.rect(r.x+3,r.y+3,r.w-6,r.h-6);lx2.clip();lx2.fillStyle='#0b2232';lx2.fillRect(r.x+3,r.y+3,r.w-6,r.h-6);lx2.globalCompositeOperation='lighter';
-  for(const[lw,al]of[[6,.12],[1.8,.9]]){lx2.strokeStyle=gc;lx2.globalAlpha=al;lx2.lineWidth=lw;lx2.lineCap='round';lx2.lineJoin='round';for(const st of S2){lx2.beginPath();st.forEach((p,k)=>{const x=cx+(p[0]*ca-p[1]*sn)*sc,y=cy+(p[0]*sn+p[1]*ca)*sc;k?lx2.lineTo(x,y):lx2.moveTo(x,y)});lx2.stroke()}}
-  lx2.restore();if(c.mark){lx2.lineWidth=4;lx2.strokeStyle=c.mark===1?'#3fd68f':'#f05a5a';lx2.strokeRect(r.x+5,r.y+5,r.w-10,r.h-10);lx2.fillStyle=lx2.strokeStyle;lx2.font='bold 22px system-ui';lx2.fillText(c.mark===1?'○':'×',r.x+12,r.y+30)}})}
+  for(const[lw,al]of[[6*gk,.12*gk],[1.8,Math.min(1,.55+.35*gk)]]){lx2.strokeStyle=gc;lx2.globalAlpha=al;lx2.lineWidth=lw;lx2.lineCap='round';lx2.lineJoin='round';for(const st of S2){lx2.beginPath();st.forEach((p,k)=>{const x=cx+(p[0]*ca-p[1]*sn)*sc,y=cy+(p[0]*sn+p[1]*ca)*sc;k?lx2.lineTo(x,y):lx2.moveTo(x,y)});lx2.stroke()}}
+  lx2.restore();if(c.mark){lx2.lineWidth=4;lx2.strokeStyle='#3fd68f';lx2.strokeRect(r.x+5,r.y+5,r.w-10,r.h-10);lx2.fillStyle='#3fd68f';lx2.font='bold 22px system-ui';lx2.fillText('○',r.x+12,r.y+30)}})}
 lc2.addEventListener('pointerup',e=>{const b=lc2.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top;const R2=cellRects();const i=R2.findIndex(r=>x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h);if(i<0)return;
- if(labMode==='lib'){V.rows=JSON.parse(JSON.stringify(cells[i].m.rows));RS=[];save();toast('この動きを自分に使った');return}cells[i].mark=(cells[i].mark+1)%3});
+ if(labMode==='lib'){V.rows=JSON.parse(JSON.stringify(cells[i].m.rows));V.base={...(cells[i].m.base||{})};RS=[];save();toast('この動きを自分に使った');return}cells[i].mark=cells[i].mark?0:1});
 $('#blab').onclick=()=>{document.body.classList.add('lab');labMode='new';$('#llib').classList.remove('on');fillCells();cancelAnimationFrame(labRaf);labLoop()};
 $('#lx').onclick=()=>{document.body.classList.remove('lab');cancelAnimationFrame(labRaf);$('#lab').classList.remove('rng')};
-$('#lnext').onclick=()=>{if(labMode==='lib'){labMode='new';$('#llib').classList.remove('on')}for(const c of cells){if(c.mark===1){LAB.lib.push(c.m);for(const r of c.m.rows){const k=r.s+'>'+r.t;LAB.w[k]=Math.min(3,(LAB.w[k]??1)*1.15)}}if(c.mark===2){for(const r of c.m.rows){const k=r.s+'>'+r.t;LAB.w[k]=Math.max(.1,(LAB.w[k]??1)*.75);LAB.rg[r.t]=Math.max(.15,LAB.rg[r.t]*.93)}}}labSave();fillCells()};
+$('#lnext').onclick=()=>{if(labMode==='lib'){labMode='new';$('#llib').classList.remove('on')}for(const c of cells){if(c.mark===1){LAB.lib.push(c.m);for(const r of c.m.rows){const k=r.s+'>'+r.t;LAB.w[k]=Math.min(3,(LAB.w[k]??1)*1.15)}}if(!c.mark){for(const r of c.m.rows){const k=r.s+'>'+r.t;LAB.w[k]=Math.max(.15,(LAB.w[k]??1)*.93)}}}labSave();fillCells()};
 $('#llib').onclick=()=>{labMode=labMode==='lib'?'new':'lib';$('#llib').classList.toggle('on',labMode==='lib');labMode==='lib'?libCells():fillCells()};
 $('#lrng').onclick=()=>{const L=$('#lab');L.classList.toggle('rng');$('#lrpanel').innerHTML=TGT.map(([k,n])=>`<div class="g" style="height:30px"><label>${n}</label><input type="range" min="0.1" max="1.6" step="0.01" data-rg="${k}" value="${LAB.rg[k]}"><b>${Math.round(LAB.rg[k]*100)}</b></div>`).join('')};
 $('#lrpanel').addEventListener('input',e=>{const k=e.target.dataset.rg;if(!k)return;LAB.rg[k]=+e.target.value;e.target.nextElementSibling.textContent=Math.round(LAB.rg[k]*100);labSave()});
@@ -330,7 +336,7 @@ function renderRows(){const L=V.rows;selRow=Math.min(selRow,L.length-1);let h=L.
  const r=L[selRow];if(r&&QP[r.q].length){h+=`<div class="qp">`+QP[r.q].map((lb,j)=>`<div class="g"><label>${lb}</label><input type="range" min="0" max="1" step="0.005" data-qp="${j?'qb':'qa'}" value="${r[j?'qb':'qa']}"></div>`).join('')+`</div>`}
  if(L.length<10)h+=`<div class="g"><button class="wide" id="addrow">＋ つなぐ</button></div>`;$('#gs').innerHTML=h}
 $('#gs').addEventListener('click',e=>{if(e.target.id==='getall'){for(const t of PTYPES)for(const r of PREY[t].rows)if(!V.rows.some(x=>x.s===r.s&&x.q===r.q&&x.t===r.t)&&V.rows.length<10)V.rows.push({...r});RS=[];save();toast('全部のつなぎを入れた');return}
- if(e.target.id==='resetrows'){V.rows=JSON.parse(JSON.stringify(START_ROWS));RS=[];save();toast('最初の状態に戻した');return}
+ if(e.target.id==='resetrows'){V.rows=JSON.parse(JSON.stringify(START_ROWS));V.base={};RS=[];save();toast('最初の状態に戻した');return}
  if(e.target.id==='addrow'){V.rows.push({s:'speed',q:'raw',t:'width',a:.2,qa:.5,qb:.5});selRow=V.rows.length-1;RS=[];save();renderRows();return}
  const rw=e.target.closest('.rw');if(!rw)return;const i=+rw.dataset.r;if(e.target.dataset.del!=null){V.rows.splice(i,1);RS=[];save();renderRows();return}
  const f=e.target.dataset.f;if(f){selRow=i;openOpt(i,f,e.target);return}if(i!==selRow){selRow=i;renderRows()}});
