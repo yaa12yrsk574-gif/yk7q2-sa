@@ -54,15 +54,27 @@ body.opt #opt{display:flex}
 #opt button{border:0;border-radius:9px;height:36px;padding:0 12px;background:#2b3240;color:#eee;font-size:14px}
 #opt button.on{background:#f5cf6b;color:#222}
 #toast{position:fixed;z-index:12;left:50%;top:18%;transform:translateX(-50%);background:rgba(0,0,0,.72);padding:10px 16px;border-radius:12px;font-size:15px;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap}
+#lab{position:fixed;inset:0;z-index:10;background:#05090e;display:none}
+body.lab #lab{display:block}
+#lc2{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top) + 64px);bottom:0;width:100%;height:calc(100% - 64px - env(safe-area-inset-top))}
+#lbar{position:absolute;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 8px);display:flex;gap:6px;align-items:center}
+#lbar button{border:0;border-radius:12px;height:46px;padding:0 10px;white-space:nowrap;background:#2b3240;color:#fff;font-size:15px}
+#lbar button.ok{background:#35c6d6;color:#111;font-weight:600}
+#lbar button.on{background:#f5cf6b;color:#222}
+#linfo{font-size:12px;color:#8ab;margin-left:auto}
+#lrpanel{position:absolute;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 8px);background:rgba(18,22,30,.96);border-radius:16px;padding:8px 10px;display:none}
+#lab.rng #lrpanel{display:block}
 #err{position:fixed;left:6px;bottom:6px;z-index:20;color:#f88;font-size:12px;pointer-events:none}
 </style></head><body>
 <canvas id="cv"></canvas>
 <button class="bt" id="bplay" aria-label="止める">⏸</button>
 <button class="bt" id="bset" aria-label="調整">⚙</button>
+<button class="bt" id="blab" aria-label="量産" style="right:126px;top:calc(env(safe-area-inset-top) + 10px)">🧪</button>
 <button class="bt" id="bdraw" aria-label="描く" style="display:none">✎</button>
 <div id="stick"><i></i></div>
 <div id="card"><div id="tabs"></div><div id="gs"></div></div>
 <div id="draw"><canvas id="dc"></canvas><div id="frames"></div><div id="dbar"><button id="donion" class="on">◐</button><button id="dundo">↶</button><button id="dclr">🗑</button><button id="dreset">◯</button><button id="dprev">▶</button><button class="ok" id="dok">✓ 撮る</button></div></div>
+<div id="lab"><canvas id="lc2"></canvas><div id="lbar"><button id="lx">✕</button><button id="lnext" class="ok">次の12個 ▶</button><button id="llib">📚 0</button><button id="lrng">範囲</button><span id="linfo"></span></div><div id="lrpanel"></div></div>
 <div id="opt"></div><div id="toast"></div>
 <div id="pick"><canvas id="psv" width="240" height="150"></canvas><canvas id="phue" width="240" height="26" style="margin-top:8px"></canvas><div id="prow"></div></div>
 <div id="err"></div>
@@ -158,14 +170,15 @@ const START_ROWS=[{s:'speed',q:'raw',t:'length',a:.3,qa:.5,qb:.5},{s:'rhythm',q:
 if(!Array.isArray(V.rows))V.rows=JSON.parse(JSON.stringify(START_ROWS));
 const SIG={speed:0,accel:0,turn:0,stick:0,rhythm:0,bite:0,dash:0,yuragi:0},TG={};let RS=[];
 const isPhase=k=>k==='rhythm',isTrig=k=>k==='bite'||k==='dash';
-function runRows(dt,now){for(const[k]of TGT)TG[k]=0;V.rows.forEach((r,i)=>{const st=RS[i]||(RS[i]={x:0,v:0,buf:[],env:-1,eu:0,last:0,hold:0,ht:0});let inp=SIG[r.s]||0;const raw=isPhase(r.s)?Math.sin(inp*Math.PI*2):inp;let out=raw;
+function runRowsWith(rows,RSa,SIGo,TGo,dt,now){for(const[k]of TGT)TGo[k]=0;rows.forEach((r,i)=>{const st=RSa[i]||(RSa[i]={x:0,v:0,buf:[],env:-1,eu:0,last:0,hold:0,ht:0});let inp=SIGo[r.s]||0;const raw=isPhase(r.s)?Math.sin(inp*Math.PI*2):inp;let out=raw;
   if(r.q==='tame'){if(isTrig(r.s)){if(inp>.5&&st.last<=.5){st.env=0;st.eu=0}st.last=inp;if(st.env>=0){const Ta=lerp(.02,.6,r.qa),Tf=lerp(.6,.03,r.qb);st.eu+=dt;if(st.env===0){const u=Math.min(1,st.eu/Ta);out=Math.pow(u,lerp(.6,3,r.qa));if(u>=1){st.env=1;st.eu=0}}else if(st.env===1){out=1;if(st.eu>.08){st.env=2;st.eu=0}}else{const u=Math.min(1,st.eu/Tf);out=1-smooth(u);if(u>=1)st.env=-1}}else out=0}
    else if(isPhase(r.s)){const c=lerp(.12,.5,r.qa),th=lerp(.2,.06,r.qb),p=inp;if(p<c)out=-smooth(p/c);else if(p<c+th){const u=(p-c)/th;out=-1+2*(1-Math.pow(1-u,3))}else{const u=(p-c-th)/Math.max(.01,1-c-th);out=1-Math.min(1,u*1.3)}}
    else{const tau=raw>st.x?lerp(.02,.6,r.qa):lerp(.6,.02,r.qb);st.x+=(raw-st.x)*(1-Math.exp(-dt/tau));out=st.x}}
   else if(r.q==='delay'){st.buf.push([now,raw]);const D=lerp(0,.6,r.qa);while(st.buf.length>2&&st.buf[1][0]<=now-D)st.buf.shift();const val=st.buf[0][0]<=now-D?st.buf[0][1]:raw*0;st.x+=(val-st.x)*(1-Math.exp(-dt/lerp(.01,.3,r.qb)));out=st.x}
   else if(r.q==='spring'){const K=lerp(400,15,r.qa),Z=lerp(1.2,.06,r.qb);st.v+=(K*(raw-st.x)-2*Z*Math.sqrt(K)*st.v)*dt;st.x+=st.v*dt;out=st.x}
   else if(r.q==='koma'){const N=1+Math.round(r.qa*5);st.ht+=dt;if(st.ht>=N/24){st.ht=0;st.hold=raw}out=st.hold}
-  TG[r.t]+=out*r.a})}
+  TGo[r.t]+=out*r.a})}
+function runRows(dt,now){runRowsWith(V.rows,RS,SIG,TG,dt,now)}
 const CR={psi:0,wasOn:false,kvx:0,kvy:0,phi:0,turnS:0,squash:0,dashT:-1,biteT:-1,ate:false,aim:null,pv:0,ys:0,bg:0,dg:0};
 function stepMe(dt){const vmax=SW*lerp(.15,.9,V.speed);let tx=0,ty=0,des=null,mag=0;const dashing=CR.dashT>=0&&CR.dashT<lerp(.12,.7,V.dashTime);
  if(ST.on&&Math.hypot(ST.vx,ST.vy)>V.dead*.6){const m=Math.min(1,Math.hypot(ST.vx,ST.vy)),u=(m-V.dead*.6)/(1-V.dead*.6),d=m||1;tx=ST.vx/d*vmax*u;ty=ST.vy/d*vmax*u;des=Math.atan2(ST.vy,ST.vx);mag=u}
@@ -180,26 +193,28 @@ function stepMe(dt){const vmax=SW*lerp(.15,.9,V.speed);let tx=0,ty=0,des=null,ma
  ME.sp+=((des!=null?mag*vmax:0)-ME.sp)*k;ME.fvx+=(tx-ME.fvx)*k;ME.fvy+=(ty-ME.fvy)*k;const sm=Math.max(.05,1+TG.speedT),fx=Math.cos(ME.ang)*ME.sp*sm,fy=Math.sin(ME.ang)*ME.sp*sm,dr=V.drift;
  ME.vx=lerp(fx,ME.fvx,dr)+CR.kvx;ME.vy=lerp(fy,ME.fvy,dr)+CR.kvy;const kd=Math.exp(-dt*5);CR.kvx*=kd;CR.kvy*=kd;ME.x+=ME.vx*dt;ME.y+=ME.vy*dt;
  const m=SW*.15;let wrap=false;if(ME.x<-m){ME.x=SW+m;wrap=true}else if(ME.x>SW+m){ME.x=-m;wrap=true}if(ME.y<-m){ME.y=SH+m;wrap=true}else if(ME.y>SH+m){ME.y=-m;wrap=true}if(wrap)hist.length=0;
- /* もちもち：ゆがみの量で12点が押しつぶれる（体の素材はもちもちタブ） */{const K=lerp(520,28,V.mSoft),Zm=lerp(1.3,.07,V.mJiggle),D=2*Zm*Math.sqrt(K),g=clamp(TG.jiggle,-1,1)*.45;
-  for(let j=0;j<MN;j++){const a=j/MN*Math.PI*2,bx=Math.cos(a),by=Math.sin(a)*.5,o=MO[j],p=MO[(j+MN-1)%MN],q=MO[(j+1)%MN];const tx2=-bx*g,ty2=by*g*.6;
-   o.vx+=(K*(tx2-o.x)-D*o.vx+K*.5*(p.x+q.x-2*o.x))*dt;o.vy+=(K*(ty2-o.y)-D*o.vy+K*.5*(p.y+q.y-2*o.y))*dt}for(const o of MO){o.x=clamp(o.x+o.vx*dt,-.6,.6);o.y=clamp(o.y+o.vy*dt,-.6,.6)}}
+ stepMochi(MO,TG.jiggle,dt);
  if(CR.dashT>=0){CR.dashT+=dt;if(CR.dashT>2)CR.dashT=-1}
  if(CR.biteT>=0){const pt=CR.biteT;CR.biteT+=dt;if(pt<.1&&CR.biteT>=.1){const r=vmax*V.recoil*.9;CR.kvx-=Math.cos(ME.ang)*r;CR.kvy-=Math.sin(ME.ang)*r;ME.sp*=.4;CR.squash=1}if(CR.biteT>(CR.withDash?lerp(.12,.7,V.dashTime)+.2:.4))CR.biteT=-1}
  CR.squash=Math.max(0,CR.squash-dt*4);CR.phi+=dt*lerp(.6,3,V.rhythm)*(.3+.9*Math.min(1,SIG.speed));return Math.min(1.5,SIG.speed)}
+function stepMochi(MOa,jig,dt){const K=lerp(520,28,V.mSoft),Zm=lerp(1.3,.07,V.mJiggle),D=2*Zm*Math.sqrt(K),g=clamp(jig,-1,1)*.45;
+ for(let j=0;j<MN;j++){const a=j/MN*Math.PI*2,bx=Math.cos(a),by=Math.sin(a)*.5,o=MOa[j],p=MOa[(j+MN-1)%MN],q=MOa[(j+1)%MN];const tx2=-bx*g,ty2=by*g*.6;
+  o.vx+=(K*(tx2-o.x)-D*o.vx+K*.5*(p.x+q.x-2*o.x))*dt;o.vy+=(K*(ty2-o.y)-D*o.vy+K*.5*(p.y+q.y-2*o.y))*dt}for(const o of MOa){o.x=clamp(o.x+o.vx*dt,-.6,.6);o.y=clamp(o.y+o.vy*dt,-.6,.6)}}
 function ringPts(cx,cy,rx,ry,turns,seed,wob,N=64){const p=[];const n=Math.round(N*turns);for(let i=0;i<=n;i++){const a=i/n*Math.PI*2*turns+seed;const w=1+wob*Math.sin(a*3+seed*5)+wob*.6*Math.sin(a*7+seed);p.push([cx+Math.cos(a)*rx*w,cy+Math.sin(a)*ry*w,a])}return p}
-function creature(t,sf){const kom=V.koma|0||1,phq=Math.floor(CR.phi*24/kom/3)*(3/(24/kom));const S=[];
- const xs=Math.max(.3,1+TG.length*.5-.25*CR.squash),ys=Math.max(.3,(1+TG.width*.5)/Math.sqrt(xs));const breath=1+V.breath*.08*Math.sin(t*2)*(1-Math.min(1,sf));
- const amp=TG.wave*.3,bendA=TG.bend*.6,m=clamp(TG.fang,0,1.3),inX=clamp(TG.inner,-1.5,1.5)*.22;
+function creatureWith(C,t,sf){const kom=V.koma|0||1,phq=Math.floor(C.phi*24/kom/3)*(3/(24/kom));const S=[];
+ const xs=Math.max(.3,1+C.TG.length*.5-.25*C.squash),ys=Math.max(.3,(1+C.TG.width*.5)/Math.sqrt(xs));const breath=1+V.breath*.08*Math.sin(t*2)*(1-Math.min(1,sf));
+ const amp=C.TG.wave*.3,bendA=C.TG.bend*.6,m=clamp(C.TG.fang,0,1.3),inX=clamp(C.TG.inner,-1.5,1.5)*.22;
  const N=V.fangN|0||1,rng=lerp(.12,1,V.fangRange)*Math.PI,len=lerp(.1,.9,V.fangLen),shp=lerp(.6,4,V.fangSharp),crv=(V.fangCurve-.5)*1.6,fwd=V.fangDir;
  const fang=(x,y,a)=>{if(m<=0)return[x,y];let th=((a%(Math.PI*2))+Math.PI*3)%(Math.PI*2)-Math.PI;if(Math.abs(th)>rng)return[x,y];const u=(th+rng)/(2*rng)*N,f=u-Math.floor(u),tri=Math.pow(1-Math.abs(2*f-1),shp);const edge=Math.min(1,(rng-Math.abs(th))/(rng*.15+1e-3));
   let nx=Math.cos(th),ny=Math.sin(th)*2;const nl=Math.hypot(nx,ny)||1;nx/=nl;ny/=nl;let dx=lerp(nx,1,fwd),dy=lerp(ny,0,fwd);const dl=Math.hypot(dx,dy)||1;dx/=dl;dy/=dl;const k=m*len*tri*edge;const tx=-dy,ty=dx,c=crv*tri*tri*Math.sign(th||1);return[x+dx*k+tx*k*c,y+dy*k+ty*k*c]};
- const mochi=(x,y,inner)=>{const a=Math.atan2(y*2,x),fj=((a/(Math.PI*2))*MN+MN)%MN,j0=Math.floor(fj),j1=(j0+1)%MN,w=fj-j0;const r=inner?Math.min(1,Math.hypot(x,y*2)):1;return[x+(MO[j0].x*(1-w)+MO[j1].x*w)*r,y+(MO[j0].y*(1-w)+MO[j1].y*w)*r]};
- let vol=1;{let A=0,A0=0;for(let j=0;j<MN;j++){const a=j/MN*Math.PI*2,b=(j+1)/MN*Math.PI*2;const p=[Math.cos(a)+MO[j].x,Math.sin(a)*.5+MO[j].y],q=[Math.cos(b)+MO[(j+1)%MN].x,Math.sin(b)*.5+MO[(j+1)%MN].y];A+=p[0]*q[1]-q[0]*p[1];A0+=Math.cos(a)*Math.sin(b)*.5-Math.cos(b)*Math.sin(a)*.5}vol=lerp(1,Math.sqrt(Math.abs(A0/(A||A0))),V.mVolume)}
+ const mochi=(x,y,inner)=>{const a=Math.atan2(y*2,x),fj=((a/(Math.PI*2))*MN+MN)%MN,j0=Math.floor(fj),j1=(j0+1)%MN,w=fj-j0;const r=inner?Math.min(1,Math.hypot(x,y*2)):1;return[x+(C.MO[j0].x*(1-w)+C.MO[j1].x*w)*r,y+(C.MO[j0].y*(1-w)+C.MO[j1].y*w)*r]};
+ let vol=1;{let A=0,A0=0;for(let j=0;j<MN;j++){const a=j/MN*Math.PI*2,b=(j+1)/MN*Math.PI*2;const p=[Math.cos(a)+C.MO[j].x,Math.sin(a)*.5+C.MO[j].y],q=[Math.cos(b)+C.MO[(j+1)%MN].x,Math.sin(b)*.5+C.MO[(j+1)%MN].y];A+=p[0]*q[1]-q[0]*p[1];A0+=Math.cos(a)*Math.sin(b)*.5-Math.cos(b)*Math.sin(a)*.5}vol=lerp(1,Math.sqrt(Math.abs(A0/(A||A0))),V.mVolume)}
  const deform=([x,y])=>{x*=vol;y*=vol;const u=(1-x)/2;let yy=y+amp*u*Math.sin(2*Math.PI*x*.6-phq*Math.PI*2);yy+=bendA*u*u;return[x*xs*breath,yy*ys*breath]};
  const o1=ringPts(0,0,1,.5,1.15,.3,.03,120),o2=ringPts(.02,.01,.93,.45,1.05,2.1,.04,120);
  for(const o of[o1,o2])S.push(o.map(([x,y,a])=>{const[fx,fy]=fang(x,y,a);return deform(mochi(fx,fy,false))}));
  const inner=(cx,cy,rx,ry,tu,sd,wb)=>ringPts(cx,cy,rx,ry,tu,sd,wb).map(([x,y])=>deform(mochi(x,y,true)));
  S.push(inner(inX,0,.3,.27,2.3,1.2,.12));S.push(inner(.42+inX*1.4,-.18,.11,.09,1.2,.7,.08));S.push(inner(-.55+inX*.8,.1,.06,.05,1.1,3.3,.1));return S}
+function creature(t,sf){return creatureWith({TG,MO,squash:CR.squash,phi:CR.phi},t,sf)}
 /* ===== 生き物（獲物） ===== */
 const PR=[];function spawnPrey(type,edge){const p={type,x:edge?(Math.random()<.5?-40:SW+40):Math.random()*SW,y:Math.random()*SH,ang:Math.random()*6.28,sp:0,ph:Math.random(),dead:0,seed:Math.random()*1e6|0,w:0};PR.push(p);return p}
 function stepPrey(dt,s0){const want=V.preyN|0;while(PR.length<want)spawnPrey(PTYPES[PR.length%PTYPES.length],false);if(PR.length>want)PR.length=want;
@@ -276,6 +291,38 @@ function renderCard(){if(!GRP[grp][1].includes(tab))tab=GRP[grp][1][0];$('#tabs'
 $('#tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.g!=null){grp=+b.dataset.g;tab=GRP[grp][1][0]}else tab=+b.dataset.i;renderCard()};
 $('#gs').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;V[k]=+e.target.value;e.target.nextElementSibling.textContent=(k==='count'||k==='dupN'||k==='fangN'||k==='koma'||k==='gapK')?V[k]:Math.round(V[k]*100)});
 $('#gs').addEventListener('change',save);
+/* ===== 量産して○×する ===== */
+const LABK='satsuei-lab';let LAB={rg:{length:.7,width:.6,bend:.8,wave:.7,fang:1.1,inner:1,jiggle:.9,glow:.8,speedT:.9,size:.5,rot:.6},w:{},lib:[]};
+try{const o=JSON.parse(localStorage.getItem(LABK)||'null');if(o){Object.assign(LAB.rg,o.rg||{});LAB.w=o.w||{};LAB.lib=o.lib||[]}}catch(e){}
+const labSave=()=>{try{localStorage.setItem(LABK,JSON.stringify(LAB))}catch(e){}};
+const SENSE={fang:{bite:4,dash:3},speedT:{rhythm:3,stick:1},length:{speed:2,rhythm:2,accel:2,bite:1,dash:2},width:{speed:1,rhythm:2,accel:2,bite:1,dash:1},bend:{turn:4,yuragi:1},wave:{rhythm:3,speed:2,yuragi:1},inner:{accel:3,turn:2},jiggle:{accel:3,bite:2,dash:2,turn:2},glow:{bite:2,dash:2,rhythm:2,speed:1},size:{bite:1,rhythm:1,dash:1},rot:{turn:2,yuragi:2}};
+const pickW=arr=>{let t=arr.reduce((a,x)=>a+x[1],0),r=Math.random()*t;for(const x of arr){r-=x[1];if(r<=0)return x[0]}return arr[0][0]};
+function genMotion(){const n=2+Math.floor(Math.random()*4),rows=[],used=new Set();for(let i=0;i<n*3&&rows.length<n;i++){const t=pickW(TGT.map(([k])=>[k,1]));const s=pickW(SRC.map(([k])=>[k,((SENSE[t]||{})[k]||.25)*(LAB.w[k+'>'+t]??1)]));if(used.has(s+'>'+t))continue;used.add(s+'>'+t);
+  const q=pickW(QUAL.map(([k])=>[k,k==='raw'?1.2:1]));const sg=(t==='fang'||t==='speedT')?1:(Math.random()<.3?-1:1);rows.push({s,q,t,a:+(sg*LAB.rg[t]*(.35+.65*Math.random())).toFixed(2),qa:+(.15+.7*Math.random()).toFixed(2),qb:+(.15+.7*Math.random()).toFixed(2)})}return{rows}}
+function demoStep(c,dt){c.t+=dt;const w=1.1,ox=Math.sin(c.t*w),oy=Math.sin(2*c.t*w)*.5;const dash=(c.t%3.7)>1.2&&(c.t%3.7)<1.5;const vx=(ox-c.px)/dt,vy=(oy-c.py)/dt;c.px=ox;c.py=oy;let sp=Math.hypot(vx,vy)/1.3*(dash?1.8:1);const ang=Math.atan2(vy,vx);const da=((ang-c.ang+Math.PI*3)%(Math.PI*2))-Math.PI;c.ang=ang;
+ c.S.speed=Math.min(1.5,sp);c.S.accel=clamp((sp-c.ps)/dt/3,-1,1);c.ps=sp;c.S.turn=clamp(da/dt/4,-1,1);c.S.stick=1;c.ph=(c.ph+dt*1.5)%1;c.S.rhythm=c.ph;c.S.bite=(c.t%2.4)<.07?1:0;c.S.dash=((c.t%3.7)>1.2&&(c.t%3.7)<1.27)?1:0;c.S.yuragi=Math.sin(c.t*1.7)*.6+Math.sin(c.t*2.9+1)*.4;
+ if(c.S.bite)c.sq=1;c.sq=Math.max(0,c.sq-dt*4);runRowsWith(c.m.rows,c.RS,c.S,c.TG,dt,c.t);stepMochi(c.MO,c.TG.jiggle,dt);c.phi+=dt*1.6*(.3+.9*Math.min(1,sp))}
+const newCell=m=>({m,t:0,px:0,py:0,ang:0,ps:0,ph:0,phi:0,sq:0,S:{},TG:{},RS:[],MO:Array.from({length:MN},()=>({x:0,y:0,vx:0,vy:0})),mark:0});
+function autoCheck(m){const c=newCell(m);let prev=null,pp=null,fl=0,lo=1e9,hi=-1e9,sum=0,sum2=0,n=0;for(let i=0;i<110;i++){demoStep(c,1/30);const T=c.TG,xs=1+T.length*.5,ys=(1+T.width*.5)/Math.sqrt(Math.max(.3,xs));if(xs<.4||xs>2.1||ys<.4||ys>2||Math.abs(T.bend)>1.4||Math.abs(T.inner)>1.6)return false;
+  const v=xs+ys+T.bend+T.fang*.5+T.inner*.3+T.wave*.3;if(prev!=null&&pp!=null)fl+=Math.abs(v-2*prev+pp);pp=prev;prev=v;sum+=v;sum2+=v*v;n++}const sd=Math.sqrt(Math.max(0,sum2/n-(sum/n)**2));return fl/n<.03&&sd>.04}
+let cells=[],rejected=0,labMode='new';
+function fillCells(){cells=[];rejected=0;while(cells.length<12){const m=genMotion();if(autoCheck(m))cells.push(newCell(m));else if(++rejected>400)break}$('#linfo').textContent=`自動で落とした ${rejected}`;$('#llib').textContent='📚 '+LAB.lib.length}
+function libCells(){cells=LAB.lib.slice(-12).map(m=>newCell(m));$('#linfo').textContent='タップで自分に使う'}
+const lc2=$('#lc2'),lx2=lc2.getContext('2d');let labRaf=0;
+function cellRects(){const W=lc2.clientWidth,H=lc2.clientHeight,port=H>W,cols=port?3:4,rows=port?4:3,cw=W/cols,ch=H/rows;return cells.map((_,i)=>({x:(i%cols)*cw,y:Math.floor(i/cols)*ch,w:cw,h:ch}))}
+function labLoop(){labRaf=requestAnimationFrame(labLoop);const d=Math.min(2,devicePixelRatio);if(lc2.width!==lc2.clientWidth*d){lc2.width=lc2.clientWidth*d;lc2.height=lc2.clientHeight*d}lx2.setTransform(d,0,0,d,0,0);lx2.fillStyle='#05090e';lx2.fillRect(0,0,lc2.clientWidth,lc2.clientHeight);
+ const R2=cellRects(),gc=V.glowC;cells.forEach((c,i)=>{demoStep(c,1/60);const r=R2[i];const S2=creatureWith({TG:c.TG,MO:c.MO,squash:c.sq,phi:c.phi},c.t,Math.min(1,c.S.speed||0));const sc=Math.min(r.w,r.h)*.27,cx=r.x+r.w/2+c.px*r.w*.16,cy=r.y+r.h/2+c.py*r.h*.18,ca=Math.cos(c.ang),sn=Math.sin(c.ang);
+  lx2.save();lx2.beginPath();lx2.rect(r.x+3,r.y+3,r.w-6,r.h-6);lx2.clip();lx2.fillStyle='#0b2232';lx2.fillRect(r.x+3,r.y+3,r.w-6,r.h-6);lx2.globalCompositeOperation='lighter';
+  for(const[lw,al]of[[6,.12],[1.8,.9]]){lx2.strokeStyle=gc;lx2.globalAlpha=al;lx2.lineWidth=lw;lx2.lineCap='round';lx2.lineJoin='round';for(const st of S2){lx2.beginPath();st.forEach((p,k)=>{const x=cx+(p[0]*ca-p[1]*sn)*sc,y=cy+(p[0]*sn+p[1]*ca)*sc;k?lx2.lineTo(x,y):lx2.moveTo(x,y)});lx2.stroke()}}
+  lx2.restore();if(c.mark){lx2.lineWidth=4;lx2.strokeStyle=c.mark===1?'#3fd68f':'#f05a5a';lx2.strokeRect(r.x+5,r.y+5,r.w-10,r.h-10);lx2.fillStyle=lx2.strokeStyle;lx2.font='bold 22px system-ui';lx2.fillText(c.mark===1?'○':'×',r.x+12,r.y+30)}})}
+lc2.addEventListener('pointerup',e=>{const b=lc2.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top;const R2=cellRects();const i=R2.findIndex(r=>x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h);if(i<0)return;
+ if(labMode==='lib'){V.rows=JSON.parse(JSON.stringify(cells[i].m.rows));RS=[];save();toast('この動きを自分に使った');return}cells[i].mark=(cells[i].mark+1)%3});
+$('#blab').onclick=()=>{document.body.classList.add('lab');labMode='new';$('#llib').classList.remove('on');fillCells();cancelAnimationFrame(labRaf);labLoop()};
+$('#lx').onclick=()=>{document.body.classList.remove('lab');cancelAnimationFrame(labRaf);$('#lab').classList.remove('rng')};
+$('#lnext').onclick=()=>{if(labMode==='lib'){labMode='new';$('#llib').classList.remove('on')}for(const c of cells){if(c.mark===1){LAB.lib.push(c.m);for(const r of c.m.rows){const k=r.s+'>'+r.t;LAB.w[k]=Math.min(3,(LAB.w[k]??1)*1.15)}}if(c.mark===2){for(const r of c.m.rows){const k=r.s+'>'+r.t;LAB.w[k]=Math.max(.1,(LAB.w[k]??1)*.75);LAB.rg[r.t]=Math.max(.15,LAB.rg[r.t]*.93)}}}labSave();fillCells()};
+$('#llib').onclick=()=>{labMode=labMode==='lib'?'new':'lib';$('#llib').classList.toggle('on',labMode==='lib');labMode==='lib'?libCells():fillCells()};
+$('#lrng').onclick=()=>{const L=$('#lab');L.classList.toggle('rng');$('#lrpanel').innerHTML=TGT.map(([k,n])=>`<div class="g" style="height:30px"><label>${n}</label><input type="range" min="0.1" max="1.6" step="0.01" data-rg="${k}" value="${LAB.rg[k]}"><b>${Math.round(LAB.rg[k]*100)}</b></div>`).join('')};
+$('#lrpanel').addEventListener('input',e=>{const k=e.target.dataset.rg;if(!k)return;LAB.rg[k]=+e.target.value;e.target.nextElementSibling.textContent=Math.round(LAB.rg[k]*100);labSave()});
 let tt0=0;function toast(m){const t=$('#toast');t.textContent=m;t.style.opacity=1;clearTimeout(tt0);tt0=setTimeout(()=>t.style.opacity=0,1600)}
 /* ---------- つなぎの一覧 ---------- */
 let selRow=0;
