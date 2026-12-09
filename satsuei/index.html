@@ -44,14 +44,18 @@ const DEF={count:3,gap:.55,fade:.4,ageBlur:.55,grow:.15,
  width:.28,kasure:.4,tsubu:.42,boil:.4,soft:.55,
  pCount:.4,pSize:.35,pSpeed:.35,pSpread:.7,
  grain:.5,speck:.3,vig:.55,bgHue:.54,bgL:.52,
- speed:.55,wave:.5,size:.4,curve:.5};
+ speed:.55,wave:.5,size:.4,curve:.5,
+ cnAmt:.55,cnSize:.55,cnFlow:.4,cn1:.5,cn2:.62,cn3:.06,
+ dupN:2,dupBlur:.55,dupSpread:.35,dupAmt:.5,dupAfter:.6};
 const UI=[['残像',[['count','枚数','i',0,8],['gap','間隔'],['fade','薄くなり方'],['ageBlur','古いほどぼかす'],['grow','古いほど広がる']]],
  ['発光',[['glow','にじみ'],['glowWide','にじみの広さ'],['head','先頭の明るさ'],['env','周りを照らす'],['hue','光の色み']]],
  ['ブラシ',[['width','太さ'],['kasure','かすれ'],['tsubu','粒っぽさ'],['boil','線のゆらぎ'],['soft','柔らかさ']]],
  ['粒子',[['pCount','数'],['pSize','大きさ'],['pSpeed','流れの速さ'],['pSpread','散らばり']]],
  ['画面',[['grain','ざらつき'],['speck','汚し'],['vig','四隅の暗さ'],['bgHue','背景の色み'],['bgL','背景の明るさ']]],
- ['動き',[['speed','速さ'],['wave','うねり'],['size','大きさ'],['curve','流れの曲がり']]]];
-const KEY='satsuei-1c';let V={...DEF},STROKES=null;
+ ['動き',[['speed','速さ'],['wave','うねり'],['size','大きさ'],['curve','流れの曲がり']]],
+ ['色ノイズ',[['cnAmt','強さ'],['cnSize','うねりの大きさ'],['cnFlow','うねりの速さ'],['cn1','色1'],['cn2','色2'],['cn3','色3']]],
+ ['ぼかし複製',[['dupN','枚数','i',0,4],['dupBlur','ぼかし'],['dupSpread','広がり'],['dupAmt','濃さ'],['dupAfter','残像にも']]]];
+const KEY='satsuei-1d';let V={...DEF},STROKES=null;
 try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s){Object.assign(V,s.V||{});STROKES=s.S||null}}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({V,S:STROKES}))}catch(e){}};
 /* ---------- 乱数（決まった種から） ---------- */
@@ -69,6 +73,13 @@ const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;r
 const g1=mk(SW/4,SH/4),g2=mk(SW/12,SH/12),g3=mk(SW/32,SH/32),ab1=mk(SW/3,SH/3),ab2=mk(SW/8,SH/8);
 const grainC=mk(256,256);{const g=grainC.getContext('2d'),d=g.createImageData(256,256);for(let i=0;i<d.data.length;i+=4){const v=128+(Math.random()-.5)*255;d.data[i]=d.data[i+1]=d.data[i+2]=v;d.data[i+3]=255}g.putImageData(d,0,0)}
 const speckC=mk(SW,SH);{const g=speckC.getContext('2d');for(let i=0;i<2600;i++){const x=Math.random()*SW,y=Math.random()*SH,r=Math.random()<.9?Math.random()*1.4+.3:Math.random()*4+1.5;g.fillStyle=`rgba(${70+Math.random()*50|0},${30+Math.random()*25|0},${20+Math.random()*15|0},${.25+Math.random()*.5})`;g.beginPath();g.ellipse(x,y,r,r*(.5+Math.random()*.6),Math.random()*3,0,Math.PI*2);g.fill()}}
+/* 色ノイズ：大きくうねる3色のまだら */
+function vnoise(w,h,seed,oct){const out=new Float32Array(w*h);let amp=1,tot=0;for(let o=0;o<oct;o++){const cell=Math.max(2,(w/(3*Math.pow(2,o))));const gw=Math.ceil(w/cell)+2,gh=Math.ceil(h/cell)+2;const g=new Float32Array(gw*gh);for(let i=0;i<g.length;i++)g[i]=hash(i+o*7777,seed);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const fx=x/cell,fy=y/cell,ix=fx|0,iy=fy|0,tx=fx-ix,ty=fy-iy,sx=tx*tx*(3-2*tx),sy=ty*ty*(3-2*ty);const a=g[ix+iy*gw],b=g[ix+1+iy*gw],c=g[ix+(iy+1)*gw],d=g[ix+1+(iy+1)*gw];out[x+y*w]+=amp*((a*(1-sx)+b*sx)*(1-sy)+(c*(1-sx)+d*sx)*sy)}tot+=amp;amp*=.5}for(let i=0;i<out.length;i++)out[i]/=tot;return out}
+const CNW=120,CNH=72,CN=[0,1,2].map(i=>({n:vnoise(CNW,CNH,11+i*37,3),c:mk(CNW,CNH)}));let cnKey='';
+function cnPaint(){const key=[V.cn1,V.cn2,V.cn3].map(v=>v.toFixed(3)).join();if(key===cnKey)return;cnKey=key;[V.cn1,V.cn2,V.cn3].forEach((hv,i)=>{const L=CN[i],g=L.c.getContext('2d'),d=g.createImageData(CNW,CNH);const h=hv*360;const tmp=mk(1,1).getContext('2d');tmp.fillStyle=`hsl(${h},70%,${i===2?45:50}%)`;tmp.fillRect(0,0,1,1);const[r,gg,b]=tmp.getImageData(0,0,1,1).data;
+ for(let p=0;p<CNW*CNH;p++){const v=L.n[p];const a=Math.max(0,Math.min(1,(v-.45)/.25));d.data[p*4]=r;d.data[p*4+1]=gg;d.data[p*4+2]=b;d.data[p*4+3]=a*a*(3-2*a)*255}g.putImageData(d,0,0)})}
+const dupSrc=mk(SW,SH),dupCache={};const dupC=w=>{w=Math.max(8,w|0);return dupCache[w]||(dupCache[w]=mk(w,Math.max(5,Math.round(w*SH/SW))))};
 let dot=null,dotKey='';
 function makeDot(){const key=V.hue.toFixed(3)+V.soft.toFixed(3);if(key===dotKey)return;dotKey=key;dot=mk(32,32);const g=dot.getContext('2d'),h=V.hue*360;const gr=g.createRadialGradient(16,16,0,16,16,16);const core=lerp(.65,.05,V.soft);gr.addColorStop(0,`hsla(${h},40%,97%,1)`);gr.addColorStop(core,`hsla(${h},45%,92%,.9)`);gr.addColorStop(1,`hsla(${h},60%,80%,0)`);g.fillStyle=gr;g.fillRect(0,0,32,32)}
 /* ---------- ブラシ（チョークのような乾いた筆） ---------- */
@@ -91,6 +102,7 @@ const parts=[];function spawn(near){const h=near;const sp=V.pSpread;const p={x:n
 function render(t,dt){makeDot();const S=STROKES||DEFS;const H=headAt(t);const boilT=V.boil<.03?0:Math.floor(t*lerp(2,24,V.boil));
  /* 背景 */const bh=V.bgHue*360,bl=V.bgL;const bg=sc.createLinearGradient(0,0,SW,SH);bg.addColorStop(0,`hsl(${bh},62%,${lerp(6,30,bl)}%)`);bg.addColorStop(1,`hsl(${bh+6},68%,${lerp(3,20,bl)}%)`);sc.globalCompositeOperation='source-over';sc.globalAlpha=1;sc.fillStyle=bg;sc.fillRect(0,0,SW,SH);
  if(V.env>.01){const r=H.s*lerp(3,9,V.env);const eg=sc.createRadialGradient(H.x,H.y,0,H.x,H.y,r);eg.addColorStop(0,`hsla(${V.hue*360},55%,72%,${.42*V.env})`);eg.addColorStop(.4,`hsla(${V.hue*360},55%,55%,${.16*V.env})`);eg.addColorStop(1,'hsla(0,0%,0%,0)');sc.globalCompositeOperation='lighter';sc.fillStyle=eg;sc.fillRect(0,0,SW,SH);sc.globalCompositeOperation='source-over'}
+ /* 色ノイズ */if(V.cnAmt>.01){cnPaint();const sc2=lerp(1.3,4.5,V.cnSize),fsp=lerp(.02,.5,V.cnFlow);sc.globalCompositeOperation='soft-light';sc.imageSmoothingEnabled=true;CN.forEach((L,i)=>{const w=SW*sc2,h=SH*sc2;const ox=(SW-w)/2+Math.sin(t*fsp+i*2.1)*SW*.18*sc2*.5,oy=(SH-h)/2+Math.cos(t*fsp*.8+i*1.3)*SH*.18*sc2*.5;sc.globalAlpha=Math.min(1,V.cnAmt*1.1);sc.drawImage(L.c,ox,oy,w,h);if(V.cnAmt>.6){sc.globalCompositeOperation='screen';sc.globalAlpha=(V.cnAmt-.6)*.35;sc.drawImage(L.c,ox,oy,w,h);sc.globalCompositeOperation='soft-light'}});sc.globalCompositeOperation='source-over';sc.globalAlpha=1}
  /* 残像を後ろに描く */ac.clearRect(0,0,SW,SH);const n=V.count|0;
  const gapS=lerp(.03,1.2,V.gap);for(let i=n;i>=1;i--){const want=t-i*gapS;let hs=null;for(let q=hist.length-1;q>=0;q--){if(hist[q].t<=want){hs=hist[q];break}}if(!hs||want<0)continue;const age=i/(n||1);const a=Math.pow(1-V.fade*.92,i)*.9;const gr=1+V.grow*.25*i;
   const T={x:hs.x,y:hs.y,c:Math.cos(hs.ang),sn:Math.sin(hs.ang),sx:hs.sx*gr,sy:hs.sy*gr,s:hs.s*gr};S.forEach((st,k)=>brushStroke(ac,st,T,a,k*13+i*101,boilT))}
@@ -101,6 +113,8 @@ function render(t,dt){makeDot();const S=STROKES||DEFS;const H=headAt(t);const bo
  const fl=lerp(10,90,V.pSpeed);for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.life+=dt;p.x+=(fl*.9+Math.sin(p.seed+t)*8)*dt;p.y+=(-fl*.45+Math.cos(p.seed*.7+t*1.3)*6)*dt;if(p.life>p.max||p.x>SW+40||p.y<-40){parts.splice(i,1);continue}
   const a=Math.sin(Math.PI*clamp(p.life/p.max,0,1));const s=SW*lerp(.006,.03,V.pSize)*(.6+hash(p.seed)*.9);brushStroke(lc,p.pts,{x:p.x,y:p.y,c:Math.cos(p.rot),sn:Math.sin(p.rot),sx:s,sy:s,s:s*2.2},a*.85,p.seed%997,boilT)}
  sc.globalCompositeOperation='lighter';sc.globalAlpha=lerp(.6,1,V.head);sc.drawImage(layer,0,0);if(V.head>.5){sc.globalAlpha=(V.head-.5)*1.2;sc.drawImage(layer,0,0)}
+ /* ぼかし複製：本体（と残像）の複製をぼかして重ねる */if((V.dupN|0)>0&&V.dupAmt>.01){const dg=dupSrc.getContext('2d');dg.globalCompositeOperation='copy';dg.globalAlpha=1;dg.drawImage(layer,0,0);if(V.dupAfter>.01){dg.globalCompositeOperation='lighter';dg.globalAlpha=V.dupAfter;dg.drawImage(after,0,0)}dg.globalCompositeOperation='source-over';dg.globalAlpha=1;
+  sc.globalCompositeOperation='lighter';for(let k=0;k<(V.dupN|0);k++){const c=dupC(SW/(2+V.dupBlur*14*(1+k*.7)));const g=c.getContext('2d');g.globalCompositeOperation='copy';g.drawImage(dupSrc,0,0,c.width,c.height);const f=1+V.dupSpread*.18*(k+1);sc.globalAlpha=V.dupAmt*.9/(1+k*.6);sc.drawImage(c,H.x-H.x*f,H.y-H.y*f,SW*f,SH*f)}sc.globalCompositeOperation='source-over';sc.globalAlpha=1}
  /* 発光（縮小→拡大でにじませる） */lc.globalCompositeOperation='lighter';lc.globalAlpha=lerp(.15,.6,V.ageBlur*0+.5);lc.drawImage(after,0,0);lc.globalCompositeOperation='source-over';lc.globalAlpha=1;
  if(V.glow>.01){for(const[c,a]of[[g1,1],[g2,.9*V.glowWide+.2],[g3,1.2*V.glowWide]]){const g=c.getContext('2d');g.globalCompositeOperation='copy';g.globalAlpha=1;g.drawImage(c===g1?layer:c===g2?g1:g2,0,0,c.width,c.height);sc.globalAlpha=clamp(V.glow*a,0,1.5)*(c===g1?.9:1);sc.drawImage(c,0,0,SW,SH)}}
  /* 画面処理 */sc.globalCompositeOperation='source-over';
@@ -125,7 +139,7 @@ function layoutCard(){const c=$('#card'),W=innerWidth,Hh=innerHeight;if(Hh>W)Obj
 function renderCard(){$('#tabs').innerHTML=UI.map((g,i)=>`<button data-i="${i}" class="${i===tab?'on':''}">${g[0]}</button>`).join('');
  $('#gs').innerHTML=UI[tab][1].map(([k,lb,ty,a,b])=>ty==='i'?`<div class="g"><label>${lb}</label><input type="range" min="${a}" max="${b}" step="1" data-k="${k}" value="${V[k]}"><b>${V[k]}</b></div>`:`<div class="g"><label>${lb}</label><input type="range" min="0" max="1" step="0.005" data-k="${k}" value="${V[k]}"><b>${Math.round(V[k]*100)}</b></div>`).join('')}
 $('#tabs').onclick=e=>{const b=e.target.closest('button');if(b){tab=+b.dataset.i;renderCard()}};
-$('#gs').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;V[k]=+e.target.value;e.target.nextElementSibling.textContent=Number.isInteger(V[k])&&k==='count'?V[k]:Math.round(V[k]*100)});
+$('#gs').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;V[k]=+e.target.value;e.target.nextElementSibling.textContent=(k==='count'||k==='dupN')?V[k]:Math.round(V[k]*100)});
 $('#gs').addEventListener('change',save);
 $('#bset').onclick=()=>{document.body.classList.toggle('card');$('#bset').classList.toggle('on');renderCard();layoutCard()};
 $('#bplay').onclick=()=>{playing=!playing;$('#bplay').textContent=playing?'⏸':'▶'};
