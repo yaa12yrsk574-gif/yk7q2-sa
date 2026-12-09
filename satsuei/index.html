@@ -54,7 +54,7 @@ const $=q=>document.querySelector(q),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),le
 const DEF={count:3,gap:.55,fade:.4,ageBlur:.55,grow:.15,
  glow:.85,glowWide:.6,head:.65,env:.6,glowC:'#bfe9f2',
  width:.28,kasure:.4,tsubu:.42,boil:.4,soft:.55,
- pCount:.4,pSize:.35,pSpeed:.35,pSpread:.7,
+ pCount:.4,pSize:.35,pSpeed:.35,pSpread:.7,pBlur:.4,
  grain:.5,speck:.3,vig:.55,bgA:'#1f5f73',bgB:'#0b2a3d',
  speed:.55,wave:.5,size:.4,curve:.5,
  cnAmt:.5,cnSize:.55,cnFlow:.4,cnC1:'#2f8f9c',cnC2:'#1d3f8a',cnC3:'#8a4a2a',koma:2,
@@ -62,7 +62,7 @@ const DEF={count:3,gap:.55,fade:.4,ageBlur:.55,grow:.15,
 const UI=[['残像',[['count','枚数','i',0,8],['gap','間隔'],['fade','薄くなり方'],['ageBlur','古いほどぼかす'],['grow','古いほど広がる']]],
  ['発光',[['glow','にじみ'],['glowWide','にじみの広さ'],['head','先頭の明るさ'],['env','周りを照らす'],['glowC','光の色','c']]],
  ['筆',[['width','太さ'],['kasure','かすれ'],['tsubu','粒っぽさ'],['boil','線のゆらぎ'],['soft','柔らかさ']]],
- ['粒子',[['pCount','数'],['pSize','大きさ'],['pSpeed','流れの速さ'],['pSpread','散らばり']]],
+ ['粒子',[['pCount','数'],['pSize','大きさ'],['pSpeed','流れの速さ'],['pSpread','散らばり'],['pBlur','ぼかし']]],
  ['画面',[['grain','ざらつき'],['speck','汚し'],['vig','四隅の暗さ'],['bgA','背景（明）','c'],['bgB','背景（暗）','c']]],
  ['動き',[['speed','速さ'],['wave','うねり'],['size','大きさ'],['curve','流れの曲がり'],['koma','コマ打ち','i',1,4]]],
  ['色',[['cnAmt','強さ'],['cnSize','うねりの大きさ'],['cnFlow','うねりの速さ'],['cnC1','色1','c'],['cnC2','色2','c'],['cnC3','色3','c']]],
@@ -95,7 +95,7 @@ function vnoise(w,h,seed,oct){const out=new Float32Array(w*h);let amp=1,tot=0;fo
 const CNW=120,CNH=72,CN=[0,1,2].map(i=>({n:vnoise(CNW,CNH,11+i*37,3),c:mk(CNW,CNH)}));let cnKey='';
 function cnPaint(){const key=V.cnC1+V.cnC2+V.cnC3;if(key===cnKey)return;cnKey=key;[V.cnC1,V.cnC2,V.cnC3].forEach((hx,i)=>{const L=CN[i],g=L.c.getContext('2d'),d=g.createImageData(CNW,CNH);const[r,gg,b]=hexRGB(hx);
  for(let p=0;p<CNW*CNH;p++){const v=L.n[p];const a=Math.max(0,Math.min(1,(v-.45)/.25));d.data[p*4]=r;d.data[p*4+1]=gg;d.data[p*4+2]=b;d.data[p*4+3]=a*a*(3-2*a)*255}g.putImageData(d,0,0)})}
-const dupSrc=mk(SW,SH),dupCache={};const dupC=w=>{w=Math.max(8,w|0);return dupCache[w]||(dupCache[w]=mk(w,Math.max(5,Math.round(w*SH/SW))))};
+const partL=mk(SW,SH),pcx=partL.getContext('2d'),pb1=mk(SW/3,SH/3),pb2=mk(SW/7,SH/7),pb3=mk(SW/14,SH/14);const dupSrc=mk(SW,SH),dupCache={};const dupC=w=>{w=Math.max(8,w|0);return dupCache[w]||(dupCache[w]=mk(w,Math.max(5,Math.round(w*SH/SW))))};
 let dot=null,dotKey='';
 const hexRGB=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];const mixW=(h,k)=>hexRGB(h).map(v=>Math.round(v+(255-v)*k));
 function makeDot(){const key=V.glowC+V.soft.toFixed(3);if(key===dotKey)return;dotKey=key;dot=mk(32,32);const g=dot.getContext('2d');const gr=g.createRadialGradient(16,16,0,16,16,16);const core=lerp(.65,.05,V.soft);const a=mixW(V.glowC,.75),b=mixW(V.glowC,.4),c=hexRGB(V.glowC);gr.addColorStop(0,`rgba(${a},1)`);gr.addColorStop(core,`rgba(${b},.9)`);gr.addColorStop(1,`rgba(${c},0)`);g.fillStyle=gr;g.fillRect(0,0,32,32)}
@@ -126,9 +126,10 @@ function render(t,dt){makeDot();const FR=FRAMES||[DEFS];const fiAt=tt=>Math.floo
  if(V.ageBlur>.02&&n>0){const k=V.ageBlur;const t1=V.ageBlur>.5?ab2:ab1;const g=t1.getContext('2d');g.clearRect(0,0,t1.width,t1.height);g.globalAlpha=1;g.drawImage(after,0,0,t1.width,t1.height);sc.globalCompositeOperation='lighter';sc.globalAlpha=lerp(.2,.9,k);sc.imageSmoothingEnabled=true;sc.drawImage(t1,0,0,SW,SH);sc.globalAlpha=1-k*.75;sc.drawImage(after,0,0)}
  else{sc.globalCompositeOperation='lighter';sc.globalAlpha=1;sc.drawImage(after,0,0)}
  /* 先頭 */lc.clearRect(0,0,SW,SH);const TH={x:H.x,y:H.y,c:Math.cos(H.ang),sn:Math.sin(H.ang),sx:H.sx,sy:H.sy,s:H.s};S.forEach((st,k)=>brushStroke(lc,st,TH,1,k*13,boilT));
- /* 粒子 */const want=Math.round(V.pCount*60);while(parts.length<want)spawn(Math.random()<.6?H:null);if(parts.length>want)parts.length=want;
+ /* 粒子 */pcx.clearRect(0,0,SW,SH);const want=Math.round(V.pCount*60);while(parts.length<want)spawn(Math.random()<.6?H:null);if(parts.length>want)parts.length=want;
  const fl=lerp(10,90,V.pSpeed);for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.life+=dt;p.x+=(fl*.9+Math.sin(p.seed+t)*8)*dt;p.y+=(-fl*.45+Math.cos(p.seed*.7+t*1.3)*6)*dt;if(p.life>p.max||p.x>SW+40||p.y<-40){parts.splice(i,1);continue}
-  const a=Math.sin(Math.PI*clamp(p.life/p.max,0,1));const s=SW*lerp(.006,.03,V.pSize)*(.6+hash(p.seed)*.9);brushStroke(lc,p.pts,{x:p.x,y:p.y,c:Math.cos(p.rot),sn:Math.sin(p.rot),sx:s,sy:s,s:s*2.2},a*.85,p.seed%997,boilT)}
+  const a=Math.sin(Math.PI*clamp(p.life/p.max,0,1));const s=SW*lerp(.006,.03,V.pSize)*(.6+hash(p.seed)*.9);brushStroke(pcx,p.pts,{x:p.x,y:p.y,c:Math.cos(p.rot),sn:Math.sin(p.rot),sx:s,sy:s,s:s*2.2},a*.85,p.seed%997,boilT)}
+ {const k=V.pBlur;lc.globalCompositeOperation='lighter';if(k>.02){const c=k<.4?pb1:k<.75?pb2:pb3;const g=c.getContext('2d');g.globalCompositeOperation='copy';g.drawImage(partL,0,0,c.width,c.height);lc.globalAlpha=Math.min(1,.5+k);lc.drawImage(c,0,0,SW,SH);if(k>.4){lc.globalAlpha=.6;lc.drawImage(c,-2,-2,SW+4,SH+4)}}lc.globalAlpha=1-k*.85;lc.drawImage(partL,0,0);lc.globalAlpha=1;lc.globalCompositeOperation='source-over'}
  sc.globalCompositeOperation='lighter';sc.globalAlpha=lerp(.6,1,V.head);sc.drawImage(layer,0,0);if(V.head>.5){sc.globalAlpha=(V.head-.5)*1.2;sc.drawImage(layer,0,0)}
  /* ぼかし複製：本体（と残像）の複製をぼかして重ねる */if((V.dupN|0)>0&&V.dupAmt>.01){const dg=dupSrc.getContext('2d');dg.globalCompositeOperation='copy';dg.globalAlpha=1;dg.drawImage(layer,0,0);if(V.dupAfter>.01){dg.globalCompositeOperation='lighter';dg.globalAlpha=V.dupAfter;dg.drawImage(after,0,0)}dg.globalCompositeOperation='source-over';dg.globalAlpha=1;
   sc.globalCompositeOperation='lighter';for(let k=0;k<(V.dupN|0);k++){const c=dupC(SW/(2+V.dupBlur*14*(1+k*.7)));const g=c.getContext('2d');g.globalCompositeOperation='copy';g.drawImage(dupSrc,0,0,c.width,c.height);const f=1+V.dupSpread*.18*(k+1);sc.globalAlpha=V.dupAmt*.9/(1+k*.6);sc.drawImage(c,H.x-H.x*f,H.y-H.y*f,SW*f,SH*f)}sc.globalCompositeOperation='source-over';sc.globalAlpha=1}
