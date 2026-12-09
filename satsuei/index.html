@@ -94,7 +94,7 @@ const DEF={count:3,gap:.55,gapK:3,fade:.55,ageBlur:.6,grow:.15,
  mSoft:.55,mJiggle:.6,mNebari:.2,mSquash:.6,mVolume:.6,
  cnAmt:.5,cnSize:.55,cnFlow:.4,cnC1:'#2f8f9c',cnC2:'#1d3f8a',cnC3:'#8a4a2a',koma:2,
  dupN:2,dupBlur:.55,dupSpread:.35,dupAmt:.5,dupAfter:.6,
- shR:.7,shSoft:.5,shTough:.45,shLine:.5,flow:.35,scLen:.45,tideSp:.3,tideAmt:.5,swarmN:.5,kelpC:'#7fe6d2',prdSize:.6,prdDark:.6,prdGap:.3,prdSpeed:.35};
+ shR:.45,shWander:.6,shWspd:.35,shSoft:.5,shTough:.45,shLine:.5,flow:.35,scLen:.45,tideSp:.3,tideAmt:.5,swarmN:.5,kelpC:'#7fe6d2',prdSize:.6,prdDark:.6,prdGap:.3,prdSpeed:.35};
 const UI=[['残像',[['count','枚数','i',0,8],['gapK','何コマ前','i',1,12],['fade','薄くなり方'],['ageBlur','古いほどぼかす'],['grow','古いほど広がる']]],
  ['発光',[['glow','にじみ'],['glowWide','にじみの広さ'],['head','先頭の明るさ'],['env','周りを照らす'],['glowC','光の色','c']]],
  ['筆',[['width','太さ'],['kasure','かすれ'],['tsubu','粒っぽさ'],['boil','線のゆらぎ'],['soft','柔らかさ']]],
@@ -110,7 +110,7 @@ const UI=[['残像',[['count','枚数','i',0,8],['gapK','何コマ前','i',1,12]
  ['キバ',[['fangN','キバの数','i',1,9],['fangLen','長さ'],['fangSharp','鋭さ'],['fangCurve','反り'],['fangRange','生える範囲'],['fangDir','向き（外↔前）']]],
  ['もち',[['mSoft','柔らかさ'],['mJiggle','ぷるぷる'],['mVolume','体積を保つ']]],
  ['生き物',[['preyN','数','i',0,10],['eatR','噛める距離']]],
- ['殻',[['shR','大きさ'],['shSoft','膜の柔らかさ'],['shTough','破れにくさ'],['shLine','膜の濃さ'],['flow','流れの速さ']]],
+ ['殻',[['shR','大きさ'],['shSoft','膜の柔らかさ'],['shTough','破れにくさ'],['shLine','膜の濃さ'],['flow','流れの速さ'],['shWander','漂う広さ'],['shWspd','漂う速さ']]],
  ['景色',[['scLen','場所の長さ'],['tideSp','明暗の移ろい'],['tideAmt','明暗の幅'],['swarmN','群れの数'],['kelpC','森の光','c']]],
  ['影',[['prdSize','大きさ'],['prdDark','濃さ'],['prdGap','来る間隔'],['prdSpeed','速さ']]]];
 const GRP=[['見た目',[0,1,2,3,4,5,6]],['動き',[7,8,9,10,11,12,13,14]],['世界',[15,16,17]]];let grp=1;
@@ -235,8 +235,8 @@ function eatCheck(s0){if(WD.phase==='shell')return;if(!(CR.biteT>=0&&CR.biteT<(C
  for(const p of PR){if(p.dead>0)continue;if(Math.hypot(p.x-hx,p.y-hy)<R){p.dead=3.5;CR.ate=true;for(let i=0;i<14;i++){const q=spawn({x:p.x,y:p.y});}const got=[];for(const r of PREY[p.type].rows){if(!V.rows.some(x=>x.s===r.s&&x.q===r.q&&x.t===r.t)&&V.rows.length<10){V.rows.push({...r});got.push(r)}}RS=[];save();toast(got.length?`${PREY[p.type].n}の動きを手に入れた`:`${PREY[p.type].n}を食べた`);if(document.body.classList.contains('card'))renderCard()}}}
 
 /* ===== 世界：殻・流れる景色・奥の影（v10） ===== */
-const WD={phase:'shell',J:0,camX:0,tide:1.2,bright:1,bul:0,bulV:0,bA:0,bub:[],fl:[],sw:[],pt:4,pr:null};
-const shC=()=>({x:SW*.5,y:SH*.52,r:SH*lerp(.24,.47,V.shR)});
+const WD={sx:0,sy:0,wt:0,phase:'shell',J:0,camX:0,tide:1.2,bright:1,bul:0,bulV:0,bA:0,bub:[],fl:[],sw:[],pt:4,pr:null};
+const shC=()=>({x:SW*.5+WD.sx,y:SH*.52+WD.sy,r:SH*lerp(.24,.47,V.shR)});
 const scL=()=>SW*lerp(1.3,4,V.scLen);
 const n1=(x,sd)=>{const i=Math.floor(x),f=x-i,u=f*f*(3-2*f);return lerp(hash(i,sd),hash(i+1,sd),u)};
 const angD=(a,b)=>((a-b+Math.PI*3)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;
@@ -248,6 +248,7 @@ function popShell(a){const C=shC();WD.phase='out';WD.fl.push({x:C.x+Math.cos(a)*
 function shellReset(){WD.phase='shell';WD.J+=WD.camX;WD.camX=0;WD.bub=[];WD.bul=WD.bulV=0;const C=shC();ME.x=C.x;ME.y=C.y;hist.length=0}
 function worldStep(dt,s0){WD.tide+=dt*lerp(.02,.45,V.tideSp);WD.bright=.5+.5*Math.sin(WD.tide);const C=shC();
  if(WD.phase==='shell'){WD.J+=dt*SW*lerp(.005,.22,V.flow);
+  /* 潮に揺られて漂う（中の自分も一緒に運ばれる） */{const r=C.r;WD.wt+=dt*lerp(.02,.3,V.shWspd);const mx=Math.max(0,SW*.5-r*.85),my=Math.max(0,SH*.5-r*.75),nx=(n1(WD.wt,21)*.7+n1(WD.wt*2.3,22)*.3-.5)*2,ny=(n1(WD.wt*.9,23)*.7+n1(WD.wt*2.1,24)*.3-.5)*2,tx=nx*mx*V.shWander*1.4,ty=ny*my*V.shWander*1.4,ox=WD.sx,oy=WD.sy;WD.sx=clamp(tx,-mx,mx);WD.sy=clamp(ty,-my,my);ME.x+=WD.sx-ox;ME.y+=WD.sy-oy;C.x+=WD.sx-ox;C.y+=WD.sy-oy}
   const dx=ME.x-C.x,dy=ME.y-C.y,d=Math.hypot(dx,dy)||1,lim=C.r-s0*.55,soft=C.r*lerp(.03,.26,V.shSoft),lim2=lim+soft;let tgt=0;
   if(d>lim){const nx=dx/d,ny=dy/d,a=Math.atan2(ny,nx);WD.bA=a;const vmax=SW*lerp(.15,.9,V.speed),spd=Math.hypot(ME.vx,ME.vy),dashing=CR.dashT>=0&&CR.dashT<lerp(.12,.7,V.dashTime)+.06;
    if(dashing&&d>=lim+soft*.4&&(CR.dashP||0)>vmax*lerp(.6,2.2,V.shTough)){popShell(a);return}
@@ -289,7 +290,7 @@ function drawWorldFront(t,boilT){if(WD.phase==='shell'){const C=shC(),p1=[],p2=[
 const parts=[];function spawn(near){const h=near;const sp=V.pSpread;const p={x:near?h.x+(Math.random()-.5)*SW*.5*sp:Math.random()*SW,y:near?h.y+(Math.random()-.5)*SH*.6*sp:Math.random()*SH,vx:0,vy:0,life:0,max:2+Math.random()*4,seed:Math.random()*1e6|0,pts:[]};
  const n=10+Math.random()*16|0;let a=Math.random()*6,r=.5+Math.random()*.5,da=(.35+Math.random()*.4)*(Math.random()<.5?-1:1);for(let i=0;i<n;i++){a+=da;p.pts.push([Math.cos(a)*r+i*.06,Math.sin(a)*r*.55]);r*=.93+Math.random()*.1}p.rot=Math.random()*6;parts.push(p)}
 /* ---------- 1コマ描く ---------- */
-function render(t,dt){makeDot();const FR=FRAMES||[DEFS];const fiAt=tt=>Math.floor(tt*24/(V.koma|0||1))%FR.length;const sf=dt>0?stepMe(dt):Math.min(1.5,SIG.speed);const s0b=SW*lerp(.06,.2,V.size),s0=s0b*Math.max(.3,1+(TG.size||0)*.4);if(dt>0){worldStep(dt,s0b);stepPrey(dt,s0b);eatCheck(s0)}const bob=V.bob*SH*.02*Math.sin(t*1.6)*(1-Math.min(1,sf));const H={x:ME.x,y:ME.y+bob,ang:ME.ang+(TG.rot||0)*.6,s:s0,sx:s0,sy:s0,t};const S=creature(t,sf);H.S=S;const boilT=V.boil<.03?0:Math.floor(t*lerp(2,24,V.boil));
+function render(t,dt){makeDot();const FR=FRAMES||[DEFS];const fiAt=tt=>Math.floor(tt*24/(V.koma|0||1))%FR.length;const sf=dt>0?stepMe(dt):Math.min(1.5,SIG.speed);const s0b=SW*lerp(.03,.12,V.size),s0=s0b*Math.max(.3,1+(TG.size||0)*.4);if(dt>0){worldStep(dt,s0b);stepPrey(dt,s0b);eatCheck(s0)}const bob=V.bob*SH*.02*Math.sin(t*1.6)*(1-Math.min(1,sf));const H={x:ME.x,y:ME.y+bob,ang:ME.ang+(TG.rot||0)*.6,s:s0,sx:s0,sy:s0,t};const S=creature(t,sf);H.S=S;const boilT=V.boil<.03?0:Math.floor(t*lerp(2,24,V.boil));
  /* 背景 */const bg=sc.createLinearGradient(0,0,SW,SH);bg.addColorStop(0,V.bgA);bg.addColorStop(1,V.bgB);sc.globalCompositeOperation='source-over';sc.globalAlpha=1;sc.fillStyle=bg;sc.fillRect(0,0,SW,SH);
  drawWorldBack(t);
  if(V.env>.01){const r=H.s*lerp(3,9,V.env);const eg=sc.createRadialGradient(H.x,H.y,0,H.x,H.y,r);const ec=hexRGB(V.glowC);eg.addColorStop(0,`rgba(${ec},${.42*V.env})`);eg.addColorStop(.4,`rgba(${ec},${.16*V.env})`);eg.addColorStop(1,'hsla(0,0%,0%,0)');sc.globalCompositeOperation='lighter';sc.fillStyle=eg;sc.fillRect(0,0,SW,SH);sc.globalCompositeOperation='source-over'}
