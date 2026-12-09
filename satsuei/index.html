@@ -37,12 +37,15 @@ body.pick #pick{display:block}
 #frames{position:absolute;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 76px);display:flex;gap:6px;justify-content:center;flex-wrap:nowrap}
 #frames button{flex:0 1 42px;min-width:24px;height:40px;border-radius:10px;border:0;background:#2b3240;color:#ddd;font-size:14px}
 #frames button.on{background:#f5cf6b;color:#222;font-weight:600}
+#stick{position:fixed;z-index:4;pointer-events:none;border-radius:50%;border:2px solid rgba(200,240,255,.35);background:rgba(200,240,255,.05);display:none}
+#stick i{position:absolute;left:50%;top:50%;width:44%;height:44%;margin:-22% 0 0 -22%;border-radius:50%;background:rgba(220,245,255,.5)}
 #err{position:fixed;left:6px;bottom:6px;z-index:20;color:#f88;font-size:12px;pointer-events:none}
 </style></head><body>
 <canvas id="cv"></canvas>
 <button class="bt" id="bplay" aria-label="止める">⏸</button>
 <button class="bt" id="bset" aria-label="調整">⚙</button>
 <button class="bt" id="bdraw" aria-label="描く">✎</button>
+<div id="stick"><i></i></div>
 <div id="card"><div id="tabs"></div><div id="gs"></div></div>
 <div id="draw"><canvas id="dc"></canvas><div id="frames"></div><div id="dbar"><button id="donion" class="on">◐</button><button id="dundo">↶</button><button id="dclr">🗑</button><button id="dreset">◯</button><button id="dprev">▶</button><button class="ok" id="dok">✓ 撮る</button></div></div>
 <div id="pick"><canvas id="psv" width="240" height="150"></canvas><canvas id="phue" width="240" height="26" style="margin-top:8px"></canvas><div id="prow"></div></div>
@@ -56,7 +59,7 @@ const DEF={count:3,gap:.55,fade:.4,ageBlur:.55,grow:.15,
  width:.28,kasure:.4,tsubu:.42,boil:.4,soft:.55,
  pCount:.4,pSize:.35,pSpeed:.35,pSpread:.7,pBlur:.4,
  grain:.5,speck:.3,vig:.55,bgA:'#1f5f73',bgB:'#0b2a3d',
- speed:.55,wave:.5,size:.4,curve:.5,follow:.55,inertia:.5,cruise:.35,link:.6,
+ speed:.55,wave:.5,size:.4,curve:.5,pad:.5,dead:.2,inertia:.5,cruise:.35,link:.6,
  cnAmt:.5,cnSize:.55,cnFlow:.4,cnC1:'#2f8f9c',cnC2:'#1d3f8a',cnC3:'#8a4a2a',koma:2,
  dupN:2,dupBlur:.55,dupSpread:.35,dupAmt:.5,dupAfter:.6};
 const UI=[['残像',[['count','枚数','i',0,8],['gap','間隔'],['fade','薄くなり方'],['ageBlur','古いほどぼかす'],['grow','古いほど広がる']]],
@@ -64,7 +67,8 @@ const UI=[['残像',[['count','枚数','i',0,8],['gap','間隔'],['fade','薄く
  ['筆',[['width','太さ'],['kasure','かすれ'],['tsubu','粒っぽさ'],['boil','線のゆらぎ'],['soft','柔らかさ']]],
  ['粒子',[['pCount','数'],['pSize','大きさ'],['pSpeed','流れの速さ'],['pSpread','散らばり'],['pBlur','ぼかし']]],
  ['画面',[['grain','ざらつき'],['speck','汚し'],['vig','四隅の暗さ'],['bgA','背景（明）','c'],['bgB','背景（暗）','c']]],
- ['動き',[['speed','最高速度'],['follow','指へのついてき方'],['inertia','慣性'],['cruise','放した時の泳ぎ'],['wave','うねり'],['size','大きさ']]],
+ ['動き',[['speed','最高速度'],['inertia','慣性'],['cruise','放した時の泳ぎ'],['wave','うねり'],['size','大きさ']]],
+ ['操作',[['pad','パッドの大きさ'],['dead','遊び']]],
  ['コマ',[['koma','コマ打ち','i',1,4],['link','速さとコマの連動']]],
  ['色',[['cnAmt','強さ'],['cnSize','うねりの大きさ'],['cnFlow','うねりの速さ'],['cnC1','色1','c'],['cnC2','色2','c'],['cnC3','色3','c']]],
  ['複製',[['dupN','枚数','i',0,4],['dupBlur','ぼかし'],['dupSpread','広がり'],['dupAmt','濃さ'],['dupAfter','残像にも']]]];
@@ -112,7 +116,7 @@ let T0=performance.now(),playT=0,playing=true,frame=0;const hist=[];
 /* 操作：指で引っぱって泳がせる。放すと今の向きのまま泳ぎ続ける */
 const ME={x:SW*.25,y:SH*.7,vx:60,vy:-30,ang:-.4,turn:0,ph:0,touch:null};
 function stepMe(dt){const vmax=SW*lerp(.15,.9,V.speed);let tx=0,ty=0;
- if(ME.touch){const dx=ME.touch.x-ME.x,dy=ME.touch.y-ME.y,d=Math.hypot(dx,dy);const want=Math.min(vmax,d*lerp(1.2,6,V.follow));tx=d>1?dx/d*want:0;ty=d>1?dy/d*want:0}
+ if(ST.on&&Math.hypot(ST.vx,ST.vy)>V.dead*.6){const m=Math.min(1,Math.hypot(ST.vx,ST.vy)),u=(m-V.dead*.6)/(1-V.dead*.6),d=m||1;tx=ST.vx/d*vmax*u;ty=ST.vy/d*vmax*u}
  else{const sp=Math.hypot(ME.vx,ME.vy)||1,cr=vmax*lerp(.05,.6,V.cruise);tx=ME.vx/sp*cr;ty=ME.vy/sp*cr}
  const k=1-Math.exp(-dt*lerp(14,1.2,V.inertia));ME.vx+=(tx-ME.vx)*k;ME.vy+=(ty-ME.vy)*k;ME.x+=ME.vx*dt;ME.y+=ME.vy*dt;
  const m=SW*.15;let wrap=false;if(ME.x<-m){ME.x=SW+m;wrap=true}else if(ME.x>SW+m){ME.x=-m;wrap=true}if(ME.y<-m){ME.y=SH+m;wrap=true}else if(ME.y>SH+m){ME.y=-m;wrap=true}if(wrap)hist.length=0;
@@ -159,9 +163,12 @@ function resize(){const d=Math.min(1.5,devicePixelRatio);cv.width=innerWidth*d;c
 addEventListener('resize',resize);
 let last=performance.now();
 const toScene=(cxp,cyp)=>{const r=fitRect();return{x:(cxp-r.x)/r.w*SW,y:(cyp-r.y)/r.h*SH}};
-cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ME.touch=toScene(e.clientX,e.clientY);ME.tid=e.pointerId});
-cv.addEventListener('pointermove',e=>{if(ME.touch&&e.pointerId===ME.tid)ME.touch=toScene(e.clientX,e.clientY)});
-const upT=e=>{if(e.pointerId===ME.tid)ME.touch=null};cv.addEventListener('pointerup',upT);cv.addEventListener('pointercancel',upT);
+/* ブロスタ式：左半分のどこを触ってもそこがパッドの中心になる */
+const ST={on:false,id:null,ox:0,oy:0,vx:0,vy:0},stEl=$('#stick');
+const padR=()=>lerp(36,90,V.pad);
+cv.addEventListener('pointerdown',e=>{if(e.clientX<innerWidth/2&&!ST.on){cv.setPointerCapture(e.pointerId);Object.assign(ST,{on:true,id:e.pointerId,ox:e.clientX,oy:e.clientY,vx:0,vy:0});const r=padR();Object.assign(stEl.style,{display:'block',left:(e.clientX-r)+'px',top:(e.clientY-r)+'px',width:r*2+'px',height:r*2+'px'});stEl.firstElementChild.style.transform=''}});
+cv.addEventListener('pointermove',e=>{if(!ST.on||e.pointerId!==ST.id)return;const r=padR();let dx=e.clientX-ST.ox,dy=e.clientY-ST.oy;const L=Math.hypot(dx,dy);if(L>r){dx*=r/L;dy*=r/L}ST.vx=dx/r;ST.vy=dy/r;stEl.firstElementChild.style.transform=`translate(${dx}px,${dy}px)`});
+const upT=e=>{if(e.pointerId===ST.id){ST.on=false;ST.id=null;ST.vx=ST.vy=0;stEl.style.display='none'}};cv.addEventListener('pointerup',upT);cv.addEventListener('pointercancel',upT);
 let QA=1,ftAvg=16;function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;if(document.body.classList.contains('drawing'))return;ftAvg=lerp(ftAvg,dt*1000,.05);if(ftAvg>24&&QA<2.2)QA+=.01;else if(ftAvg<17&&QA>1)QA-=.005;if(playing){playT+=dt;frame++}
  const H=render(playT,playing?dt:0);if(playing){hist.push(H);while(hist.length&&hist[0].t<playT-10)hist.shift()}
  const d=cv.width/innerWidth;cx.setTransform(1,0,0,1,0,0);cx.fillStyle='#05080c';cx.fillRect(0,0,cv.width,cv.height);const r=fitRect();cx.imageSmoothingEnabled=true;cx.drawImage(scene,r.x*d,r.y*d,r.w*d,r.h*d)}
