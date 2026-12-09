@@ -93,7 +93,8 @@ const DEF={count:3,gap:.55,gapK:3,fade:.55,ageBlur:.6,grow:.15,
  fangN:4,fangLen:.55,fangSharp:.65,fangCurve:.5,fangRange:.3,fangDir:.6,fangTame:.35,fangHold:.25,fangBack:.4,
  mSoft:.55,mJiggle:.6,mNebari:.2,mSquash:.6,mVolume:.6,
  cnAmt:.5,cnSize:.55,cnFlow:.4,cnC1:'#2f8f9c',cnC2:'#1d3f8a',cnC3:'#8a4a2a',koma:2,
- dupN:2,dupBlur:.55,dupSpread:.35,dupAmt:.5,dupAfter:.6};
+ dupN:2,dupBlur:.55,dupSpread:.35,dupAmt:.5,dupAfter:.6,
+ shR:.7,shSoft:.5,shTough:.45,shLine:.5,flow:.35,scLen:.45,tideSp:.3,tideAmt:.5,swarmN:.5,kelpC:'#7fe6d2',prdSize:.6,prdDark:.6,prdGap:.3,prdSpeed:.35};
 const UI=[['残像',[['count','枚数','i',0,8],['gapK','何コマ前','i',1,12],['fade','薄くなり方'],['ageBlur','古いほどぼかす'],['grow','古いほど広がる']]],
  ['発光',[['glow','にじみ'],['glowWide','にじみの広さ'],['head','先頭の明るさ'],['env','周りを照らす'],['glowC','光の色','c']]],
  ['筆',[['width','太さ'],['kasure','かすれ'],['tsubu','粒っぽさ'],['boil','線のゆらぎ'],['soft','柔らかさ']]],
@@ -108,8 +109,11 @@ const UI=[['残像',[['count','枚数','i',0,8],['gapK','何コマ前','i',1,12]
  ['突進',[['dashPow','勢い'],['dashTime','長さ'],['recoil','噛んだ反動']]],
  ['キバ',[['fangN','キバの数','i',1,9],['fangLen','長さ'],['fangSharp','鋭さ'],['fangCurve','反り'],['fangRange','生える範囲'],['fangDir','向き（外↔前）']]],
  ['もち',[['mSoft','柔らかさ'],['mJiggle','ぷるぷる'],['mVolume','体積を保つ']]],
- ['生き物',[['preyN','数','i',0,10],['eatR','噛める距離']]]];
-const GRP=[['見た目',[0,1,2,3,4,5,6]],['動き',[7,8,9,10,11,12,13,14]]];let grp=1;
+ ['生き物',[['preyN','数','i',0,10],['eatR','噛める距離']]],
+ ['殻',[['shR','大きさ'],['shSoft','膜の柔らかさ'],['shTough','破れにくさ'],['shLine','膜の濃さ'],['flow','流れの速さ']]],
+ ['景色',[['scLen','場所の長さ'],['tideSp','明暗の移ろい'],['tideAmt','明暗の幅'],['swarmN','群れの数'],['kelpC','森の光','c']]],
+ ['影',[['prdSize','大きさ'],['prdDark','濃さ'],['prdGap','来る間隔'],['prdSpeed','速さ']]]];
+const GRP=[['見た目',[0,1,2,3,4,5,6]],['動き',[7,8,9,10,11,12,13,14]],['世界',[15,16,17]]];let grp=1;
 const KEY='satsuei';let V={...DEF},FRAMES=null,RECENT=[];
 const hsl2hex=(h,s,l)=>{const c=document.createElement('canvas').getContext('2d');c.fillStyle=`hsl(${h*360},${s}%,${l}%)`;return c.fillStyle};
 try{let s=JSON.parse(localStorage.getItem(KEY)||'null');if(!s)for(const k of['satsuei-1d','satsuei-1c','satsuei-1b','satsuei-1']){const o=JSON.parse(localStorage.getItem(k)||'null');if(o){s=o;break}}
@@ -168,7 +172,7 @@ const PREY={kurage:{n:'クラゲ',rows:[{s:'rhythm',q:'tame',t:'length',a:-.45,q
 const PTYPES=Object.keys(PREY);
 const START_ROWS=[{s:'speed',q:'raw',t:'length',a:.3,qa:.5,qb:.5},{s:'rhythm',q:'raw',t:'wave',a:.25,qa:.5,qb:.5}];
 if(!Array.isArray(V.rows))V.rows=JSON.parse(JSON.stringify(START_ROWS));
-const SIG={speed:0,accel:0,turn:0,stick:0,rhythm:0,bite:0,dash:0,yuragi:0},TG={};let RS=[];
+const SIG={speed:0,accel:0,turn:0,stick:0,rhythm:0,bite:0,dash:0,yuragi:0},TG={};let RS=[];for(const[k]of TGT)TG[k]=0;
 const isPhase=k=>k==='rhythm',isTrig=k=>k==='bite'||k==='dash';
 function runRowsWith(rows,RSa,SIGo,TGo,dt,now,base){for(const[k]of TGT)TGo[k]=0;rows.forEach((r,i)=>{const st=RSa[i]||(RSa[i]={x:0,v:0,buf:[],env:-1,eu:0,last:0,hold:0,ht:0});let inp=SIGo[r.s]||0;const raw=isPhase(r.s)?Math.sin(inp*Math.PI*2):inp;let out=raw;
   if(r.q==='tame'){if(isTrig(r.s)){if(inp>.5&&st.last<=.5){st.env=0;st.eu=0}st.last=inp;if(st.env>=0){const Ta=lerp(.02,.6,r.qa),Tf=lerp(.6,.03,r.qb);st.eu+=dt;if(st.env===0){const u=Math.min(1,st.eu/Ta);out=Math.pow(u,lerp(.6,3,r.qa));if(u>=1){st.env=1;st.eu=0}}else if(st.env===1){out=1;if(st.eu>.08){st.env=2;st.eu=0}}else{const u=Math.min(1,st.eu/Tf);out=1-smooth(u);if(u>=1)st.env=-1}}else out=0}
@@ -192,7 +196,7 @@ function stepMe(dt){const vmax=SW*lerp(.15,.9,V.speed);let tx=0,ty=0,des=null,ma
  runRows(dt,playT);
  ME.sp+=((des!=null?mag*vmax:0)-ME.sp)*k;ME.fvx+=(tx-ME.fvx)*k;ME.fvy+=(ty-ME.fvy)*k;const sm=Math.max(.05,1+TG.speedT),fx=Math.cos(ME.ang)*ME.sp*sm,fy=Math.sin(ME.ang)*ME.sp*sm,dr=V.drift;
  ME.vx=lerp(fx,ME.fvx,dr)+CR.kvx;ME.vy=lerp(fy,ME.fvy,dr)+CR.kvy;const kd=Math.exp(-dt*5);CR.kvx*=kd;CR.kvy*=kd;ME.x+=ME.vx*dt;ME.y+=ME.vy*dt;
- const m=SW*.15;let wrap=false;if(ME.x<-m){ME.x=SW+m;wrap=true}else if(ME.x>SW+m){ME.x=-m;wrap=true}if(ME.y<-m){ME.y=SH+m;wrap=true}else if(ME.y>SH+m){ME.y=-m;wrap=true}if(wrap)hist.length=0;
+ if(WD.phase==='out'){ME.y=clamp(ME.y,SH*.06,SH*.94)}else{const m=SW*.15;let wrap=false;if(ME.x<-m){ME.x=SW+m;wrap=true}else if(ME.x>SW+m){ME.x=-m;wrap=true}if(ME.y<-m){ME.y=SH+m;wrap=true}else if(ME.y>SH+m){ME.y=-m;wrap=true}if(wrap)hist.length=0}
  stepMochi(MO,TG.jiggle,dt);
  if(CR.dashT>=0){CR.dashT+=dt;if(CR.dashT>2)CR.dashT=-1}
  if(CR.biteT>=0){const pt=CR.biteT;CR.biteT+=dt;if(pt<.1&&CR.biteT>=.1){const r=vmax*V.recoil*.9;CR.kvx-=Math.cos(ME.ang)*r;CR.kvy-=Math.sin(ME.ang)*r;ME.sp*=.4;CR.squash=1}if(CR.biteT>(CR.withDash?lerp(.12,.7,V.dashTime)+.2:.4))CR.biteT=-1}
@@ -227,14 +231,67 @@ function preyShape(p,t){const S=[],ph=p.ph;if(p.type==='kurage'){const c=.25*Mat
  else if(p.type==='toge'){S.push(ringPts(0,0,1,.42,1.05,.2,.03,40).map(([x,y])=>[x,y]));const sp=[];for(let i=0;i<7;i++){const a=i/7*Math.PI*2+.3;sp.push([[Math.cos(a)*.9,Math.sin(a)*.4],[Math.cos(a)*1.45,Math.sin(a)*.75]])}sp.forEach(q=>S.push(q))}
  else if(p.type==='puru'){const r=[];for(let i=0;i<=40;i++){const a=i/40*Math.PI*2;const w=1+.12*Math.sin(a*3+ph*12)+.08*Math.sin(a*5-ph*9);r.push([Math.cos(a)*.75*w,Math.sin(a)*.75*w])}S.push(r);S.push(ringPts(.15,-.1,.18,.18,1.1,.4,.1,24))}
  else{for(const off of[-.12,.12]){const l=[];for(let i=0;i<=30;i++){const x=1-i/30*2;l.push([x,off+.35*Math.sin(x*3.5-ph*7)*(1-x)*.6])}S.push(l)}}return S}
-function eatCheck(s0){if(!(CR.biteT>=0&&CR.biteT<(CR.withDash?lerp(.12,.7,V.dashTime)+.15:.3)))return;const hx=ME.x+Math.cos(ME.ang)*s0*.85,hy=ME.y+Math.sin(ME.ang)*s0*.85,R=s0*lerp(.35,1.3,V.eatR);
+function eatCheck(s0){if(WD.phase==='shell')return;if(!(CR.biteT>=0&&CR.biteT<(CR.withDash?lerp(.12,.7,V.dashTime)+.15:.3)))return;const hx=ME.x+Math.cos(ME.ang)*s0*.85,hy=ME.y+Math.sin(ME.ang)*s0*.85,R=s0*lerp(.35,1.3,V.eatR);
  for(const p of PR){if(p.dead>0)continue;if(Math.hypot(p.x-hx,p.y-hy)<R){p.dead=3.5;CR.ate=true;for(let i=0;i<14;i++){const q=spawn({x:p.x,y:p.y});}const got=[];for(const r of PREY[p.type].rows){if(!V.rows.some(x=>x.s===r.s&&x.q===r.q&&x.t===r.t)&&V.rows.length<10){V.rows.push({...r});got.push(r)}}RS=[];save();toast(got.length?`${PREY[p.type].n}の動きを手に入れた`:`${PREY[p.type].n}を食べた`);if(document.body.classList.contains('card'))renderCard()}}}
+
+/* ===== 世界：殻・流れる景色・奥の影（v10） ===== */
+const WD={phase:'shell',J:0,camX:0,tide:1.2,bright:1,bul:0,bulV:0,bA:0,bub:[],fl:[],sw:[],pt:4,pr:null};
+const shC=()=>({x:SW*.5,y:SH*.52,r:SH*lerp(.24,.47,V.shR)});
+const scL=()=>SW*lerp(1.3,4,V.scLen);
+const n1=(x,sd)=>{const i=Math.floor(x),f=x-i,u=f*f*(3-2*f);return lerp(hash(i,sd),hash(i+1,sd),u)};
+const angD=(a,b)=>((a-b+Math.PI*3)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;
+ME.x=SW*.5;ME.y=SH*.52;
+let kdC=null,kdKey='';function kelpDot(){if(kdKey===V.kelpC)return kdC;kdKey=V.kelpC;kdC=mk(32,32);const g=kdC.getContext('2d'),gr=g.createRadialGradient(16,16,0,16,16,16),c=hexRGB(V.kelpC);gr.addColorStop(0,`rgba(${mixW(V.kelpC,.7)},1)`);gr.addColorStop(.35,`rgba(${c},.7)`);gr.addColorStop(1,`rgba(${c},0)`);g.fillStyle=gr;g.fillRect(0,0,32,32);return kdC}
+function popShell(a){const C=shC();WD.phase='out';WD.fl.push({x:C.x+Math.cos(a)*C.r,y:C.y+Math.sin(a)*C.r,k:0,big:1});
+ for(let i=0;i<54;i++){const an=i/54*Math.PI*2,near=Math.exp(-(angD(an,a)**2)*2.5),sp=SW*(.04+.3*near*Math.random()+.05*Math.random());WD.bub.push({x:C.x+Math.cos(an)*C.r,y:C.y+Math.sin(an)*C.r,vx:Math.cos(an)*sp,vy:Math.sin(an)*sp-SW*.02,r:.35+Math.random()*1,life:0,max:1.3+Math.random()*1.8,seed:i*77+3})}
+ CR.squash=1}
+function shellReset(){WD.phase='shell';WD.J+=WD.camX;WD.camX=0;WD.bub=[];WD.bul=WD.bulV=0;const C=shC();ME.x=C.x;ME.y=C.y;hist.length=0}
+function worldStep(dt,s0){WD.tide+=dt*lerp(.02,.45,V.tideSp);WD.bright=.5+.5*Math.sin(WD.tide);const C=shC();
+ if(WD.phase==='shell'){WD.J+=dt*SW*lerp(.005,.22,V.flow);
+  const dx=ME.x-C.x,dy=ME.y-C.y,d=Math.hypot(dx,dy)||1,lim=C.r-s0*.55,soft=C.r*lerp(.03,.26,V.shSoft),lim2=lim+soft;let tgt=0;
+  if(d>lim){const nx=dx/d,ny=dy/d,a=Math.atan2(ny,nx);WD.bA=a;const vmax=SW*lerp(.15,.9,V.speed),spd=Math.hypot(ME.vx,ME.vy),dashing=CR.dashT>=0&&CR.dashT<lerp(.12,.7,V.dashTime)+.06;
+   if(dashing&&d>=lim+soft*.4&&(CR.dashP||0)>vmax*lerp(.6,2.2,V.shTough)){popShell(a);return}
+   if(d>lim2){ME.x=C.x+nx*lim2;ME.y=C.y+ny*lim2;const vn=ME.vx*nx+ME.vy*ny;if(vn>0){const b=lerp(.6,1.4,V.shSoft);CR.kvx-=nx*vn*b;CR.kvy-=ny*vn*b;ME.sp*=.35;if(dashing)CR.dashT=-1}}
+   else{const q=(d-lim)/soft,push=(d-lim)*Math.min(1,dt*lerp(20,4,V.shSoft)*(1+q*2));ME.x-=nx*push;ME.y-=ny*push}
+   tgt=(Math.min(d,lim2)-lim)/C.r}
+  const K=lerp(500,60,V.shSoft),Z=lerp(.9,.18,V.shSoft);WD.bulV+=(K*(tgt-WD.bul)-2*Z*Math.sqrt(K)*WD.bulV)*dt;WD.bul+=WD.bulV*dt;
+  for(const p of PR){if(p.dead>0)continue;const ex=p.x-C.x,ey=p.y-C.y,e=Math.hypot(ex,ey)||1,m=C.r+s0*.5;if(e<m){p.x=C.x+ex/e*m;p.y=C.y+ey/e*m;p.ang=Math.atan2(ey,ex)}}}
+ else{/* 外：自分が進んだ分だけ景色が開ける */const dz=SW*.1,ex=ME.x-SW*.5;if(Math.abs(ex)>dz){const sh=(ex-Math.sign(ex)*dz)*Math.min(1,dt*(2.5+Math.abs(ex)/SW*16));ME.x-=sh;for(const p of PR)p.x-=sh;for(const p of parts)p.x-=sh;for(const h of hist)h.x-=sh;for(const b of WD.bub)b.x-=sh;for(const f of WD.fl)f.x-=f.big?sh:sh*.5;for(const w of WD.sw)w.x-=sh*.5;if(WD.pr)WD.pr.x-=sh*.6;WD.camX+=sh}}
+ for(let i=WD.bub.length-1;i>=0;i--){const b=WD.bub[i];b.life+=dt;const k=Math.exp(-dt*2.2);b.vx*=k;b.vy=b.vy*k-SW*.035*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;if(b.life>b.max)WD.bub.splice(i,1)}
+ for(let i=WD.fl.length-1;i>=0;i--){const f=WD.fl[i];f.k+=dt*(f.big?1.3:2.5);if(f.k>1)WD.fl.splice(i,1)}
+ /* 群れ（明るい時に増える） */const want=Math.round(V.swarmN*70*(.3+.7*WD.bright));while(WD.sw.length<want)WD.sw.push({x:Math.random()*SW*1.2-SW*.1,y:SH*(.1+Math.random()*.75),v:SW*(.01+Math.random()*.03),ph:Math.random()*6,g:Math.random()});if(WD.sw.length>want)WD.sw.length=want;
+ for(const w of WD.sw){w.ph+=dt;w.x+=w.v*dt;w.y+=Math.sin(w.ph*1.3+w.g*6)*SH*.012*dt;if(w.x>SW*1.1)w.x=-SW*.1;if(w.x<-SW*.4)w.x=SW*1.05}
+ /* 奥の影 */if(!WD.pr){WD.pt-=dt;if(WD.pt<=0){const R=SH*lerp(.15,.6,V.prdSize),dir=Math.random()<.5?1:-1,len=SW*.9*(R/(SH*.35));WD.pr={dir,R,len,x:dir>0?-R*1.6:SW+R*1.6,y:SH*(.26+Math.random()*.3),t:0}}}
+ else{const P=WD.pr;P.t+=dt;P.x+=P.dir*SW*lerp(.03,.22,V.prdSpeed)*dt;const hy=P.y+Math.sin(P.t*.4)*SH*.04,mx=P.x+P.dir*P.R*.55;for(const w of WD.sw)if(Math.hypot(w.x-mx,w.y-hy)<P.R*.7){WD.fl.push({x:w.x,y:w.y,k:0});w.x=P.dir>0?SW*1.05+Math.random()*SW*.2:-SW*.1-Math.random()*SW*.2}
+  if((P.dir>0&&P.x-P.len>SW+P.R*2)||(P.dir<0&&P.x+P.len<-P.R*2)){WD.pr=null;WD.pt=lerp(5,50,V.prdGap)*(.7+Math.random()*.6)}}}
+function drawWorldBack(t){const P=WD.J+WD.camX,L=scL(),ty=k=>((k%3)+3)%3;sc.globalCompositeOperation='source-over';sc.globalAlpha=1;
+ /* 遠くの岩 */sc.fillStyle='rgba(0,5,10,.35)';sc.beginPath();sc.moveTo(0,SH);for(let x=0;x<=SW+24;x+=24){const xw=x+P*.35;sc.lineTo(x,SH*(.84-.14*n1(xw/260,5)-.06*n1(xw/90,6)))}sc.lineTo(SW,SH);sc.fill();
+ /* 群れ */sc.globalCompositeOperation='lighter';for(const w of WD.sw){const s=SW*.006*(.6+w.g);sc.globalAlpha=.3*(.6+.4*Math.sin(w.ph*3+w.g*9));sc.drawImage(dot,w.x-s,w.y-s,s*2,s*2)}sc.globalAlpha=1;
+ sc.strokeStyle='#cfefff';sc.lineWidth=1.5;for(const f of WD.fl){if(f.big)continue;sc.globalAlpha=(1-f.k)*.5;sc.beginPath();sc.arc(f.x,f.y,4+f.k*16,0,7);sc.stroke()}sc.globalAlpha=1;sc.globalCompositeOperation='source-over';
+ /* 奥の影 */if(WD.pr){const p=WD.pr,hy=p.y+Math.sin(p.t*.4)*SH*.04;for(let i=0;i<44;i++){const u=i/43,x=p.x-p.dir*u*p.len,y=hy+Math.sin(p.t*1.1-u*4)*p.R*.28*u,r=p.R*(1-u*.82);sc.fillStyle=`rgba(0,3,8,${clamp((.3-u*.14)*V.prdDark*1.5,0,.6)})`;sc.beginPath();sc.ellipse(x,y,r*1.25,r,0,0,7);sc.fill()}
+  sc.globalCompositeOperation='lighter';const ex=p.x+p.dir*p.R*.45,ey=hy-p.R*.25,s=p.R*.12;sc.globalAlpha=.35*V.prdDark+.1;sc.drawImage(dot,ex-s,ey-s,s*2,s*2);sc.globalAlpha=1;sc.globalCompositeOperation='source-over'}
+ /* 近くの景色：海溝 → 沈没船 → 光る森 */
+ for(let k=Math.floor(P/L)-1;k<=Math.floor((P+SW)/L)+1;k++){const x0=k*L-P,T=ty(k);if(x0>SW||x0+L<0)continue;
+  if(T===0){for(const top of[1,0]){sc.fillStyle='rgba(0,3,7,.82)';sc.beginPath();const yb=top?0:SH;sc.moveTo(x0,yb);for(let i=0;i<=44;i++){const u=i/44,e=smooth(clamp(Math.min(u,1-u)/.22,0,1)),h=SH*e*((top?.1:.14)+(top?.2:.22)*n1(k*9+u*14,top?11:12))+(i%2)*SH*.025*e;sc.lineTo(x0+u*L,top?h:SH-h)}sc.lineTo(x0+L,yb);sc.fill()}}
+  else if(T===1){sc.fillStyle='rgba(1,4,8,.85)';sc.beginPath();sc.ellipse(x0+L*.5,SH*1.02,L*.45,SH*.1,0,0,7);sc.fill();const cx=x0+L*.56,cy=SH*.92,w=SW*.3;sc.save();sc.translate(cx,cy);sc.rotate(-.16);sc.beginPath();sc.moveTo(-w,0);sc.lineTo(w*.85,0);sc.lineTo(w*1.05,-SH*.14);sc.lineTo(-w*1.1,-SH*.17);sc.closePath();sc.fill();sc.fillRect(-w*.15,-SH*.62,SW*.012,SH*.48);sc.fillRect(-w*.6,-SH*.46,SW*.009,SH*.3);sc.fillRect(-w*.42,-SH*.5,SW*.17,SH*.008);sc.restore();
+   const ax=x0+L*.2,ay=SH*.9,sl=SH*.26;sc.strokeStyle='rgba(1,4,8,.85)';sc.lineCap='round';sc.lineWidth=SW*.003;sc.beginPath();sc.moveTo(ax,0);for(let i=1;i<=12;i++)sc.lineTo(ax+Math.sin(i*.8+t*.6)*5*(1-i/12),(ay-sl)*i/12);sc.stroke();sc.lineWidth=SW*.008;sc.beginPath();sc.moveTo(ax,ay-sl);sc.lineTo(ax,ay);sc.moveTo(ax-SW*.03,ay-sl*.8);sc.lineTo(ax+SW*.03,ay-sl*.8);sc.stroke();sc.beginPath();sc.arc(ax,ay-SH*.07,SH*.075,.35,Math.PI-.35);sc.stroke()}
+  else{const n=15,kc=hexRGB(V.kelpC),kd=kelpDot();sc.globalCompositeOperation='lighter';sc.lineWidth=SW*.0035;sc.lineCap='round';for(let i=0;i<n;i++){const u=(i+.5+(hash(k*31+i,3)-.5)*.6)/n,x=x0+u*L,h=SH*(.28+.42*hash(k*17+i,4)),ph=hash(i,k+9)*6;sc.strokeStyle=`rgba(${kc},.3)`;sc.beginPath();let tx=x,tyy=SH;for(let q=0;q<=12;q++){const v=q/12;tx=x+Math.sin(t*1.1+ph+v*3)*SW*.014*v;tyy=SH-v*h;q?sc.lineTo(tx,tyy):sc.moveTo(tx,tyy)}sc.stroke();const r=SW*.016*(.7+.3*Math.sin(t*2+ph));sc.globalAlpha=.85;sc.drawImage(kd,tx-r,tyy-r,r*2,r*2);sc.globalAlpha=1}sc.globalCompositeOperation='source-over'}}
+ /* 場所ごとの空気 */{const k0=Math.floor(P/L),f=P/L-k0,wn=smooth(clamp((f-.8)/.2,0,1)),air=(T,a)=>{if(a<.01)return;if(T===0){sc.globalCompositeOperation='source-over';sc.fillStyle=`rgba(0,3,8,${.3*a})`}else if(T===1){sc.globalCompositeOperation='soft-light';sc.fillStyle=`rgba(60,110,70,${.45*a})`}else{sc.globalCompositeOperation='soft-light';sc.fillStyle=`rgba(${hexRGB(V.kelpC)},${.35*a})`}sc.fillRect(0,0,SW,SH)};air(ty(k0),1-wn);air(ty(k0+1),wn);sc.globalCompositeOperation='source-over'}
+ /* 明暗の移ろい */sc.fillStyle=`rgba(0,2,6,${V.tideAmt*.6*(1-WD.bright)})`;sc.fillRect(0,0,SW,SH);
+ if(WD.phase==='shell'){const C=shC(),gr=sc.createRadialGradient(C.x,C.y,0,C.x,C.y,C.r),c=hexRGB(V.glowC);gr.addColorStop(0,`rgba(${c},.0)`);gr.addColorStop(.85,`rgba(${c},.035)`);gr.addColorStop(1,`rgba(${c},.07)`);sc.globalCompositeOperation='lighter';sc.fillStyle=gr;sc.beginPath();sc.arc(C.x,C.y,C.r,0,7);sc.fill();sc.globalCompositeOperation='source-over'}}
+const FLR=ringPts(0,0,1,1,1.05,.5,.05,56).map(q=>[q[0],q[1]]);
+function drawWorldFront(t,boilT){if(WD.phase==='shell'){const C=shC(),p1=[],p2=[],hl=[];for(let i=0;i<=120;i++){const an=i/120*Math.PI*2,da=angD(an,WD.bA),r=1+.012*Math.sin(an*5+t*1.7)+.009*Math.sin(an*9-t*2.3)+WD.bul*Math.exp(-da*da*9)-WD.bul*.12;p1.push([Math.cos(an)*r,Math.sin(an)*r]);const r2=r*.984+.004*Math.sin(an*7+t);p2.push([Math.cos(an+.02)*r2,Math.sin(an+.02)*r2])}
+  for(let i=0;i<=22;i++){const an=3.55+i/22*1.05;hl.push([-.18+Math.cos(an)*.62,-.22+Math.sin(an)*.62])}
+  const T={x:C.x,y:C.y,c:1,sn:0,sx:C.r,sy:C.r,s:SW*.07},a=lerp(.2,.75,V.shLine);brushStroke(lc,p1,T,a,901,boilT);brushStroke(lc,p2,T,a*.45,907,boilT);brushStroke(lc,hl,T,a*.55,911,boilT)}
+ for(const b of WD.bub){const u=b.life/b.max,s=SH*.012*b.r*(1+u*.6);brushStroke(lc,ringPts(0,0,1,1,1.05,b.seed%7,.08,18).map(q=>[q[0],q[1]]),{x:b.x,y:b.y,c:1,sn:0,sx:s,sy:s,s:SW*.05},(1-u)*.85,b.seed,boilT)}
+ for(const f of WD.fl){if(!f.big)continue;const s=SH*(.05+f.k*.65);brushStroke(lc,FLR,{x:f.x,y:f.y,c:1,sn:0,sx:s,sy:s,s:SW*.06},(1-f.k)*.9,933,boilT)}}
 /* ---------- 粒子（漂う白い欠片） ---------- */
 const parts=[];function spawn(near){const h=near;const sp=V.pSpread;const p={x:near?h.x+(Math.random()-.5)*SW*.5*sp:Math.random()*SW,y:near?h.y+(Math.random()-.5)*SH*.6*sp:Math.random()*SH,vx:0,vy:0,life:0,max:2+Math.random()*4,seed:Math.random()*1e6|0,pts:[]};
  const n=10+Math.random()*16|0;let a=Math.random()*6,r=.5+Math.random()*.5,da=(.35+Math.random()*.4)*(Math.random()<.5?-1:1);for(let i=0;i<n;i++){a+=da;p.pts.push([Math.cos(a)*r+i*.06,Math.sin(a)*r*.55]);r*=.93+Math.random()*.1}p.rot=Math.random()*6;parts.push(p)}
 /* ---------- 1コマ描く ---------- */
-function render(t,dt){makeDot();const FR=FRAMES||[DEFS];const fiAt=tt=>Math.floor(tt*24/(V.koma|0||1))%FR.length;const sf=dt>0?stepMe(dt):Math.min(1.5,SIG.speed);const s0b=SW*lerp(.06,.2,V.size),s0=s0b*Math.max(.3,1+(TG.size||0)*.4);if(dt>0){stepPrey(dt,s0b);eatCheck(s0)}const bob=V.bob*SH*.02*Math.sin(t*1.6)*(1-Math.min(1,sf));const H={x:ME.x,y:ME.y+bob,ang:ME.ang+(TG.rot||0)*.6,s:s0,sx:s0,sy:s0,t};const S=creature(t,sf);H.S=S;const boilT=V.boil<.03?0:Math.floor(t*lerp(2,24,V.boil));
+function render(t,dt){makeDot();const FR=FRAMES||[DEFS];const fiAt=tt=>Math.floor(tt*24/(V.koma|0||1))%FR.length;const sf=dt>0?stepMe(dt):Math.min(1.5,SIG.speed);const s0b=SW*lerp(.06,.2,V.size),s0=s0b*Math.max(.3,1+(TG.size||0)*.4);if(dt>0){worldStep(dt,s0b);stepPrey(dt,s0b);eatCheck(s0)}const bob=V.bob*SH*.02*Math.sin(t*1.6)*(1-Math.min(1,sf));const H={x:ME.x,y:ME.y+bob,ang:ME.ang+(TG.rot||0)*.6,s:s0,sx:s0,sy:s0,t};const S=creature(t,sf);H.S=S;const boilT=V.boil<.03?0:Math.floor(t*lerp(2,24,V.boil));
  /* 背景 */const bg=sc.createLinearGradient(0,0,SW,SH);bg.addColorStop(0,V.bgA);bg.addColorStop(1,V.bgB);sc.globalCompositeOperation='source-over';sc.globalAlpha=1;sc.fillStyle=bg;sc.fillRect(0,0,SW,SH);
+ drawWorldBack(t);
  if(V.env>.01){const r=H.s*lerp(3,9,V.env);const eg=sc.createRadialGradient(H.x,H.y,0,H.x,H.y,r);const ec=hexRGB(V.glowC);eg.addColorStop(0,`rgba(${ec},${.42*V.env})`);eg.addColorStop(.4,`rgba(${ec},${.16*V.env})`);eg.addColorStop(1,'hsla(0,0%,0%,0)');sc.globalCompositeOperation='lighter';sc.fillStyle=eg;sc.fillRect(0,0,SW,SH);sc.globalCompositeOperation='source-over'}
  /* 色ノイズ */if(V.cnAmt>.01){cnPaint();const sc2=lerp(1.3,4.5,V.cnSize),fsp=lerp(.02,.5,V.cnFlow);sc.globalCompositeOperation='soft-light';sc.imageSmoothingEnabled=true;CN.forEach((L,i)=>{const w=SW*sc2,h=SH*sc2;const ox=(SW-w)/2+Math.sin(t*fsp+i*2.1)*SW*.18*sc2*.5,oy=(SH-h)/2+Math.cos(t*fsp*.8+i*1.3)*SH*.18*sc2*.5;sc.globalAlpha=Math.min(1,V.cnAmt*1.1);sc.drawImage(L.c,ox,oy,w,h);if(V.cnAmt>.6){sc.globalCompositeOperation='screen';sc.globalAlpha=(V.cnAmt-.6)*.35;sc.drawImage(L.c,ox,oy,w,h);sc.globalCompositeOperation='soft-light'}});sc.globalCompositeOperation='source-over';sc.globalAlpha=1}
  /* 残像を後ろに描く */ac.clearRect(0,0,SW,SH);const n=V.count|0;
@@ -242,7 +299,7 @@ function render(t,dt){makeDot();const FR=FRAMES||[DEFS];const fiAt=tt=>Math.floo
   const T={x:hs.x,y:hs.y,c:Math.cos(hs.ang),sn:Math.sin(hs.ang),sx:hs.sx*gr,sy:hs.sy*gr,s:hs.s*gr};(hs.S||S).forEach((st,k)=>brushStroke(ac,st,T,a,k*13+i*101,boilT))}
  if(V.ageBlur>.02&&n>0){const k=V.ageBlur;const t1=V.ageBlur>.5?ab2:ab1;const g=t1.getContext('2d');g.clearRect(0,0,t1.width,t1.height);g.globalAlpha=1;g.drawImage(after,0,0,t1.width,t1.height);sc.globalCompositeOperation='lighter';sc.globalAlpha=lerp(.2,.9,k);sc.imageSmoothingEnabled=true;sc.drawImage(t1,0,0,SW,SH);sc.globalAlpha=1-k*.75;sc.drawImage(after,0,0)}
  else{sc.globalCompositeOperation='lighter';sc.globalAlpha=1;sc.drawImage(after,0,0)}
- /* 先頭 */lc.clearRect(0,0,SW,SH);for(const p of PR){if(p.dead>0)continue;const ps=s0b*.42;const T2={x:p.x,y:p.y,c:Math.cos(p.ang),sn:Math.sin(p.ang),sx:ps,sy:ps,s:ps*1.6};preyShape(p,t).forEach((st,k)=>brushStroke(lc,st,T2,.85,p.seed%991+k,boilT))}const TH={x:H.x,y:H.y,c:Math.cos(H.ang),sn:Math.sin(H.ang),sx:H.sx,sy:H.sy,s:H.s};S.forEach((st,k)=>brushStroke(lc,st,TH,1,k*13,boilT));
+ /* 先頭 */lc.clearRect(0,0,SW,SH);for(const p of PR){if(p.dead>0)continue;const ps=s0b*.42;const T2={x:p.x,y:p.y,c:Math.cos(p.ang),sn:Math.sin(p.ang),sx:ps,sy:ps,s:ps*1.6};preyShape(p,t).forEach((st,k)=>brushStroke(lc,st,T2,.85,p.seed%991+k,boilT))}const TH={x:H.x,y:H.y,c:Math.cos(H.ang),sn:Math.sin(H.ang),sx:H.sx,sy:H.sy,s:H.s};S.forEach((st,k)=>brushStroke(lc,st,TH,1,k*13,boilT));drawWorldFront(t,boilT);
  /* 粒子 */pcx.clearRect(0,0,SW,SH);const want=Math.round(V.pCount*60);while(parts.length<want)spawn(Math.random()<.6?H:null);if(parts.length>want)parts.length=want;
  const fl=lerp(10,90,V.pSpeed);for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.life+=dt;p.x+=(fl*.9+Math.sin(p.seed+t)*8)*dt;p.y+=(-fl*.45+Math.cos(p.seed*.7+t*1.3)*6)*dt;if(p.life>p.max||p.x>SW+40||p.y<-40){parts.splice(i,1);continue}
   const a=Math.sin(Math.PI*clamp(p.life/p.max,0,1));const s=SW*lerp(.006,.03,V.pSize)*(.6+hash(p.seed)*.9);brushStroke(pcx,p.pts,{x:p.x,y:p.y,c:Math.cos(p.rot),sn:Math.sin(p.rot),sx:s,sy:s,s:s*2.2},a*.85,p.seed%997,boilT)}
@@ -277,9 +334,9 @@ cv.addEventListener('pointerdown',e=>{if(e.clientX>=innerWidth/2&&RT.id==null){c
 cv.addEventListener('pointermove',e=>{if(e.pointerId!==RT.id)return;const dx=e.clientX-RT.ox,dy=e.clientY-RT.oy,L=Math.hypot(dx,dy);if(L>14){const r=padR()*1.2;CR.aim={x:dx/L,y:dy/L,m:Math.min(1,L/r)}}else CR.aim=null});
 const doBite=(dash)=>{CR.biteT=0;CR.withDash=!!dash;CR.bg=.06;if(dash)CR.dg=.06};
 cv.addEventListener('pointerup',e=>{if(e.pointerId!==RT.id)return;RT.id=null;const vmax=SW*lerp(.15,.9,V.speed);
- if(CR.aim){const a=CR.aim,p=vmax*lerp(.8,2.6,V.dashPow)*(.4+.6*a.m);ME.vx=a.x*p;ME.vy=a.y*p;ME.fvx=ME.vx;ME.fvy=ME.vy;ME.sp=p;ME.w=0;ME.ang=Math.atan2(a.y,a.x);CR.dg=.06;CR.dashT=0;doBite(true);CR.aim=null}else doBite(false)});
+ if(CR.aim){const a=CR.aim,p=vmax*lerp(.8,2.6,V.dashPow)*(.4+.6*a.m);ME.vx=a.x*p;ME.vy=a.y*p;ME.fvx=ME.vx;ME.fvy=ME.vy;ME.sp=p;ME.w=0;ME.ang=Math.atan2(a.y,a.x);CR.dg=.06;CR.dashT=0;CR.dashP=p;doBite(true);CR.aim=null}else doBite(false)});
 const upT=e=>{if(e.pointerId===ST.id){ST.on=false;ST.id=null;ST.vx=ST.vy=0;stEl.style.display='none'}if(e.pointerId===RT.id){RT.id=null;CR.aim=null}};cv.addEventListener('pointerup',upT);cv.addEventListener('pointercancel',upT);
-let QA=1,ftAvg=16;function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;if(document.body.classList.contains('drawing'))return;ftAvg=lerp(ftAvg,dt*1000,.05);if(ftAvg>24&&QA<2.2)QA+=.01;else if(ftAvg<17&&QA>1)QA-=.005;if(playing){playT+=dt;frame++}
+let QA=1,ftAvg=16;function loop(now){requestAnimationFrame(loop);const dt=clamp((now-last)/1000,0,.05);last=now;if(document.body.classList.contains('drawing'))return;ftAvg=lerp(ftAvg,dt*1000,.05);if(ftAvg>24&&QA<2.2)QA+=.01;else if(ftAvg<17&&QA>1)QA-=.005;if(playing){playT+=dt;frame++}
  const H=render(playT,playing?dt:0);if(playing){hist.push(H);while(hist.length&&hist[0].t<playT-10)hist.shift()}
  const d=cv.width/innerWidth;cx.setTransform(1,0,0,1,0,0);cx.fillStyle='#05080c';cx.fillRect(0,0,cv.width,cv.height);const r=fitRect();cx.imageSmoothingEnabled=true;cx.drawImage(scene,r.x*d,r.y*d,r.w*d,r.h*d)}
 /* ---------- カード ---------- */
@@ -287,7 +344,7 @@ let tab=7;
 function layoutCard(){const c=$('#card'),W=innerWidth,Hh=innerHeight;if(Hh>W)Object.assign(c.style,{left:'8px',right:'8px',bottom:'calc(env(safe-area-inset-bottom) + 8px)',top:'auto',width:'auto'});else Object.assign(c.style,{right:'10px',left:'auto',top:'70px',bottom:'auto',width:Math.min(400,W*.42)+'px'})}
 function renderCard(){if(!GRP[grp][1].includes(tab))tab=GRP[grp][1][0];$('#tabs').innerHTML=GRP.map((g,i)=>`<button data-g="${i}" class="grp ${i===grp?'on':''}">${g[0]}</button>`).join('')+'<span class="sep"></span>'+GRP[grp][1].map(i=>`<button data-i="${i}" class="${i===tab?'on':''}">${UI[i][0]}</button>`).join('');
  if(UI[tab][0]==='つなぎ'){renderRows();return}
- $('#gs').innerHTML=UI[tab][1].map(([k,lb,ty,a,b])=>ty==='c'?`<div class="g"><label>${lb}</label><button class="sw" data-c="${k}" style="background:${V[k]}"></button></div>`:ty==='i'?`<div class="g"><label>${lb}</label><input type="range" min="${a}" max="${b}" step="1" data-k="${k}" value="${V[k]}"><b>${V[k]}</b></div>`:`<div class="g"><label>${lb}</label><input type="range" min="0" max="1" step="0.005" data-k="${k}" value="${V[k]}"><b>${Math.round(V[k]*100)}</b></div>`).join('')+(UI[tab][0]==='生き物'?'<div class="g"><button class="wide" id="getall">全部のつなぎをもらう（制作用）</button></div><div class="g"><button class="wide" id="resetrows">最初の状態に戻す</button></div>':'')}
+ $('#gs').innerHTML=UI[tab][1].map(([k,lb,ty,a,b])=>ty==='c'?`<div class="g"><label>${lb}</label><button class="sw" data-c="${k}" style="background:${V[k]}"></button></div>`:ty==='i'?`<div class="g"><label>${lb}</label><input type="range" min="${a}" max="${b}" step="1" data-k="${k}" value="${V[k]}"><b>${V[k]}</b></div>`:`<div class="g"><label>${lb}</label><input type="range" min="0" max="1" step="0.005" data-k="${k}" value="${V[k]}"><b>${Math.round(V[k]*100)}</b></div>`).join('')+(UI[tab][0]==='生き物'?'<div class="g"><button class="wide" id="getall">全部のつなぎをもらう（制作用）</button></div><div class="g"><button class="wide" id="resetrows">最初の状態に戻す</button></div>':UI[tab][0]==='殻'?'<div class="g"><button class="wide" id="shreset">殻に戻す（制作用）</button></div>':UI[tab][0]==='景色'?'<div class="g"><button class="wide" id="scnext">次の場所へ（制作用）</button></div>':UI[tab][0]==='影'?'<div class="g"><button class="wide" id="prnow">今すぐ来る（制作用）</button></div>':'')}
 $('#tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.g!=null){grp=+b.dataset.g;tab=GRP[grp][1][0]}else tab=+b.dataset.i;renderCard()};
 $('#gs').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;V[k]=+e.target.value;e.target.nextElementSibling.textContent=(k==='count'||k==='dupN'||k==='fangN'||k==='koma'||k==='gapK')?V[k]:Math.round(V[k]*100)});
 $('#gs').addEventListener('change',save);
@@ -335,7 +392,8 @@ let selRow=0;
 function renderRows(){const L=V.rows;selRow=Math.min(selRow,L.length-1);let h=L.map((r,i)=>`<div class="rw ${i===selRow?'on':''}" data-r="${i}"><button class="ch" data-f="s">${NAME(SRC,r.s)}</button><i>→</i><button class="ch q" data-f="q">${NAME(QUAL,r.q)}</button><i>→</i><button class="ch t" data-f="t">${NAME(TGT,r.t)}</button><input type="range" min="-1" max="1" step="0.01" data-a value="${r.a}"><button class="x" data-del>×</button></div>`).join('');
  const r=L[selRow];if(r&&QP[r.q].length){h+=`<div class="qp">`+QP[r.q].map((lb,j)=>`<div class="g"><label>${lb}</label><input type="range" min="0" max="1" step="0.005" data-qp="${j?'qb':'qa'}" value="${r[j?'qb':'qa']}"></div>`).join('')+`</div>`}
  if(L.length<10)h+=`<div class="g"><button class="wide" id="addrow">＋ つなぐ</button></div>`;$('#gs').innerHTML=h}
-$('#gs').addEventListener('click',e=>{if(e.target.id==='getall'){for(const t of PTYPES)for(const r of PREY[t].rows)if(!V.rows.some(x=>x.s===r.s&&x.q===r.q&&x.t===r.t)&&V.rows.length<10)V.rows.push({...r});RS=[];save();toast('全部のつなぎを入れた');return}
+$('#gs').addEventListener('click',e=>{if(e.target.id==='shreset'){shellReset();return}if(e.target.id==='scnext'){const L=scL();WD.J=(Math.floor((WD.J+WD.camX)/L)+1)*L-WD.camX+1;return}if(e.target.id==='prnow'){if(!WD.pr)WD.pt=0;return}
+ if(e.target.id==='getall'){for(const t of PTYPES)for(const r of PREY[t].rows)if(!V.rows.some(x=>x.s===r.s&&x.q===r.q&&x.t===r.t)&&V.rows.length<10)V.rows.push({...r});RS=[];save();toast('全部のつなぎを入れた');return}
  if(e.target.id==='resetrows'){V.rows=JSON.parse(JSON.stringify(START_ROWS));V.base={};RS=[];save();toast('最初の状態に戻した');return}
  if(e.target.id==='addrow'){V.rows.push({s:'speed',q:'raw',t:'width',a:.2,qa:.5,qb:.5});selRow=V.rows.length-1;RS=[];save();renderRows();return}
  const rw=e.target.closest('.rw');if(!rw)return;const i=+rw.dataset.r;if(e.target.dataset.del!=null){V.rows.splice(i,1);RS=[];save();renderRows();return}
@@ -383,5 +441,5 @@ $('#dprev').onclick=()=>{if(prevT){clearInterval(prevT);prevT=0;$('#dprev').text
 $('#dok').onclick=()=>{if(prevT)$('#dprev').click();const F=dF.map(f=>f.filter(s=>s.length>1)).filter(f=>f.length);FRAMES=F.length?F:null;save();document.body.classList.remove('drawing')};
 addEventListener('resize',()=>{if(document.body.classList.contains('drawing'))dSize()});
 resize();requestAnimationFrame(loop);
-window.__prey=PR;window.__sat={MO,CR,ME,V,render,set:(k,v)=>V[k]=v,toggleCard:()=>$('#bset').click()};
+window.__prey=PR;window.__sat={TG,SIG,WD,popShell,shellReset,MO,CR,ME,V,render,set:(k,v)=>V[k]=v,toggleCard:()=>$('#bset').click()};
 </script></body></html>
