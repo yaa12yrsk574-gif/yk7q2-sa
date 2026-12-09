@@ -61,7 +61,7 @@ const DEF={count:3,gap:.55,gapK:3,fade:.55,ageBlur:.6,grow:.15,
  pCount:.4,pSize:.35,pSpeed:.35,pSpread:.7,pBlur:.4,
  grain:.5,speck:.3,vig:.55,bgA:'#1f5f73',bgB:'#0b2a3d',
  speed:.55,wave:.5,size:.4,curve:.5,pad:.5,dead:.2,inertia:.5,cruise:.35,link:.6,
- swimAmp:.5,swimFreq:.5,waves:.4,stretch:.4,bend:.25,lag:.5,turnRate:.5,inner:.5,decel:.5,bob:.4,breath:.4,idleWave:.3,
+ swimAmp:.5,swimFreq:.5,waves:.4,stretch:.4,bend:.25,lag:.5,turnRate:.35,inner:.5,turnHeavy:.45,overshoot:.45,drift:.15,decel:.5,bob:.4,breath:.4,idleWave:.3,
  dashPow:.5,dashTame:.4,dashStretch:.5,dashTime:.4,jawOpen:.6,jawSize:.5,biteTame:.4,biteTsume:.7,recoil:.4,
  fangN:4,fangLen:.55,fangSharp:.65,fangCurve:.5,fangRange:.3,fangDir:.6,fangTame:.35,fangHold:.25,fangBack:.4,
  mSoft:.55,mJiggle:.6,mNebari:.2,mSquash:.6,mVolume:.6,
@@ -76,13 +76,14 @@ const UI=[['残像',[['count','枚数','i',0,8],['gapK','何コマ前','i',1,12]
  ['複製',[['dupN','枚数','i',0,4],['dupBlur','ぼかし'],['dupSpread','広がり'],['dupAmt','濃さ'],['dupAfter','残像にも']]],
  ['操作',[['pad','パッドの大きさ'],['dead','遊び'],['speed','最高速度'],['inertia','慣性'],['size','体の大きさ']]],
  ['泳ぐ',[['swimAmp','うねりの振り'],['swimFreq','サイクルの速さ'],['waves','体に乗る波'],['stretch','速さで伸びる'],['koma','コマ打ち','i',1,4]]],
- ['曲がる',[['bend','しなり'],['lag','後ろの遅れ'],['turnRate','向きの変わる速さ'],['inner','中身の遅れ']]],
+ ['曲がる',[['turnRate','向きの変わる速さ'],['turnHeavy','回転の重さ'],['overshoot','行き過ぎ'],['drift','横すべり'],['bend','しなり']]],
+ ['遅れ',[['lag','後ろの遅れ'],['inner','中身の遅れ']]],
  ['止まる',[['decel','減速のゆるさ'],['bob','漂いの上下'],['breath','呼吸の膨らみ'],['idleWave','止まってもうねる']]],
  ['突進',[['dashPow','勢い'],['dashTame','溜め（縮み）'],['dashStretch','伸び'],['dashTime','長さ']]],
  ['噛む',[['fangTame','変身のタメ'],['fangHold','キバのまま止める'],['fangBack','戻りの速さ'],['recoil','反動']]],
  ['キバ',[['fangN','キバの数','i',1,9],['fangLen','長さ'],['fangSharp','鋭さ'],['fangCurve','反り'],['fangRange','生える範囲'],['fangDir','向き（外↔前）']]],
  ['もちもち',[['mSoft','柔らかさ'],['mJiggle','ぷるぷる'],['mNebari','粘り'],['mSquash','押しつぶし'],['mVolume','体積を保つ']]]];
-const GRP=[['見た目',[0,1,2,3,4,5,6]],['動き',[7,8,9,10,11,12,13,14]]];let grp=1;
+const GRP=[['見た目',[0,1,2,3,4,5,6]],['動き',[7,8,9,10,11,12,13,14,15]]];let grp=1;
 const KEY='satsuei';let V={...DEF},FRAMES=null,RECENT=[];
 const hsl2hex=(h,s,l)=>{const c=document.createElement('canvas').getContext('2d');c.fillStyle=`hsl(${h*360},${s}%,${l}%)`;return c.fillStyle};
 try{let s=JSON.parse(localStorage.getItem(KEY)||'null');if(!s)for(const k of['satsuei-1d','satsuei-1c','satsuei-1b','satsuei-1']){const o=JSON.parse(localStorage.getItem(k)||'null');if(o){s=o;break}}
@@ -125,16 +126,22 @@ function brushStroke(ctx,pts,T,alpha,seed,boilT){const w=(1.2+V.width*5)*T.s/90,
 /* ---------- 動き：左下から右上へ上がる流れ ---------- */
 let T0=performance.now(),playT=0,playing=true,frame=0;const hist=[];
 /* 操作：指で引っぱって泳がせる。放すと今の向きのまま泳ぎ続ける */
-const ME={x:SW*.25,y:SH*.7,vx:60,vy:-30,ang:-.4,turn:0,ph:0,touch:null};
+const ME={x:SW*.25,y:SH*.7,vx:60,vy:-30,ang:-.4,turn:0,ph:0,touch:null,w:0,sp:60,fvx:60,fvy:-30};
 
 const MN=12,MO=Array.from({length:MN},()=>({x:0,y:0,vx:0,vy:0}));let fAx=0,fAy=0,pAng=0,pAngV=0;
-const CR={phi:0,turnS:0,turnL:0,ix:0,iy:0,ivx:0,ivy:0,bx:0,by:0,bvx:0,bvy:0,pvx:0,pvy:0,dashT:-1,biteT:-1,bitePh:0,squash:0,aim:null};
-function stepMe(dt){const vmax=SW*lerp(.15,.9,V.speed);let tx=0,ty=0;const dashing=CR.dashT>=0&&CR.dashT<lerp(.12,.7,V.dashTime);
- if(ST.on&&Math.hypot(ST.vx,ST.vy)>V.dead*.6){const m=Math.min(1,Math.hypot(ST.vx,ST.vy)),u=(m-V.dead*.6)/(1-V.dead*.6),d=m||1;tx=ST.vx/d*vmax*u;ty=ST.vy/d*vmax*u}
+const CR={kvx:0,kvy:0,phi:0,turnS:0,turnL:0,ix:0,iy:0,ivx:0,ivy:0,bx:0,by:0,bvx:0,bvy:0,pvx:0,pvy:0,dashT:-1,biteT:-1,bitePh:0,squash:0,aim:null};
+function stepMe(dt){const vmax=SW*lerp(.15,.9,V.speed);let tx=0,ty=0,des=null,mag=0;const dashing=CR.dashT>=0&&CR.dashT<lerp(.12,.7,V.dashTime);
+ if(ST.on&&Math.hypot(ST.vx,ST.vy)>V.dead*.6){const m=Math.min(1,Math.hypot(ST.vx,ST.vy)),u=(m-V.dead*.6)/(1-V.dead*.6),d=m||1;tx=ST.vx/d*vmax*u;ty=ST.vy/d*vmax*u;des=Math.atan2(ST.vy,ST.vx);mag=u}
  let k=ST.on?1-Math.exp(-dt*lerp(14,1.2,V.inertia)):1-Math.exp(-dt*lerp(6,.35,V.decel));if(dashing)k*=.08;
- ME.vx+=(tx-ME.vx)*k;ME.vy+=(ty-ME.vy)*k;ME.x+=ME.vx*dt;ME.y+=ME.vy*dt;
+ /* 向き：ばねで回る（速さの上限・重さ・行き過ぎ） */const Ka=lerp(5,90,V.turnRate),Z=lerp(1.4,.18,V.overshoot),Da=2*Z*Math.sqrt(Ka),inv=1/(1+3*V.turnHeavy),wmax=lerp(1.2,16,V.turnRate);
+ let torque=-Da*ME.w;if(des!=null&&!dashing){const da=((des-ME.ang+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;torque+=Ka*da}
+ ME.w=clamp(ME.w+torque*inv*dt,-wmax,wmax);ME.ang+=ME.w*dt;ME.turn=clamp(ME.w*.12,-1.2,1.2);
+ /* 速さ：前に泳ぐ。横すべりで昔の自由な動きと混ぜる */ME.sp+=((des!=null?mag*vmax:0)-ME.sp)*k;
+ ME.fvx+=(tx-ME.fvx)*k;ME.fvy+=(ty-ME.fvy)*k;const fx=Math.cos(ME.ang)*ME.sp,fy=Math.sin(ME.ang)*ME.sp,dr=V.drift;
+ ME.vx=lerp(fx,ME.fvx,dr)+CR.kvx;ME.vy=lerp(fy,ME.fvy,dr)+CR.kvy;const kd=Math.exp(-dt*5);CR.kvx*=kd;CR.kvy*=kd;
+ ME.x+=ME.vx*dt;ME.y+=ME.vy*dt;
  const m=SW*.15;let wrap=false;if(ME.x<-m){ME.x=SW+m;wrap=true}else if(ME.x>SW+m){ME.x=-m;wrap=true}if(ME.y<-m){ME.y=SH+m;wrap=true}else if(ME.y>SH+m){ME.y=-m;wrap=true}if(wrap)hist.length=0;
- const sp=Math.hypot(ME.vx,ME.vy);const backing=CR.biteT>=0&&!CR.withDash&&!ST.on;if(sp>6&&!backing){const a=Math.atan2(ME.vy,ME.vx);let da=((a-ME.ang+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;ME.ang+=da*(1-Math.exp(-dt*lerp(2,16,V.turnRate)));ME.turn=da}else ME.turn*=.9;
+ const sp=Math.hypot(ME.vx,ME.vy);
  CR.turnS+=(clamp(ME.turn,-1.2,1.2)-CR.turnS)*(1-Math.exp(-dt*8));CR.turnL+=(CR.turnS-CR.turnL)*(1-Math.exp(-dt*lerp(12,2,V.lag)));
  /* 中身のばね（体の加速と逆に遅れて揺れる） */const ax=(ME.vx-CR.pvx)/Math.max(dt,1e-3),ay=(ME.vy-CR.pvy)/Math.max(dt,1e-3);CR.pvx=ME.vx;CR.pvy=ME.vy;const c=Math.cos(-ME.ang),sn=Math.sin(-ME.ang);const lax=(ax*c-ay*sn)/SW,lay=(ax*sn+ay*c)/SW;
  const kk=lerp(260,40,V.inner),dd=lerp(22,7,V.inner);for(const[p,v,f]of[['ix','ivx',lax],['iy','ivy',lay],['bx','bvx',lax*1.4],['by','bvy',lay*1.4]]){CR[v]+=(-CR[p]*kk-CR[v]*dd-f*.9)*dt;CR[p]+=CR[v]*dt;CR[p]=clamp(CR[p],-.35,.35)}
@@ -146,7 +153,7 @@ function stepMe(dt){const vmax=SW*lerp(.15,.9,V.speed);let tx=0,ty=0;const dashi
    /* 加速の向きに押しつぶれて横に広がる（減速では逆に伸びる）＋回転の遅れ */const pr=bx*ux+by*uy,pp=-bx*uy+by*ux;const tx=-pr*ux*g+pp*(-uy)*g*.6-G*.03*angA*by,ty=-pr*uy*g+pp*ux*g*.6+G*.03*angA*bx;
    const fx=K*(tx-o.x)-D*o.vx+K*.5*(p.x+q.x-2*o.x),fy=K*(ty-o.y)-D*o.vy+K*.5*(p.y+q.y-2*o.y);o.vx+=fx*dt;o.vy+=fy*dt}for(const o of MO){o.x=clamp(o.x+o.vx*dt,-.6,.6);o.y=clamp(o.y+o.vy*dt,-.6,.6)}}
  if(CR.dashT>=0){CR.dashT+=dt;if(CR.dashT>2)CR.dashT=-1}
- if(CR.biteT>=0){CR.biteT+=dt;const Ti=CR.withDash?lerp(.12,.7,V.dashTime)*.8:lerp(.04,.45,V.fangTame),Th=lerp(0,.6,V.fangHold),Tb=lerp(.5,.03,V.fangBack);if(CR.bitePh===0&&CR.biteT>Ti){CR.bitePh=1;CR.biteT=0;const r=vmax*V.recoil*.9;ME.vx-=Math.cos(ME.ang)*r;ME.vy-=Math.sin(ME.ang)*r;CR.squash=1;for(const o of MO){o.vx-=V.mSquash*1.2}}else if(CR.bitePh===1&&CR.biteT>Th){CR.bitePh=2;CR.biteT=0}else if(CR.bitePh===2&&CR.biteT>Tb){CR.biteT=-1;CR.bitePh=0}}
+ if(CR.biteT>=0){CR.biteT+=dt;const Ti=CR.withDash?lerp(.12,.7,V.dashTime)*.8:lerp(.04,.45,V.fangTame),Th=lerp(0,.6,V.fangHold),Tb=lerp(.5,.03,V.fangBack);if(CR.bitePh===0&&CR.biteT>Ti){CR.bitePh=1;CR.biteT=0;const r=vmax*V.recoil*.9;CR.kvx-=Math.cos(ME.ang)*r;CR.kvy-=Math.sin(ME.ang)*r;ME.sp*=.3;CR.squash=1;for(const o of MO){o.vx-=V.mSquash*1.2}}else if(CR.bitePh===1&&CR.biteT>Th){CR.bitePh=2;CR.biteT=0}else if(CR.bitePh===2&&CR.biteT>Tb){CR.biteT=-1;CR.bitePh=0}}
  CR.squash=Math.max(0,CR.squash-dt*4);
  const sf=Math.min(1.5,sp/vmax);const kom=V.koma|0||1;CR.phi+=dt*lerp(.6,3,V.swimFreq)*(.25+.9*Math.min(1,sf)+V.idleWave*.4*(1-Math.min(1,sf)));return sf}
 /* 生き物の形：ゲージから毎コマ組み立てる（局所座標、+xが頭） */
@@ -215,7 +222,7 @@ cv.addEventListener('pointerdown',e=>{if(e.clientX>=innerWidth/2&&RT.id==null){c
 cv.addEventListener('pointermove',e=>{if(e.pointerId!==RT.id)return;const dx=e.clientX-RT.ox,dy=e.clientY-RT.oy,L=Math.hypot(dx,dy);if(L>14){const r=padR()*1.2;CR.aim={x:dx/L,y:dy/L,m:Math.min(1,L/r)}}else CR.aim=null});
 const doBite=(dash)=>{CR.biteT=0;CR.bitePh=0;CR.withDash=!!dash};
 cv.addEventListener('pointerup',e=>{if(e.pointerId!==RT.id)return;RT.id=null;const vmax=SW*lerp(.15,.9,V.speed);
- if(CR.aim){const a=CR.aim,p=vmax*lerp(.8,2.6,V.dashPow)*(.4+.6*a.m);ME.vx=a.x*p;ME.vy=a.y*p;ME.ang=Math.atan2(a.y,a.x);CR.dashT=0;doBite(true);CR.aim=null}else doBite(false)});
+ if(CR.aim){const a=CR.aim,p=vmax*lerp(.8,2.6,V.dashPow)*(.4+.6*a.m);ME.vx=a.x*p;ME.vy=a.y*p;ME.fvx=ME.vx;ME.fvy=ME.vy;ME.sp=p;ME.w=0;ME.ang=Math.atan2(a.y,a.x);CR.dashT=0;doBite(true);CR.aim=null}else doBite(false)});
 const upT=e=>{if(e.pointerId===ST.id){ST.on=false;ST.id=null;ST.vx=ST.vy=0;stEl.style.display='none'}if(e.pointerId===RT.id){RT.id=null;CR.aim=null}};cv.addEventListener('pointerup',upT);cv.addEventListener('pointercancel',upT);
 let QA=1,ftAvg=16;function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;if(document.body.classList.contains('drawing'))return;ftAvg=lerp(ftAvg,dt*1000,.05);if(ftAvg>24&&QA<2.2)QA+=.01;else if(ftAvg<17&&QA>1)QA-=.005;if(playing){playT+=dt;frame++}
  const H=render(playT,playing?dt:0);if(playing){hist.push(H);while(hist.length&&hist[0].t<playT-10)hist.shift()}
