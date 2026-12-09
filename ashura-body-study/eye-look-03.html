@@ -1,0 +1,327 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>ASHURA / EYE LOOK 03</title><style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#272b32;color:#e8e5df;font:12px system-ui;touch-action:none}canvas{display:block;position:fixed;inset:0;touch-action:none}#top,#bottom,#status{position:fixed;z-index:2;left:8px;right:8px}#top{top:calc(8px + env(safe-area-inset-top))}#bottom{bottom:calc(8px + env(safe-area-inset-bottom))}#status{top:45%;text-align:center;pointer-events:none}button,select{background:#353b44;color:#eee;border:1px solid #515862;border-radius:7px;padding:8px 9px;font:12px system-ui;touch-action:manipulation}button.on{background:#e8d6b4;color:#282b30;border-color:#e8d6b4}.row{display:flex;gap:5px;align-items:center;flex-wrap:wrap;margin-top:5px}.row.center{justify-content:center}.title{display:flex;justify-content:space-between;align-items:center;padding:2px 3px;color:#d6d9de}.title b{letter-spacing:1.2px}#panel{background:#222831e8;border:1px solid #46505b;border-radius:10px;padding:8px;margin-top:5px}#panel select{max-width:55%;padding:5px 7px}#control{flex:1;min-width:85px;accent-color:#e8d6b4;touch-action:pan-x}#value{min-width:35px;text-align:right;font-variant-numeric:tabular-nums}#layers button{padding:6px 7px;font-size:11px}#hint{color:#b1b8c1;font-size:11px;text-align:center;margin:4px}input[type=color]{width:65px;height:28px;padding:0;border:0} [hidden]{display:none!important}button:disabled{opacity:.38} #bottom .row.center button{padding:7px 8px} #storage{white-space:nowrap} .title{gap:6px;flex-wrap:wrap} #count{font-size:10px}#stages button{font-size:11px;padding:6px 8px} #clearRegionLook{font-size:10px}</style></head><body>
+<div id="top"><div class="title"><b>ASHURA / EYE LOOK 03</b><span id="count"></span><span id="storage" style="font-size:10px"></span></div><div class="row center" id="modes"><button data-mode="flat">ローポリ</button><button data-mode="smooth">彫像</button><button data-mode="cel" class="on">セル</button><button data-mode="layers">分解</button></div><div class="row center" id="views"><button data-a="0" class="on">正面</button><button data-a=".785398">斜め</button><button data-a="1.570796">側面</button><button id="closeup">目拡大</button><button id="wire">構造</button><button id="normals">法線</button></div></div>
+<div id="bottom"><div id="hint">タップ：部位選択　ドラッグ：回転　ピンチ：拡大縮小</div><div id="panel"><div class="row center" id="stages"><button data-stage="shape" class="on">法線造形</button><button data-stage="look">非造形法線</button><button id="compare">補正 OFF</button><button id="clearRegionLook">部位補正消去</button></div><div class="row" id="layers" hidden></div><div class="row" style="margin-top:0"><select id="cat" aria-label="調整カテゴリ"></select><select id="param" aria-label="調整項目"></select><button id="hide">畳む</button></div><div class="row" id="gauge"><input id="control" type="range" aria-label="調整値"><span id="value"></span><button id="oneReset">戻す</button></div><div class="row center"><button id="undo">↶</button><button id="redo">↷</button><button id="reset">初期値</button><button id="save">設定保存</button><button id="load">読込</button><button id="obj">素体OBJ</button></div></div><input type="file" id="file" accept=".json,application/json" hidden></div><div id="status">生成中</div>
+<script src="../vendor/three.min.js"></script><script>
+function makeHead(){
+ // Coordinate correspondence: x from front, y shared, z from profile.
+ // Named landmarks define the actual mesh. No automatic horizontal slicing.
+ const H={
+ crown:[0,1.025,-.08],
+ f0:[0,.69,.57],f1:[.28,.70,.53],f2:[.49,.65,.43],f3:[.65,.54,.26],f4:[.76,.37,-.075],
+ h0:[0,.92,.27],h1:[.24,.92,.24],h2:[.43,.85,.16],h3:[.58,.77,.055],h4:[.63,.71,-.15],
+ brow0:[0,.15,.745],brow1:[.22,.17,.747],brow2:[.43,.205,.69],brow3:[.63,.145,.46],temple:[.755,-.065,.18],
+ bridge:[0,-.055,.727],orbitInner:[.12,-.095,.719],orbitNasal:[.16,-.30,.733],cheek:[.42,-.30,.65],cheekSide:[.64,-.245,.40],
+ eye0:[.183,-.105,.735],eye1:[.25,-.193,.726],eye2:[.40,-.222,.674],eye3:[.535,-.183,.582],eye4:[.605,-.075,.486],eye5:[.535,.026,.587],eye6:[.39,.064,.692],eye7:[.255,.027,.742],
+ noseTip:[0,-.302,.88],noseWing:[.105,-.343,.753],noseBase:[0,-.385,.765],phil:[0,-.49,.727],
+ cheekMed:[.185,-.475,.707],cheekLow:[.36,-.51,.625],cheekTurn:[.555,-.445,.408],
+ templeLow:[.735,-.335,.115],jawHinge:[.65,-.55,.065],jawSide:[.50,-.71,.32],jawFront:[.26,-.87,.58],chin:[0,-.985,.68],
+ lipUp:[0,-.575,.75],lipUpSide:[.105,-.578,.74],mouthCorner:[.205,-.615,.692],lipLine:[0,-.615,.727],lipLineSide:[.105,-.616,.718],lipDown:[0,-.654,.746],lipDownSide:[.105,-.651,.735],chinAbove:[0,-.767,.718],chinSide:[.178,-.748,.68],
+ skull1:[.47,.77,-.57],rear1:[0,.83,-.72],skull2:[.69,.39,-.64],rear2:[0,.43,-.91],skull3:[.70,-.065,-.655],rear3:[0,-.065,-.94],skull4:[.61,-.36,-.57],rear4:[0,-.36,-.80],skull5:[.42,-.615,-.45],rear5:[0,-.65,-.53],
+ earBackTop:[.755,-.065,-.27],earBackMid:[.73,-.31,-.31],earBackLow:[.62,-.53,-.24],
+ ear0:[.795,-.07,.085],ear1:[.84,-.245,.10],ear2:[.76,-.49,.035],ear3:[.85,-.445,-.155],ear4:[.915,-.245,-.23],ear5:[.875,-.055,-.165],
+ neck0:[0,-1.025,.195],neck1:[.18,-.96,.145],neck2:[.25,-.87,-.035],neck3:[.24,-.775,-.28],neck4:[0,-.74,-.40],
+ base0:[0,-1.49,.14],base1:[.21,-1.47,.10],base2:[.34,-1.44,-.07],base3:[.30,-1.44,-.36],base4:[0,-1.46,-.49],
+ baseCenter:[0,-1.49,-.17]
+ };
+ const patches=[];
+ const p=(...a)=>patches.push(a);
+ // Forehead from the eyebrow arc to the skull; distinct front/temple planes.
+ const brow=['brow0','brow1','brow2','brow3','temple'];
+ const fore=['f0','f1','f2','f3','f4'],top=['h0','h1','h2','h3','h4'];
+ for(let i=0;i<4;i++){p(brow[i],brow[i+1],fore[i+1],fore[i]);p(fore[i],fore[i+1],top[i+1],top[i]);p(top[i],top[i+1],'crown');}
+ // Local eyelid and orbital loop, from inner corner along lower lid.
+ const outer=['orbitInner','orbitNasal','cheek','cheekSide','temple','brow3','brow2','brow1'];
+ const eye=Array.from({length:8},(_,i)=>'eye'+i),inEye=[];
+ for(let i=0;i<8;i++){
+  const [x,y,z]=H[eye[i]],name='ocular'+i;H[name]=[x*.965+.395*.035,y*.94-.088*.06,z-.019];inEye.push(name);
+ }
+ // The convex eye surface is sculpted, not drawn. Two main planes.
+ H.ocularCenter=[.392,-.085,.716];
+ for(let i=0;i<8;i++){let k=(i+1)%8;p(outer[i],outer[k],eye[k],eye[i]);p(eye[i],eye[k],inEye[k],inEye[i]);p(inEye[i],inEye[k],'ocularCenter');}
+ // Nose wedge, philtrum, continuous cheek planes.
+ p('brow0','brow1','orbitInner','bridge');
+ p('bridge','orbitInner','orbitNasal','noseWing','noseTip');
+ p('noseTip','noseWing','noseBase');
+ p('noseBase','noseWing','cheekMed','phil');
+ p('noseWing','orbitNasal','cheekMed');
+ p('orbitNasal','cheek','cheekLow','cheekMed');
+ p('cheek','cheekSide','cheekTurn','cheekLow');
+ p('cheekSide','temple','templeLow','cheekTurn');
+ p('templeLow','jawHinge','jawSide','cheekTurn');
+ p('cheekTurn','jawSide','jawFront','cheekLow');
+ // Mouth is an actual small fold, not a line overlay.
+ p('phil','cheekMed','lipUpSide','lipUp');
+ p('cheekMed','cheekLow','mouthCorner','lipUpSide');
+ p('lipUp','lipUpSide','lipLineSide','lipLine');
+ p('lipUpSide','mouthCorner','lipLineSide');
+ p('lipLine','lipLineSide','lipDownSide','lipDown');
+ p('lipLineSide','mouthCorner','lipDownSide');
+ p('lipDown','lipDownSide','chinSide','chinAbove');
+ p('lipDownSide','mouthCorner','cheekLow','chinSide');
+ p('chinAbove','chinSide','jawFront','chin');
+ p('chinSide','cheekLow','jawFront');
+ // Side and cranium: front surface boundaries connect to explicit rear planes.
+ p('crown','h4','skull1','rear1');
+ p('h4','f4','skull2','skull1');
+ p('rear1','skull1','skull2','rear2');
+ p('f4','temple','earBackTop','skull3','skull2');
+ p('rear2','skull2','skull3','rear3');
+ p('skull3','earBackTop','earBackMid','skull4');
+ p('rear3','skull3','skull4','rear4');
+ p('skull4','earBackMid','earBackLow','skull5');
+ p('rear4','skull4','skull5','rear5');
+ p('earBackLow','jawHinge','skull5');
+ // Six points describe the ear rim; one bowl loop gives actual relief.
+ const earBoundary=['temple','templeLow','jawHinge','earBackLow','earBackMid','earBackTop'];
+ const ear=Array.from({length:6},(_,i)=>'ear'+i),earIn=[];
+ for(let i=0;i<6;i++){const [x,y,z]=H[ear[i]],name='earIn'+i;H[name]=[.765+(x-.765)*.46,-.25+(y+.25)*.59,-.085+(z+.085)*.55];earIn.push(name);}
+ H.earBowl=[.775,-.26,-.10];
+ for(let i=0;i<6;i++){let k=(i+1)%6;p(earBoundary[i],earBoundary[k],ear[k],ear[i]);p(ear[i],ear[k],earIn[k],earIn[i]);p(earIn[i],earIn[k],'earBowl');}
+ // Separate jaw-underplane and neck. Neck front starts well behind chin.
+ p('chin','jawFront','neck1','neck0');
+ p('jawFront','jawSide','neck2','neck1');
+ p('jawSide','jawHinge','neck2');
+ p('jawHinge','skull5','neck3','neck2');
+ p('skull5','rear5','neck4','neck3');
+ for(let i=0;i<4;i++){p('neck'+i,'neck'+(i+1),'base'+(i+1),'base'+i);p('base'+i,'base'+(i+1),'baseCenter');}
+ // Mirror the half design and share midline vertices exactly.
+ const V=[],names=[],P=[],idx=new Map(),id=(name,s)=>{let a=H[name],key=a[0]===0?name:name+(s>0?'_R':'_L');if(!idx.has(key)){idx.set(key,V.length/3);V.push(a[0]*s,a[1],a[2]);names.push(key);}return idx.get(key);};
+ for(const s of [1,-1])for(const face of patches){let a=face.map(k=>id(k,s));if(s<0)a.reverse();P.push(a);}
+ // Make the winding of every patch consistent by walking shared edges.
+ const edgeMap=new Map();
+ for(let i=0;i<P.length;i++)for(let j=0;j<P[i].length;j++){const a=P[i][j],b=P[i][(j+1)%P[i].length],k=Math.min(a,b)+','+Math.max(a,b);if(!edgeMap.has(k))edgeMap.set(k,[]);edgeMap.get(k).push([i,a<b?1:-1]);}
+ const bad=[...edgeMap.values()].filter(a=>a.length!==2);if(bad.length)throw Error('Open patch edges: '+bad.length);
+ const adj=P.map(()=>[]);for(const [a,b] of edgeMap.values()){adj[a[0]].push([b[0],-a[1]*b[1]]);adj[b[0]].push([a[0],-a[1]*b[1]]);}
+ const signs=P.map(()=>0);signs[0]=1;const todo=[0];for(let i=0;i<todo.length;i++){const j=todo[i];for(const [k,s] of adj[j]){if(!signs[k]){signs[k]=signs[j]*s;todo.push(k);}else if(signs[k]!==signs[j]*s)throw Error('Nonorientable');}}
+ if(todo.length!==P.length)throw Error('Disconnected patch');
+ for(let i=0;i<P.length;i++)if(signs[i]<0)P[i].reverse();
+ const at=i=>V.slice(i*3,i*3+3),sub=(a,b)=>a.map((x,k)=>x-b[k]),cross=(u,v)=>[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0);
+ // For each quadrilateral choose the diagonal that gives the more coherent
+ // pair of face normals. Pentagons are small local side/nose patches.
+ function triangulate(poly){if(poly.length===3)return [...poly];let best=null,score=-Infinity;
+ for(let j=0;j<poly.length;j++){const q=[...poly.slice(j),...poly.slice(0,j)],f=[],ns=[];let quality=Infinity;
+ for(let k=1;k<q.length-1;k++){const a=at(q[0]),b=at(q[k]),c=at(q[k+1]),u=sub(b,a),v=sub(c,a),n=cross(u,v),l=Math.hypot(...n);quality=Math.min(quality,l/(dot(u,u)+dot(v,v)+dot(sub(c,b),sub(c,b))));ns.push(n.map(x=>x/(l||1)));f.push(q[0],q[k],q[k+1]);}
+ let align=1;for(let k=1;k<ns.length;k++)align=Math.min(align,dot(ns[k-1],ns[k]));let s=align+.4*quality;if(s>score){score=s;best=f;}}
+ return best;
+ }
+ let F=P.flatMap(triangulate);let vol=0;for(let i=0;i<F.length;i+=3){const a=at(F[i]),b=at(F[i+1]),c=at(F[i+2]);vol+=dot(a,cross(b,c))/6;}if(vol<0){for(let i=0;i<F.length;i+=3)[F[i+1],F[i+2]]=[F[i+2],F[i+1]];P.forEach(a=>a.reverse());}
+ const loops={brow,eye,cheek:['orbitNasal','cheek','cheekSide','templeLow','jawHinge'],mouth:['lipLine','lipLineSide','mouthCorner','cheekLow','jawFront'],jaw:['chin','jawFront','jawSide','jawHinge'],neck:['neck0','neck1','neck2','neck3','neck4']};
+ const guides=Object.entries(loops).map(([name,l])=>({name,sides:[1,-1].map(s=>l.map(k=>id(k,s)))}));
+ return {V,F,P,names,guides};
+}
+const REGION_GROUPS={"forehead":["crown","f0","f1","f2","f3","f4","h0","h1","h2","h3","h4"],"brow":["brow0","brow1","brow2","brow3","temple","orbitInner","bridge","eye5","eye6","eye7"],"cheek":["cheek","cheekSide","cheekMed","cheekLow","cheekTurn","orbitNasal","templeLow"],"nose":["bridge","noseTip","noseWing","noseBase","phil"],"mouth":["phil","lipUp","lipUpSide","mouthCorner","lipLine","lipLineSide","lipDown","lipDownSide","chinAbove"],"jaw":["jawHinge","jawSide","jawFront","chin","chinSide","chinAbove"],"ear":["earBackTop","earBackMid","earBackLow","ear0","ear1","ear2","ear3","ear4","ear5","earIn0","earIn1","earIn2","earIn3","earIn4","earIn5","earBowl"],"neck":["neck0","neck1","neck2","neck3","neck4","base0","base1","base2","base3","base4","baseCenter"]},REGION_NAMES={"forehead":"額","brow":"眉・眼窩","cheek":"頬","nose":"鼻","mouth":"口周り","jaw":"顎","ear":"耳","neck":"首"};
+function regionWeights(base){
+ const keys=Object.keys(REGION_GROUPS),n=base.names.length,adj=Array.from({length:n},()=>new Set());
+ for(const poly of base.P)for(let j=0;j<poly.length;j++){let a=poly[j],b=poly[(j+1)%poly.length];adj[a].add(b);adj[b].add(a);}
+ const out={};for(const key of keys){const seed=base.names.map(name=>REGION_GROUPS[key].includes(name.replace(/_[RL]$/,''))?1:0);
+ // One-ring falloff keeps the seam coherent without deforming the whole head.
+ out[key]=seed.map((v,i)=>v||([...adj[i]].some(j=>seed[j])?.28:0));}
+ return out;
+}
+// Geometric normals are recomputed from the actual triangles, independently of shading.
+function shapeNormals(V,F){
+ const n=Array(V.length).fill(0);
+ for(let i=0;i<F.length;i+=3){const a=F[i]*3,b=F[i+1]*3,c=F[i+2]*3,ux=V[b]-V[a],uy=V[b+1]-V[a+1],uz=V[b+2]-V[a+2],vx=V[c]-V[a],vy=V[c+1]-V[a+1],vz=V[c+2]-V[a+2],q=[uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx];for(const j of [a,b,c])for(let k=0;k<3;k++)n[j+k]+=q[k];}
+ for(let i=0;i<n.length;i+=3){const l=Math.hypot(n[i],n[i+1],n[i+2])||1;for(let k=0;k<3;k++)n[i+k]/=l;}
+ return n;
+}
+function sculptAlongNormals(base,V,p,weights){
+ const out=V.slice(),N=shapeNormals(V,base.F),keys=Object.keys(weights),adj=Array.from({length:base.names.length},()=>new Set());
+ for(const f of base.P)for(let i=0;i<f.length;i++){const a=f[i],b=f[(i+1)%f.length];adj[a].add(b);adj[b].add(a);}
+ for(let i=0;i<base.names.length;i++){let d=0,s=0;for(const k of keys){const w=weights[k][i];d+=w*(p[k+'_inflate']||0);s+=w*(p[k+'_smoothShape']||0);}
+  const j=i*3;d=Math.max(-.19,Math.min(.19,d));s=Math.min(.8,s);let nx=N[j],ny=N[j+1],nz=N[j+2];
+  // Eye surfaces and eyelids are anchored together; sculpt on orbit surroundings only.
+  if(/^(eye[0-7]|ocular)/.test(base.names[i]))continue;
+  const mid=Math.abs(base.V[j])<1e-7;if(mid)nx=0;
+  // Smooth geometry along the normal, not tangentially: preserve feature flow.
+  let lap=0;if(adj[i].size){for(const q of adj[i])lap+=(V[q*3]-V[j])*nx+(V[q*3+1]-V[j+1])*ny+(V[q*3+2]-V[j+2])*nz;lap/=adj[i].size;}
+  const a=d+s*lap;out[j]+=a*nx;out[j+1]+=a*ny;out[j+2]+=a*nz;if(mid)out[j]=0;
+ }
+ return out;
+}
+function eyeEngine(){
+ const add=(a,b)=>a.map((v,i)=>v+b[i]),sub=(a,b)=>a.map((v,i)=>v-b[i]),mul=(a,s)=>a.map(v=>v*s),dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>mul(a,1/(Math.hypot(...a)||1)),mix=(a,b,t)=>add(mul(a,1-t),mul(b,t)),clamp=(x,l,h)=>Math.max(l,Math.min(h,x));
+ const cross2=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+ const area=p=>p.reduce((s,a,i)=>{let b=p[(i+1)%p.length];return s+a[0]*b[1]-a[1]*b[0]},0)/2;
+ function clip(poly,mask){let p=poly.slice();if(area(mask)<0)mask=mask.slice().reverse();for(let j=0;j<mask.length&&p.length;j++){const a=mask[j],b=mask[(j+1)%mask.length],q=[];for(let i=0;i<p.length;i++){let u=p[i],v=p[(i+1)%p.length],du=cross2(a,b,u),dv=cross2(a,b,v),inside=du>=-1e-9,other=dv>=-1e-9;if(inside)q.push(u);if(inside!==other)q.push(mix(u,v,du/(du-dv)));}p=q;}return p;}
+ const ellipse=(x,y,rx,ry,n=12,shape='polygon')=>Array.from({length:n},(_,i)=>{const a=i*2*Math.PI/n,sy=Math.sin(a),sx=Math.cos(a);return [x+rx*sx*(shape==='drop'?.77+.23*sy:1),y+ry*sy];});
+ const rect=(x0,y0,x1,y1)=>[[x0,y0],[x1,y0],[x1,y1],[x0,y1]];
+ function deform(base,p){const weights=regionWeights(base),V=base.V.slice(),idx=new Map(base.names.map((n,i)=>[n,i])),get=name=>V.slice(idx.get(name)*3,idx.get(name)*3+3),put=(name,a)=>V.splice(idx.get(name)*3,3,...a);
+  for(const name of base.names){let a=get(name),k=name.replace(/_[RL]$/,'');if(/^brow/.test(k))a[1]+=p.brow;if(/^cheek/.test(k))a[2]+=p.cheek;if(/^jaw/.test(k))a[0]*=p.jaw;if(k==='chin'||k==='chinAbove'||k==='chinSide')a[1]+=p.chin;if(/^base|^neck/.test(k))a[0]*=p.neck;
+ const i=idx.get(name);let z=0,y=0,w=0;
+ for(const key of Object.keys(weights)){let q=weights[key][i];z+=q*(p[key+'_depth']||0);y+=q*(p[key+'_height']||0);w+=q*(p[key+'_width']||0);}
+ a[2]+=z;a[1]+=y;a[0]*=Math.max(.45,1+w);put(name,a);}
+  for(const side of ['R','L']){const sign=side==='R'?1:-1,c=get('ocularCenter_'+side),a=p.tilt*Math.PI/180;for(const name of base.names.filter(n=>n.endsWith('_'+side)&&/^(eye[0-7]|ocular)/.test(n))){let v=get(name),d=sub(v,c);d[0]*=p.eyeW;d[1]*=p.eyeH;v=add(c,[Math.cos(a)*d[0]+Math.sin(a)*sign*d[2],d[1],-Math.sin(a)*sign*d[0]+Math.cos(a)*d[2]]);if(name.startsWith('ocularCenter')){v[2]+=p.depth*.15+(p.curvature-.22)*.16;}put(name,v);}}
+  return {...base,V:sculptAlongNormals(base,V,p,weights)};
+ }
+ function frame(data,side){const at=n=>data.V.slice(data.names.indexOf(n)*3,data.names.indexOf(n)*3+3),rim=Array.from({length:8},(_,i)=>at('ocular'+i+'_'+side)),center=at('ocularCenter_'+side),u=norm(sub(rim[4],rim[0])),v=norm(sub([0,1,0],mul(u,u[1]))),n0=norm(cross(u,v)),n=n0[2]<0?mul(n0,-1):n0,mid=mix(rim[0],rim[4],.5),x0=dot(sub(rim[0],mid),u),x1=dot(sub(rim[4],mid),u),ys=rim.map(a=>dot(sub(a,mid),v)),hh=(Math.max(...ys)-Math.min(...ys))/2,hw=(x1-x0)/2,o=add(mid,mul(v,(Math.max(...ys)+Math.min(...ys))/2)),uv=a=>[dot(sub(a,o),u)/hw,dot(sub(a,o),v)/hh],r=rim.map(uv),c=uv(center),tris=rim.map((a,i)=>({p:[a,rim[(i+1)%8],center],uv:[r[i],r[(i+1)%8],c]}));return {side,u,v,n,o,hw,hh,r,c,tris,rim,center};}
+ function meshFor(f,polys,offset){const pos=[];for(const poly of polys){if(poly.length<3)continue;for(const t of f.tris){const q=clip(poly,t.uv);if(q.length<3||Math.abs(area(q))<1e-9)continue;const [a,b,c]=t.uv,den=cross2(a,b,c);if(Math.abs(den)<1e-9)continue;
+  const pt=x=>{const w1=cross2(a,x,c)/den,w2=cross2(a,b,x)/den;return add(add(add(mul(t.p[0],1-w1-w2),mul(t.p[1],w1)),mul(t.p[2],w2)),mul(f.n,offset));};
+  const q3=q.map(pt);for(let i=1;i<q3.length-1;i++){let a=q3[0],b=q3[i],c=q3[i+1];if(dot(cross(sub(b,a),sub(c,a)),f.n)<0)[b,c]=[c,b];pos.push(...a,...b,...c);}}
+ }return pos;}
+ function upperY(f,x){let y=-10;for(let i=0;i<8;i++){const a=f.r[i],b=f.r[(i+1)%8];if(x>=Math.min(a[0],b[0])-1e-9&&x<=Math.max(a[0],b[0])+1e-9){const d=b[0]-a[0],t=Math.abs(d)<1e-8?0:(x-a[0])/d;y=Math.max(y,a[1]+(b[1]-a[1])*t);}}return y;}
+ function irisInfo(f,p){
+ const side=f.side==='R'?1:-1,ratio=f.hw/f.hh,rx=p.irisSize,ry=rx*p.irisAspect*ratio;
+ let cx=p.irisX+side*p.gazeX,cy=p.irisY+p.gazeY;
+ const inside=(q,poly)=>{let a=area(poly)<0?poly.slice().reverse():poly;return a.every((v,i)=>cross2(v,a[(i+1)%a.length],q)>=-1e-7);};
+ // Keep the iris center inside the opening with a small margin, even at extreme gaze.
+ const center=f.r.reduce((a,b)=>add(a,b),[0,0]).map(v=>v/f.r.length);
+ const safe=f.r.map(q=>mix(center,q,.86));
+ if(!inside([cx,cy],safe)){let lo=0,hi=1;for(let i=0;i<24;i++){let t=(lo+hi)/2;if(inside(mix(center,[cx,cy],t),safe))lo=t;else hi=t;}[cx,cy]=mix(center,[cx,cy],lo);}
+ const outer=ellipse(cx,cy,rx,ry,p.segments);
+ const normalized=q=>[side*(q[0]-cx)/rx,(q[1]-cy)/ry];
+ const mask=clip(outer,f.r).map(normalized);
+ return {side,ratio,rx,ry,cx,cy,outer,mask};
+}
+function sharedHighlights(frames,p,light,view){
+ const infos=frames.map(f=>irisInfo(f,p)),H=norm(add(light,view)),curve=.85+p.curvature*1.7;
+ // Both eyes use the same horizontal direction in face space, not mirrored UVs.
+ const target=[mix([-.25],[H[0]/Math.max(.35,Math.abs(H[2]))/curve],p.follow)[0]+p.hx/p.irisSize,mix([.36],[H[1]/Math.max(.35,Math.abs(H[2]))/curve*.65],p.follow)[0]+p.hy/Math.max(.12,(infos[0].ry+infos[1].ry)/2)];
+ const common=clip(infos[0].mask,infos[1].mask);
+ const rx=p.highlightSize,ry=rx*p.highlightAspect/p.irisAspect,shape=p.highlightShape,N=shape==='ellipse'?24:8;
+ function fit(mask,goal,sx,sy,shape,n){
+  if(mask.length<3||Math.abs(area(mask))<1e-9)return null;
+  if(area(mask)<0)mask=mask.slice().reverse();
+  const centroid=mask.reduce((a,b)=>add(a,b),[0,0]).map(v=>v/mask.length);
+  const inside=(q,poly)=>poly.every((a,i)=>cross2(a,poly[(i+1)%poly.length],q)>=-1e-8);
+  // Inset by the actual highlight footprint: intersection of shifted half-planes.
+  for(const scale of [1,.86,.72,.58,.44,.32,.22,.14,.08,.04]){
+   const ring=ellipse(0,0,sx*scale,sy*scale,n,shape);let feasible=[[-5,-5],[5,-5],[5,5],[-5,5]];
+   for(let i=0;i<mask.length&&feasible.length;i++){
+    const a=mask[i],b=mask[(i+1)%mask.length],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);if(len<1e-9)continue;
+    const inward=[-dy/len,dx/len],need=Math.max(...ring.map(v=>-dot(v,inward)))+.018*scale;
+    const A=add(a,mul(inward,need)),B=add(b,mul(inward,need));
+    const q=[];for(let j=0;j<feasible.length;j++){const u=feasible[j],v=feasible[(j+1)%feasible.length],du=cross2(A,B,u),dv=cross2(A,B,v);if(du>=-1e-9)q.push(u);if((du>=-1e-9)!==(dv>=-1e-9))q.push(mix(u,v,du/(du-dv)));}feasible=q;
+   }
+   if(feasible.length<3||Math.abs(area(feasible))<1e-10)continue;
+   let best=inside(goal,feasible)?goal:null,dist=Infinity;
+   if(!best)for(let i=0;i<feasible.length;i++){const a=feasible[i],b=feasible[(i+1)%feasible.length],d=sub(b,a),t=clamp(dot(sub(goal,a),d)/(dot(d,d)||1),0,1),q=add(a,mul(d,t)),dd=Math.hypot(...sub(q,goal));if(dd<dist){dist=dd;best=q;}}
+   if(best){const center=feasible.reduce((a,b)=>add(a,b),[0,0]).map(v=>v/feasible.length);return {q:mix(best,center,.015),scale};}
+  }
+  return {q:centroid,scale:.015};
+ }
+ let primary=fit(common,target,rx,ry,shape,N),secondary=primary&&p.second?fit(common,mul(primary.q,-.64),rx*p.secondSize,rx*p.secondSize/p.irisAspect,'polygon',6):null;
+ return infos.map(info=>{const a=primary||fit(info.mask,target,rx,ry,shape,N),b=secondary||(p.second&&a?fit(info.mask,mul(a.q,-.64),rx*p.secondSize,rx*p.secondSize/p.irisAspect,'polygon',6):null);return {primary:a,secondary:b,shared:!!primary};});
+}
+function buildEye(f,p,light,view,highlightPlan=null){
+  const {ratio,side,cx,cy,rx,ry,outer}=irisInfo(f,p),N=p.segments,inner=ellipse(cx,cy,rx*(1-p.rimWidth),ry*(1-p.rimWidth),N);
+  const result=[],emit=(layer,sub,polys,offset,color,opacity=1)=>{const pos=meshFor(f,polys,offset);if(pos.length)result.push({layer,sub,pos,color,opacity});};
+  emit('sclera','white',[rect(-4,-4,4,4)],0,p.sclera);
+  emit('iris','rim',[outer],p.irisDepth,p.rim);
+  for(const [i,lo,hi] of [[0,-5,cy-ry*.23],[1,cy-ry*.23,cy+ry*.22],[2,cy+ry*.22,5]])emit('iris','band'+i,[clip(inner,rect(-5,lo,5,hi))],p.irisDepth+.0015,[p.lower,p.middle,p.upper][i]);
+  const pr=rx*p.pupilSize,pupil=ellipse(cx+p.pupilX,cy+p.pupilY,pr,pr*p.pupilAspect*ratio,N);
+  emit('pupil','pupil',[clip(pupil,inner)],p.irisDepth+.0015+p.pupilDepth,p.pupil);
+  // Upper-lid distance band follows the actual projected opening.
+  const xs=[...new Set(f.r.map(a=>a[0]))].sort((a,b)=>a-b),ld=dot(light,f.v),extent=p.shadowExtent*2*clamp(1+p.shadowFollow*(.35-ld),.2,1.8),shadowZ=p.irisDepth+p.pupilDepth+.005;
+  if(p.shadowAmount>0&&extent>0){for(let b=0;b<(p.shadowSoft>0?3:1);b++){const bands=p.shadowSoft>0?3:1,amount=extent+b*p.shadowSoft*.65,polys=[];for(let i=0;i<xs.length-1;i++){const x=xs[i],xx=xs[i+1],y=upperY(f,x),yy=upperY(f,xx);if(xx-x<1e-6)continue;const last=b===0?0:extent+(b-1)*p.shadowSoft*.65;polys.push([[x,y-last],[xx,yy-last],[xx,yy-amount],[x,y-amount]]);}emit('lidShadow','shadow'+b,polys,shadowZ+b*.0004,p.shadowColor,p.shadowAmount*(b===0?1:b===1?.45:.2));}}
+  const plan=highlightPlan||sharedHighlights([f,f],p,light,view)[0],hr=p.highlightSize*rx;
+  function drawHighlight(a,secondary){if(!a||p.brightness<=0)return;const x=cx+side*a.q[0]*rx,y=cy+a.q[1]*ry,r=hr*a.scale*(secondary?p.secondSize:1),asp=secondary?1:p.highlightAspect;
+   const hp=ellipse(x,y,r,r*asp*ratio,secondary?6:p.highlightShape==='ellipse'?24:8,secondary?'polygon':p.highlightShape);emit('highlight',secondary?'secondary':'primary',[clip(hp,outer)],shadowZ+(secondary?.005:.004),p.highlightColor,p.brightness*(secondary?.9:1));}
+  drawHighlight(plan.primary,false);if(p.second)drawHighlight(plan.secondary,true);
+  const q=plan.primary?.q||[0,0];
+  return {parts:result,highlight:[cx+side*q[0]*rx,cy+q[1]*ry],plan,frame:f};
+ }
+ return {add,sub,mul,dot,cross,norm,mix,clip,area,ellipse,deform,frame,meshFor,buildEye,sharedHighlights,irisInfo};
+}
+const DEFAULT={"brow":0,"cheek":0,"jaw":1,"chin":0,"neck":1,"eyeW":1,"eyeH":1,"depth":0,"curvature":0.22,"tilt":0,"segments":12,"irisSize":0.57,"irisAspect":1.25,"irisX":0,"irisY":0.03,"irisDepth":0.006,"rimWidth":0.1,"pupilSize":0.4,"pupilAspect":1.3,"pupilX":0,"pupilY":0,"pupilDepth":0.003,"gazeX":0,"gazeY":0,"skin":"#F4D9C4","sclera":"#FFF9F2","rim":"#233B59","upper":"#335E9B","middle":"#5DABD3","lower":"#A1F4E5","pupil":"#192434","skinShadow":"#C09D99","shadowThreshold":0.45,"outline":0.007,"shadowAmount":0.55,"shadowExtent":0.32,"shadowSoft":0.03,"shadowFollow":0.35,"shadowColor":"#38304B","follow":0.8,"highlightSize":0.18,"brightness":1,"hx":0,"hy":0.06,"highlightAspect":1,"highlightShape":"polygon","second":true,"secondSize":0.38,"highlightColor":"#FFFFFF","lightAz":-31,"lightEl":34,"lidWidth":0.012,"lashColor":"#49302D"},CONTROLS=[["造形",[["eyeW","目の横幅",0.8,1.2,0.01],["eyeH","目の縦幅",0.7,1.3,0.01],["brow","眉の高さ",-0.08,0.14,0.005],["cheek","頬の張り",-0.08,0.08,0.005],["jaw","顎幅",0.8,1.2,0.01],["chin","顎先の高さ",-0.12,0.12,0.005],["neck","首の太さ",0.8,1.25,0.01],["depth","白目奥行き",-0.25,0.25,0.01],["curvature","白目曲率",0,0.65,0.01],["tilt","目の傾き",-20,20,1]]],["虹彩",[["irisSize","虹彩サイズ",0.15,1.2,0.01],["irisAspect","縦横比",0.5,2.2,0.01],["irisX","左右位置",-0.65,0.65,0.01],["irisY","上下位置",-0.65,0.65,0.01],["segments","頂点数",8,24,2],["rimWidth","フチの幅",0,0.35,0.01],["irisDepth","虹彩厚み",0.002,0.025,0.001],["pupilSize","瞳孔サイズ",0.1,0.85,0.01],["pupilAspect","瞳孔縦横比",0.5,2,0.01],["pupilX","瞳孔左右",-0.35,0.35,0.01],["pupilY","瞳孔上下",-0.35,0.35,0.01],["pupilDepth","瞳孔厚み",0.001,0.012,0.001],["gazeX","視線 左右",-0.7,0.7,0.01],["gazeY","視線 上下",-0.6,0.6,0.01]]],["光と影",[["lightAz","光源 左右",-180,180,1],["lightEl","光源 上下",-60,85,1],["shadowThreshold","肌の影境界",0,1,0.01],["outline","輪郭線",0,0.025,0.001],["lidWidth","上まぶた線",0,0.025,0.001],["shadowAmount","まぶた影 濃さ",0,1,0.01],["shadowExtent","まぶた影 範囲",0,0.85,0.01],["shadowSoft","まぶた影 柔らかさ",0,0.25,0.01],["shadowFollow","まぶた影 光追従",0,1,0.01]]],["反射",[["follow","光源追従率",0,1,0.01],["highlightSize","ハイライトサイズ",0.02,0.5,0.01],["brightness","明るさ",0,1,0.01],["hx","左右補正",-0.5,0.5,0.01],["hy","上下補正",-0.5,0.5,0.01],["highlightAspect","縦横比",0.4,2.5,0.01],["highlightShape","形状",["polygon","ellipse","drop"]],["second","2個目",["true","false"]],["secondSize","2個目サイズ",0.1,0.8,0.01]]],["配色",[["skin","肌","color"],["skinShadow","肌の影","color"],["sclera","白目","color"],["rim","虹彩フチ","color"],["upper","虹彩上部","color"],["middle","虹彩中央","color"],["lower","虹彩下部","color"],["pupil","瞳孔","color"],["shadowColor","まぶた影","color"],["highlightColor","反射","color"],["lashColor","まぶた線","color"]]]];
+Object.assign(DEFAULT,{"shadowSoftFace":0,"forehead_depth":0,"forehead_width":0,"forehead_height":0,"forehead_blend":0,"forehead_yaw":0,"forehead_pitch":0,"forehead_bias":0,"forehead_soft":0,"brow_depth":0,"brow_width":0,"brow_height":0,"brow_blend":0,"brow_yaw":0,"brow_pitch":0,"brow_bias":0,"brow_soft":0,"cheek_depth":0,"cheek_width":0,"cheek_height":0,"cheek_blend":0,"cheek_yaw":0,"cheek_pitch":0,"cheek_bias":0,"cheek_soft":0,"nose_depth":0,"nose_width":0,"nose_height":0,"nose_blend":0,"nose_yaw":0,"nose_pitch":0,"nose_bias":0,"nose_soft":0,"mouth_depth":0,"mouth_width":0,"mouth_height":0,"mouth_blend":0,"mouth_yaw":0,"mouth_pitch":0,"mouth_bias":0,"mouth_soft":0,"jaw_depth":0,"jaw_width":0,"jaw_height":0,"jaw_blend":0,"jaw_yaw":0,"jaw_pitch":0,"jaw_bias":0,"jaw_soft":0,"ear_depth":0,"ear_width":0,"ear_height":0,"ear_blend":0,"ear_yaw":0,"ear_pitch":0,"ear_bias":0,"ear_soft":0,"neck_depth":0,"neck_width":0,"neck_height":0,"neck_blend":0,"neck_yaw":0,"neck_pitch":0,"neck_bias":0,"neck_soft":0});
+CONTROLS[2][1].push(["shadowSoftFace","肌の影の柔らかさ",0,.25,.005]);
+CONTROLS.push(...[["額・面調整",[["forehead_depth","造形・前後",-0.12,0.12,0.005],["forehead_width","造形・幅",-0.22,0.22,0.01],["forehead_height","造形・上下",-0.12,0.12,0.005],["forehead_blend","法線・面のなじみ",0,1,0.01],["forehead_yaw","法線・左右向き",-55,55,1],["forehead_pitch","法線・上下向き",-55,55,1],["forehead_bias","影・出やすさ",-0.65,0.65,0.01],["forehead_soft","影・境界の柔らかさ",0,0.25,0.005]]],["眉・眼窩・面調整",[["brow_depth","造形・前後",-0.12,0.12,0.005],["brow_width","造形・幅",-0.22,0.22,0.01],["brow_height","造形・上下",-0.12,0.12,0.005],["brow_blend","法線・面のなじみ",0,1,0.01],["brow_yaw","法線・左右向き",-55,55,1],["brow_pitch","法線・上下向き",-55,55,1],["brow_bias","影・出やすさ",-0.65,0.65,0.01],["brow_soft","影・境界の柔らかさ",0,0.25,0.005]]],["頬・面調整",[["cheek_depth","造形・前後",-0.12,0.12,0.005],["cheek_width","造形・幅",-0.22,0.22,0.01],["cheek_height","造形・上下",-0.12,0.12,0.005],["cheek_blend","法線・面のなじみ",0,1,0.01],["cheek_yaw","法線・左右向き",-55,55,1],["cheek_pitch","法線・上下向き",-55,55,1],["cheek_bias","影・出やすさ",-0.65,0.65,0.01],["cheek_soft","影・境界の柔らかさ",0,0.25,0.005]]],["鼻・面調整",[["nose_depth","造形・前後",-0.12,0.12,0.005],["nose_width","造形・幅",-0.22,0.22,0.01],["nose_height","造形・上下",-0.12,0.12,0.005],["nose_blend","法線・面のなじみ",0,1,0.01],["nose_yaw","法線・左右向き",-55,55,1],["nose_pitch","法線・上下向き",-55,55,1],["nose_bias","影・出やすさ",-0.65,0.65,0.01],["nose_soft","影・境界の柔らかさ",0,0.25,0.005]]],["口周り・面調整",[["mouth_depth","造形・前後",-0.12,0.12,0.005],["mouth_width","造形・幅",-0.22,0.22,0.01],["mouth_height","造形・上下",-0.12,0.12,0.005],["mouth_blend","法線・面のなじみ",0,1,0.01],["mouth_yaw","法線・左右向き",-55,55,1],["mouth_pitch","法線・上下向き",-55,55,1],["mouth_bias","影・出やすさ",-0.65,0.65,0.01],["mouth_soft","影・境界の柔らかさ",0,0.25,0.005]]],["顎・面調整",[["jaw_depth","造形・前後",-0.12,0.12,0.005],["jaw_width","造形・幅",-0.22,0.22,0.01],["jaw_height","造形・上下",-0.12,0.12,0.005],["jaw_blend","法線・面のなじみ",0,1,0.01],["jaw_yaw","法線・左右向き",-55,55,1],["jaw_pitch","法線・上下向き",-55,55,1],["jaw_bias","影・出やすさ",-0.65,0.65,0.01],["jaw_soft","影・境界の柔らかさ",0,0.25,0.005]]],["耳・面調整",[["ear_depth","造形・前後",-0.12,0.12,0.005],["ear_width","造形・幅",-0.22,0.22,0.01],["ear_height","造形・上下",-0.12,0.12,0.005],["ear_blend","法線・面のなじみ",0,1,0.01],["ear_yaw","法線・左右向き",-55,55,1],["ear_pitch","法線・上下向き",-55,55,1],["ear_bias","影・出やすさ",-0.65,0.65,0.01],["ear_soft","影・境界の柔らかさ",0,0.25,0.005]]],["首・面調整",[["neck_depth","造形・前後",-0.12,0.12,0.005],["neck_width","造形・幅",-0.22,0.22,0.01],["neck_height","造形・上下",-0.12,0.12,0.005],["neck_blend","法線・面のなじみ",0,1,0.01],["neck_yaw","法線・左右向き",-55,55,1],["neck_pitch","法線・上下向き",-55,55,1],["neck_bias","影・出やすさ",-0.65,0.65,0.01],["neck_soft","影・境界の柔らかさ",0,0.25,0.005]]]]);
+// Separate the two editing stages without dropping the previous parameters.
+const CORE_CONTROLS=CONTROLS.splice(0,CONTROLS.length);
+const REGION_KEYS=Object.keys(REGION_GROUPS);
+for(const k of REGION_KEYS){DEFAULT[k+'_inflate']=0;DEFAULT[k+'_smoothShape']=0;}
+const STAGES={
+ shape: [CORE_CONTROLS[0],CORE_CONTROLS[1],CORE_CONTROLS[2],CORE_CONTROLS[3],CORE_CONTROLS[4],
+ ...REGION_KEYS.map((k,i)=>[REGION_NAMES[k]+'・法線造形',[
+ [k+'_inflate','法線方向・膨らみ',-.10,.10,.002],[k+'_smoothShape','法線方向・凹凸整理',0,.65,.01],
+ ...CORE_CONTROLS[5+i][1].filter(x=>/_(depth|width|height)$/.test(x[0]))]])],
+ look: [CORE_CONTROLS[2],CORE_CONTROLS[3],CORE_CONTROLS[4],
+ ...REGION_KEYS.map((k,i)=>[REGION_NAMES[k]+'・非造形法線',CORE_CONTROLS[5+i][1].filter(x=>/_(blend|yaw|pitch|bias|soft)$/.test(x[0]))])]
+};
+// Import validation uses every parameter, independently of current stage.
+CONTROLS.push(...STAGES.shape,...STAGES.look);
+function browser(){
+ const $=s=>document.querySelector(s),E=eyeEngine(),base=makeHead(),P={...DEFAULT},weights=regionWeights(base),scene=new THREE.Scene(),renderer=new THREE.WebGLRenderer({antialias:true}),camera=new THREE.OrthographicCamera(-1,1,1,-1,.01,100);
+ renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.setClearColor(0x272b32);renderer.outputColorSpace=THREE.SRGBColorSpace;document.body.prepend(renderer.domElement);
+ const key=new THREE.DirectionalLight(0xfff4e6,2);scene.add(key,new THREE.HemisphereLight(0xf4f4ff,0x60564c,1.5));
+ let stage='shape',lookPreview=true,normalView=false,selectedRegion='cheek',skinMesh=null,mode='cel',az=0,el=0,zoom=3.1,targetY=-.16,close=false,wire=false,dirty=true,meshGroup=new THREE.Group(),eyeGroup=new THREE.Group(),outlineGroup=new THREE.Group(),data,raf=0;
+ scene.add(meshGroup,eyeGroup,outlineGroup);const enabled={sclera:true,iris:true,pupil:true,lidShadow:true,highlight:true};
+ const color=v=>new THREE.Color(v);
+ const celMat=new THREE.ShaderMaterial({uniforms:{baseColor:{value:color(P.skin)},shadowColor:{value:color(P.skinShadow)},lightDir:{value:new THREE.Vector3()},threshold:{value:P.shadowThreshold},normalView:{value:0},globalSoft:{value:0}},vertexShader:`attribute vec3 lookNormal; attribute float localBias; attribute float localSoft; varying vec3 nW; varying float vBias; varying float vSoft; void main(){nW=mat3(modelMatrix)*lookNormal;vBias=localBias;vSoft=localSoft;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,fragmentShader:`varying vec3 nW;varying float vBias,vSoft;uniform vec3 baseColor,shadowColor,lightDir;uniform float threshold,normalView,globalSoft;void main(){vec3 n=normalize(nW);float d=dot(n,normalize(lightDir));float t=threshold+vBias;float s=globalSoft+vSoft;float w=s<0.0001?step(t,d):smoothstep(t-s,t+s,d);vec3 c=mix(shadowColor,baseColor,w);if(normalView>0.5)c=n*0.5+0.5;gl_FragColor=vec4(c,1.0);
+#include <colorspace_fragment>
+}`});
+ function applyLook(g){
+  const n=g.attributes.normal,arr=[],bias=[],soft=[],keys=Object.keys(weights),sums={};
+  for(const k of keys){sums[k]={R:[0,0,0],L:[0,0,0]};for(let i=0;i<n.count;i++){const w=weights[k][i];if(!w)continue;const a=[n.getX(i),n.getY(i),n.getZ(i)],x=data.V[i*3];for(const side of x>1e-7?['R']:x< -1e-7?['L']:['R','L'])sums[k][side]=E.add(sums[k][side],E.mul(a,w));}for(const side of ['R','L'])sums[k][side]=E.norm(sums[k][side]);}
+  const rad=Math.PI/180;
+  for(let i=0;i<n.count;i++){const orig=[n.getX(i),n.getY(i),n.getZ(i)],x=data.V[i*3],side=x<0?'L':'R',sgn=Math.abs(x)<1e-7?0:Math.sign(x);let delta=[0,0,0],wTotal=0,yaw=0,pitch=0,b=0,s=0;
+   for(const k of keys){const w=lookPreview?weights[k][i]:0;if(!w)continue;const blend=w*P[k+'_blend'];let avg=sgn===0?E.norm(E.add(sums[k].R,sums[k].L)):sums[k][side];delta=E.add(delta,E.mul(E.sub(avg,orig),blend));wTotal+=blend;yaw+=w*P[k+'_yaw']*sgn;pitch+=w*P[k+'_pitch'];b+=w*P[k+'_bias'];s+=w*P[k+'_soft'];}
+   let a=E.norm(E.add(orig,E.mul(delta,1/Math.max(1,wTotal))));let t=yaw*rad,q=pitch*rad;
+   a=[a[0]*Math.cos(t)+a[2]*Math.sin(t),a[1],-a[0]*Math.sin(t)+a[2]*Math.cos(t)];
+   a=[a[0],a[1]*Math.cos(q)+a[2]*Math.sin(q),-a[1]*Math.sin(q)+a[2]*Math.cos(q)];arr.push(...E.norm(a));bias.push(Math.max(-.9,Math.min(.9,b)));soft.push(Math.min(.45,s));}
+  g.setAttribute('lookNormal',new THREE.Float32BufferAttribute(arr,3));g.setAttribute('localBias',new THREE.Float32BufferAttribute(bias,1));g.setAttribute('localSoft',new THREE.Float32BufferAttribute(soft,1));
+ }
+ const sculpt=new THREE.MeshStandardMaterial({color:0xd2c7b7,roughness:.86});
+ const hullMat=new THREE.MeshBasicMaterial({color:0x403236,side:THREE.BackSide});
+ function clear(group){while(group.children.length){let o=group.children[0];group.remove(o);o.geometry?.dispose();if(o.material&&o.material!==celMat&&o.material!==sculpt&&o.material!==hullMat)o.material.dispose();}}
+ function geom(pos,index){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));if(index)g.setIndex(index);g.computeVertexNormals();return g;}
+ function light(){const a=P.lightAz*Math.PI/180,b=P.lightEl*Math.PI/180;return [Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(a)*Math.cos(b)];}
+ function buildHead(){
+  clear(meshGroup);clear(outlineGroup);data=E.deform(base,P);const F=[];for(let i=0;i<data.F.length;i+=3){let t=data.F.slice(i,i+3);if(t.every(j=>data.names[j].startsWith('ocular')))continue;F.push(...t);}
+  let g=geom(data.V,F);applyLook(g);const isCel=mode==='cel'||mode==='layers'||normalView;sculpt.flatShading=mode==='flat';sculpt.needsUpdate=true;celMat.uniforms.baseColor.value.set(P.skin);celMat.uniforms.shadowColor.value.set(P.skinShadow);celMat.uniforms.threshold.value=P.shadowThreshold;celMat.uniforms.globalSoft.value=P.shadowSoftFace;celMat.uniforms.normalView.value=normalView?1:0;
+  skinMesh=new THREE.Mesh(g,isCel?celMat:sculpt);meshGroup.add(skinMesh);
+  if(isCel&&!normalView&&P.outline>0){const h=g.clone(),p=h.attributes.position,n=h.attributes.normal;for(let i=0;i<p.count;i++)p.setXYZ(i,p.getX(i)+n.getX(i)*P.outline,p.getY(i)+n.getY(i)*P.outline,p.getZ(i)+n.getZ(i)*P.outline);outlineGroup.add(new THREE.Mesh(h,hullMat));}
+  if(wire){const pos=[],seen=new Set();for(const f of data.P)for(let i=0;i<f.length;i++){let a=f[i],b=f[(i+1)%f.length],k=Math.min(a,b)+','+Math.max(a,b);if(seen.has(k))continue;seen.add(k);pos.push(...data.V.slice(a*3,a*3+3),...data.V.slice(b*3,b*3+3));}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));meshGroup.add(new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:0x3b555e,depthTest:true})));}
+ }
+ function buildEyes(L,V){
+  clear(eyeGroup);const isCel=mode==='cel'||mode==='layers';
+  const frames=['R','L'].map(side=>E.frame(data,side)),plans=E.sharedHighlights(frames,P,L,V);for(let i=0;i<frames.length;i++){const f=frames[i],side=f.side,e=E.buildEye(f,P,L,V,plans[i]);for(const item of e.parts){if(mode==='layers'&&!enabled[item.layer])continue;if((!isCel||normalView)&&['lidShadow','highlight'].includes(item.layer))continue;const c=isCel&&!normalView?item.color:item.layer==='sclera'?0xd2c7b7:item.layer==='iris'?0xc7b9a8:0xbcae9c;
+   const mat=isCel&&!normalView?new THREE.MeshBasicMaterial({color:c,transparent:item.opacity<1,opacity:item.opacity,depthWrite:item.opacity>=1,side:THREE.DoubleSide}):new THREE.MeshStandardMaterial({color:c,flatShading:mode==='flat',roughness:.86,side:THREE.DoubleSide});
+   const ob=new THREE.Mesh(geom(item.pos),mat);ob.renderOrder={sclera:1,iris:2,pupil:3,lidShadow:4,highlight:5}[item.layer];eyeGroup.add(ob);}
+   // The upper-lid rim itself is an actual mesh strip (not a texture).
+   if(isCel&&!normalView&&P.lidWidth>0){const pos=[],get=n=>data.V.slice(data.names.indexOf(n+'_'+side)*3,data.names.indexOf(n+'_'+side)*3+3);for(const i of [4,5,6,7]){let j=(i+1)%8,a=get('eye'+i),b=get('eye'+j),c=get('ocular'+j),d=get('ocular'+i),up=E.mul(f.v,P.lidWidth*Math.sin((i-3)*Math.PI/5)),up2=E.mul(f.v,P.lidWidth*Math.sin((j===0?5:j-3)*Math.PI/5)),off=E.mul(f.n,.002);a=E.add(E.add(a,up),off);b=E.add(E.add(b,up2),off);c=E.add(c,off);d=E.add(d,off);pos.push(...a,...b,...c,...a,...c,...d);}eyeGroup.add(new THREE.Mesh(geom(pos),new THREE.MeshBasicMaterial({color:P.lashColor,side:THREE.DoubleSide})));}
+  }
+ }
+ function draw(){raf=0;const w=innerWidth,h=innerHeight,aspect=w/h,span=Math.max(zoom,zoom*.75/aspect);camera.left=-span*aspect/2;camera.right=span*aspect/2;camera.top=span/2;camera.bottom=-span/2;camera.updateProjectionMatrix();let V=[Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el)];camera.position.set(V[0]*6,targetY+V[1]*6,V[2]*6);camera.lookAt(0,targetY,0);const L=light();key.position.set(...E.mul(L,5));celMat.uniforms.lightDir.value.set(...L);if(dirty){buildHead();dirty=false;}buildEyes(L,V);renderer.render(scene,camera);}
+ function update(rebuild=true){dirty=dirty||rebuild;if(!raf)raf=requestAnimationFrame(draw);}
+ function resize(){renderer.setSize(innerWidth,innerHeight);update(false);}addEventListener('resize',resize);
+ const can=renderer.domElement,pts=new Map();can.addEventListener('pointerdown',e=>{can.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);});can.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;const a=pts.get(e.pointerId),b=[e.clientX,e.clientY];if(pts.size===1){az-=(b[0]-a[0])*.009;el=Math.max(-1.2,Math.min(1.2,el+(b[1]-a[1])*.008));}else{const q=[...pts].find(([id])=>id!==e.pointerId)[1],x=Math.hypot(a[0]-q[0],a[1]-q[1]),y=Math.hypot(b[0]-q[0],b[1]-q[1]);if(y>4)zoom=Math.max(.6,Math.min(5,zoom*x/y));}pts.set(e.pointerId,b);update(false);});for(const e of ['pointerup','pointercancel','lostpointercapture'])can.addEventListener(e,a=>pts.delete(a.pointerId));can.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.6,Math.min(5,zoom*Math.exp(e.deltaY*.001)));update(false);},{passive:false});
+ document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;document.querySelectorAll('[data-mode]').forEach(x=>x.classList.toggle('on',x===b));$('#layers').hidden=mode!=='layers';update();});
+ document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{az=Number(b.dataset.a);el=0;document.querySelectorAll('[data-a]').forEach(x=>x.classList.toggle('on',x===b));update(false);});
+ $('#normals').onclick=()=>{normalView=!normalView;$('#normals').classList.toggle('on',normalView);update();};
+ $('#closeup').onclick=()=>{close=!close;zoom=close?1.30:3.1;targetY=close?-.09:-.16;$('#closeup').classList.toggle('on',close);update(false);};$('#wire').onclick=()=>{wire=!wire;$('#wire').classList.toggle('on',wire);update();};
+ const cat=$('#cat'),param=$('#param'),gauge=$('#gauge'),val=$('#value');
+ // Persistent undo/redo history; a continuous slider drag is one operation.
+ const KEY='ashura-eye-look-03-session',snapshot=()=>JSON.stringify(P);
+ let undo=[],redo=[],lastEdit=null,lastTime=0;
+ function restore(raw){const obj=typeof raw==='string'?JSON.parse(raw):raw;for(const k of Object.keys(DEFAULT))if(typeof obj[k]===typeof DEFAULT[k])P[k]=obj[k];}
+ try{const saved=JSON.parse(localStorage.getItem(KEY)||localStorage.getItem('ashura-eye-look-02-session')||'null');if(saved){restore(saved.current);undo=(saved.undo||[]).slice(-60);redo=(saved.redo||[]).slice(-60);}}catch(e){}
+ function persist(){try{localStorage.setItem(KEY,JSON.stringify({current:snapshot(),undo:undo.slice(-60),redo:redo.slice(-60)}));$('#storage').textContent='自動保存済';}catch(e){$('#storage').textContent='保存不可・JSON推奨';}$('#undo').disabled=!undo.length;$('#redo').disabled=!redo.length;}
+ function checkpoint(k,group=false){const now=Date.now();if(!group||lastEdit!==k||now-lastTime>650){undo.push(snapshot());if(undo.length>60)undo.shift();redo=[];}lastEdit=group?k:null;lastTime=now;}
+ function travel(from,to){if(!from.length)return;to.push(snapshot());restore(from.pop());lastEdit=null;setControl();persist();update();}
+ $('#undo').onclick=()=>travel(undo,redo);$('#redo').onclick=()=>travel(redo,undo);
+ const ray=new THREE.Raycaster();let tap=null;
+ can.addEventListener('pointerdown',e=>{tap=pts.size===1?[e.clientX,e.clientY,e.pointerId]:null;});
+ can.addEventListener('pointermove',e=>{if(tap&&Math.hypot(e.clientX-tap[0],e.clientY-tap[1])>7)tap=null;});
+ can.addEventListener('pointerup',e=>{if(!tap||tap[2]!==e.pointerId||!skinMesh)return;tap=null;ray.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),camera);const hit=ray.intersectObject(skinMesh)[0];if(!hit?.face)return;const ids=[hit.face.a,hit.face.b,hit.face.c];let best=null,score=0;for(const k of Object.keys(weights)){const s=ids.reduce((a,i)=>a+weights[k][i],0);if(s>score){best=k;score=s;}}if(best){selectedRegion=best;const ci=STAGES[stage].findIndex(c=>c[0]===REGION_NAMES[best]+(stage==='shape'?'・法線造形':'・非造形法線'));if(ci>=0){cat.value=ci;setCat();}}});
+STAGES[stage].forEach(([n],i)=>cat.add(new Option(n,i)));
+ let desc=null,inp=$('#control');function setControl(){desc=STAGES[stage][+cat.value][1][+param.value||0];const [k,label,lo,hi,step]=desc;const n=document.createElement(Array.isArray(lo)?'select':'input');n.id='control';n.setAttribute('aria-label',label);if(Array.isArray(lo)){lo.forEach(x=>n.add(new Option(x,x)));n.value=String(P[k]);}else{n.type=lo==='color'?'color':'range';if(lo!=='color'){n.min=lo;n.max=hi;n.step=step;}n.value=P[k];}inp.replaceWith(n);inp=n;val.textContent=typeof P[k]==='number'?Number(P[k].toFixed(3)):'';n.oninput=()=>{checkpoint(k,n.type==='range');P[k]=typeof DEFAULT[k]==='boolean'?n.value==='true':typeof DEFAULT[k]==='number'?Number(n.value):n.value;val.textContent=typeof P[k]==='number'?Number(P[k].toFixed(3)):'';persist();update();};n.onchange=()=>{lastEdit=null;persist();};}
+ function setCat(){param.replaceChildren();STAGES[stage][+cat.value][1].forEach(([k,n],i)=>param.add(new Option(n,i)));setControl();}
+ cat.onchange=()=>{const label=STAGES[stage][+cat.value][0];for(const k of REGION_KEYS)if(label.startsWith(REGION_NAMES[k]+'・'))selectedRegion=k;setCat();};param.onchange=setControl;
+ function selectStage(next){stage=next;cat.replaceChildren();STAGES[stage].forEach(([n],i)=>cat.add(new Option(n,i)));const idx=STAGES[stage].findIndex(c=>c[0]===REGION_NAMES[selectedRegion]+(stage==='shape'?'・法線造形':'・非造形法線'));cat.value=String(Math.max(0,idx));setCat();document.querySelectorAll('[data-stage]').forEach(b=>b.classList.toggle('on',b.dataset.stage===stage));if(stage==='look'){mode='cel';normalView=false;$('#normals').classList.remove('on');document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mode==='cel'));$('#layers').hidden=true;}lookPreview=stage==='look';$('#compare').classList.toggle('on',lookPreview);$('#compare').textContent=lookPreview?'補正 ON':'補正 OFF';update();}
+ document.querySelectorAll('[data-stage]').forEach(b=>b.onclick=()=>selectStage(b.dataset.stage));
+ $('#compare').onclick=()=>{lookPreview=!lookPreview;$('#compare').classList.toggle('on',lookPreview);$('#compare').textContent=lookPreview?'補正 ON':'補正 OFF';update();};
+ $('#clearRegionLook').onclick=()=>{checkpoint('regionLook');for(const k of ['blend','yaw','pitch','bias','soft'])P[selectedRegion+'_'+k]=0;setControl();persist();update();};
+ lookPreview=false;$('#compare').textContent='補正 OFF';setCat();persist();$('#oneReset').onclick=()=>{checkpoint('one');P[desc[0]]=DEFAULT[desc[0]];setControl();persist();update();};$('#reset').onclick=()=>{if(!confirm('初期値に戻しますか？ Undoで取り消せます。'))return;checkpoint('reset');Object.assign(P,DEFAULT);setControl();persist();update();};
+ let collapsed=false;$('#hide').onclick=()=>{collapsed=!collapsed;gauge.hidden=collapsed;cat.hidden=param.hidden=collapsed;$('#hide').textContent=collapsed?'調整':'畳む';};
+ for(const [k,n] of Object.entries({sclera:'白目',iris:'虹彩',pupil:'瞳孔',lidShadow:'影',highlight:'反射'})){const b=document.createElement('button');b.textContent=n;b.className='on';b.onclick=()=>{enabled[k]=!enabled[k];b.classList.toggle('on',enabled[k]);update(false);};$('#layers').append(b);}
+ function save(name,content,type){const u=URL.createObjectURL(new Blob([content],{type})),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),30000);}
+ $('#save').onclick=()=>save('ashura-eye-look-03.json',JSON.stringify({schema:1,base:'face-07',parameters:P},null,2),'application/json');
+ $('#load').onclick=()=>$('#file').click();$('#file').onchange=async e=>{try{const v=JSON.parse(await e.target.files[0].text()).parameters;if(!v)throw Error('設定形式が違います');checkpoint('import');for(const [,list] of CONTROLS)for(const [k,label,lo,hi] of list){if(typeof DEFAULT[k]==='number'&&Number.isFinite(v[k]))P[k]=k==='segments'?Math.round(Math.max(lo,Math.min(hi,v[k]))):Math.max(lo,Math.min(hi,v[k]));else if(lo==='color'&&/^#[0-9a-f]{6}$/i.test(v[k]))P[k]=v[k];else if(Array.isArray(lo)&&lo.includes(String(v[k])))P[k]=typeof DEFAULT[k]==='boolean'?v[k]===true||v[k]==='true':v[k];}setControl();persist();update();}catch(e){alert(e.message);}finally{$('#file').value='';}};
+ $('#obj').onclick=()=>{const d=E.deform(base,P);let s='# deformed face-07, base geometry only\n';for(let i=0;i<d.V.length;i+=3)s+='v '+d.V.slice(i,i+3).join(' ')+'\n';for(const f of d.P)s+='f '+f.map(i=>i+1).join(' ')+'\n';save('ashura-face-07-deformed.obj',s,'text/plain');};
+ $('#count').textContent=base.V.length/3+' 頂点 / 瞳は別メッシュ';$('#status').remove();resize();
+}
+try{browser()}catch(e){document.querySelector('#status').textContent='エラー: '+e.message;console.error(e);}
+</script></body></html>
