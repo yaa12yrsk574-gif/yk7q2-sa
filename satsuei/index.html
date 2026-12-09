@@ -14,6 +14,7 @@ body.card #card{display:block}
 #tabs{display:flex;gap:3px;margin-bottom:4px}
 #tabs button{flex:1;border:0;background:transparent;color:#9aa;font-size:13px;height:32px;border-radius:9px;padding:0}
 #tabs button.on{background:#35c6d6;color:#111;font-weight:600}
+#tabs{flex-wrap:wrap;row-gap:4px}#tabs .grp{flex:0 0 auto;padding:0 10px;background:#2b3240;color:#ddd}#tabs .grp.on{background:#f5cf6b;color:#222}#tabs .sep{flex-basis:100%;height:0}
 .g{display:flex;align-items:center;gap:8px;height:40px}
 .g label{width:96px;font-size:12px;color:#ccc;flex:none}
 .g input{flex:1;-webkit-appearance:none;appearance:none;height:30px;background:transparent}
@@ -44,7 +45,7 @@ body.pick #pick{display:block}
 <canvas id="cv"></canvas>
 <button class="bt" id="bplay" aria-label="止める">⏸</button>
 <button class="bt" id="bset" aria-label="調整">⚙</button>
-<button class="bt" id="bdraw" aria-label="描く">✎</button>
+<button class="bt" id="bdraw" aria-label="描く" style="display:none">✎</button>
 <div id="stick"><i></i></div>
 <div id="card"><div id="tabs"></div><div id="gs"></div></div>
 <div id="draw"><canvas id="dc"></canvas><div id="frames"></div><div id="dbar"><button id="donion" class="on">◐</button><button id="dundo">↶</button><button id="dclr">🗑</button><button id="dreset">◯</button><button id="dprev">▶</button><button class="ok" id="dok">✓ 撮る</button></div></div>
@@ -52,7 +53,7 @@ body.pick #pick{display:block}
 <div id="err"></div>
 <script>
 addEventListener('error',e=>{document.getElementById('err').textContent='ERR '+e.message});
-const $=q=>document.querySelector(q),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
+const $=q=>document.querySelector(q),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;const smooth=t=>t*t*(3-2*t);
 /* ---------- 調整できる値（全部0〜1、iは整数） ---------- */
 const DEF={count:3,gap:.55,fade:.4,ageBlur:.55,grow:.15,
  glow:.85,glowWide:.6,head:.65,env:.6,glowC:'#bfe9f2',
@@ -60,6 +61,8 @@ const DEF={count:3,gap:.55,fade:.4,ageBlur:.55,grow:.15,
  pCount:.4,pSize:.35,pSpeed:.35,pSpread:.7,pBlur:.4,
  grain:.5,speck:.3,vig:.55,bgA:'#1f5f73',bgB:'#0b2a3d',
  speed:.55,wave:.5,size:.4,curve:.5,pad:.5,dead:.2,inertia:.5,cruise:.35,link:.6,
+ swimAmp:.5,swimFreq:.5,waves:.4,stretch:.4,bend:.5,lag:.5,turnRate:.5,inner:.5,decel:.5,bob:.4,breath:.4,idleWave:.3,
+ dashPow:.5,dashTame:.4,dashStretch:.5,dashTime:.4,jawOpen:.6,jawSize:.5,biteTame:.4,biteTsume:.7,recoil:.4,
  cnAmt:.5,cnSize:.55,cnFlow:.4,cnC1:'#2f8f9c',cnC2:'#1d3f8a',cnC3:'#8a4a2a',koma:2,
  dupN:2,dupBlur:.55,dupSpread:.35,dupAmt:.5,dupAfter:.6};
 const UI=[['残像',[['count','枚数','i',0,8],['gap','間隔'],['fade','薄くなり方'],['ageBlur','古いほどぼかす'],['grow','古いほど広がる']]],
@@ -67,11 +70,15 @@ const UI=[['残像',[['count','枚数','i',0,8],['gap','間隔'],['fade','薄く
  ['筆',[['width','太さ'],['kasure','かすれ'],['tsubu','粒っぽさ'],['boil','線のゆらぎ'],['soft','柔らかさ']]],
  ['粒子',[['pCount','数'],['pSize','大きさ'],['pSpeed','流れの速さ'],['pSpread','散らばり'],['pBlur','ぼかし']]],
  ['画面',[['grain','ざらつき'],['speck','汚し'],['vig','四隅の暗さ'],['bgA','背景（明）','c'],['bgB','背景（暗）','c']]],
- ['動き',[['speed','最高速度'],['inertia','慣性'],['cruise','放した時の泳ぎ'],['wave','うねり'],['size','大きさ']]],
- ['操作',[['pad','パッドの大きさ'],['dead','遊び']]],
- ['コマ',[['koma','コマ打ち','i',1,4],['link','速さとコマの連動']]],
  ['色',[['cnAmt','強さ'],['cnSize','うねりの大きさ'],['cnFlow','うねりの速さ'],['cnC1','色1','c'],['cnC2','色2','c'],['cnC3','色3','c']]],
- ['複製',[['dupN','枚数','i',0,4],['dupBlur','ぼかし'],['dupSpread','広がり'],['dupAmt','濃さ'],['dupAfter','残像にも']]]];
+ ['複製',[['dupN','枚数','i',0,4],['dupBlur','ぼかし'],['dupSpread','広がり'],['dupAmt','濃さ'],['dupAfter','残像にも']]],
+ ['操作',[['pad','パッドの大きさ'],['dead','遊び'],['speed','最高速度'],['inertia','慣性'],['size','体の大きさ']]],
+ ['泳ぐ',[['swimAmp','うねりの振り'],['swimFreq','サイクルの速さ'],['waves','体に乗る波'],['stretch','速さで伸びる'],['koma','コマ打ち','i',1,4]]],
+ ['曲がる',[['bend','しなり'],['lag','後ろの遅れ'],['turnRate','向きの変わる速さ'],['inner','中身の遅れ']]],
+ ['止まる',[['decel','減速のゆるさ'],['bob','漂いの上下'],['breath','呼吸の膨らみ'],['idleWave','止まってもうねる']]],
+ ['突進',[['dashPow','勢い'],['dashTame','溜め（縮み）'],['dashStretch','伸び'],['dashTime','長さ']]],
+ ['噛む',[['jawOpen','口の開き'],['jawSize','口の大きさ'],['biteTame','開くタメ'],['biteTsume','閉じるツメ'],['recoil','反動']]]];
+const GRP=[['見た目',[0,1,2,3,4,5,6]],['動き',[7,8,9,10,11,12]]];let grp=1;
 const KEY='satsuei';let V={...DEF},FRAMES=null,RECENT=[];
 const hsl2hex=(h,s,l)=>{const c=document.createElement('canvas').getContext('2d');c.fillStyle=`hsl(${h*360},${s}%,${l}%)`;return c.fillStyle};
 try{let s=JSON.parse(localStorage.getItem(KEY)||'null');if(!s)for(const k of['satsuei-1d','satsuei-1c','satsuei-1b','satsuei-1']){const o=JSON.parse(localStorage.getItem(k)||'null');if(o){s=o;break}}
@@ -115,13 +122,35 @@ function brushStroke(ctx,pts,T,alpha,seed,boilT){const w=(1.2+V.width*5)*T.s/90,
 let T0=performance.now(),playT=0,playing=true,frame=0;const hist=[];
 /* 操作：指で引っぱって泳がせる。放すと今の向きのまま泳ぎ続ける */
 const ME={x:SW*.25,y:SH*.7,vx:60,vy:-30,ang:-.4,turn:0,ph:0,touch:null};
-function stepMe(dt){const vmax=SW*lerp(.15,.9,V.speed);let tx=0,ty=0;
+
+const CR={phi:0,turnS:0,turnL:0,ix:0,iy:0,ivx:0,ivy:0,bx:0,by:0,bvx:0,bvy:0,pvx:0,pvy:0,dashT:-1,biteT:-1,bitePh:0,squash:0,aim:null};
+function stepMe(dt){const vmax=SW*lerp(.15,.9,V.speed);let tx=0,ty=0;const dashing=CR.dashT>=0&&CR.dashT<lerp(.12,.7,V.dashTime);
  if(ST.on&&Math.hypot(ST.vx,ST.vy)>V.dead*.6){const m=Math.min(1,Math.hypot(ST.vx,ST.vy)),u=(m-V.dead*.6)/(1-V.dead*.6),d=m||1;tx=ST.vx/d*vmax*u;ty=ST.vy/d*vmax*u}
- else{const sp=Math.hypot(ME.vx,ME.vy)||1,cr=vmax*lerp(.05,.6,V.cruise);tx=ME.vx/sp*cr;ty=ME.vy/sp*cr}
- const k=1-Math.exp(-dt*lerp(14,1.2,V.inertia));ME.vx+=(tx-ME.vx)*k;ME.vy+=(ty-ME.vy)*k;ME.x+=ME.vx*dt;ME.y+=ME.vy*dt;
+ let k=ST.on?1-Math.exp(-dt*lerp(14,1.2,V.inertia)):1-Math.exp(-dt*lerp(6,.35,V.decel));if(dashing)k*=.08;
+ ME.vx+=(tx-ME.vx)*k;ME.vy+=(ty-ME.vy)*k;ME.x+=ME.vx*dt;ME.y+=ME.vy*dt;
  const m=SW*.15;let wrap=false;if(ME.x<-m){ME.x=SW+m;wrap=true}else if(ME.x>SW+m){ME.x=-m;wrap=true}if(ME.y<-m){ME.y=SH+m;wrap=true}else if(ME.y>SH+m){ME.y=-m;wrap=true}if(wrap)hist.length=0;
- const sp=Math.hypot(ME.vx,ME.vy);if(sp>4){const a=Math.atan2(ME.vy,ME.vx);let da=((a-ME.ang+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;ME.turn=da;ME.ang+=da*(1-Math.exp(-dt*8))}
- const sf=sp/vmax;ME.ph+=dt*24/(V.koma|0||1)*lerp(1,.25+1.75*sf,V.link);return sf}
+ const sp=Math.hypot(ME.vx,ME.vy);if(sp>6){const a=Math.atan2(ME.vy,ME.vx);let da=((a-ME.ang+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;ME.ang+=da*(1-Math.exp(-dt*lerp(2,16,V.turnRate)));ME.turn=da}else ME.turn*=.9;
+ CR.turnS+=(clamp(ME.turn,-1.2,1.2)-CR.turnS)*(1-Math.exp(-dt*8));CR.turnL+=(CR.turnS-CR.turnL)*(1-Math.exp(-dt*lerp(12,2,V.lag)));
+ /* 中身のばね（体の加速と逆に遅れて揺れる） */const ax=(ME.vx-CR.pvx)/Math.max(dt,1e-3),ay=(ME.vy-CR.pvy)/Math.max(dt,1e-3);CR.pvx=ME.vx;CR.pvy=ME.vy;const c=Math.cos(-ME.ang),sn=Math.sin(-ME.ang);const lax=(ax*c-ay*sn)/SW,lay=(ax*sn+ay*c)/SW;
+ const kk=lerp(260,40,V.inner),dd=lerp(22,7,V.inner);for(const[p,v,f]of[['ix','ivx',lax],['iy','ivy',lay],['bx','bvx',lax*1.4],['by','bvy',lay*1.4]]){CR[v]+=(-CR[p]*kk-CR[v]*dd-f*.9)*dt;CR[p]+=CR[v]*dt;CR[p]=clamp(CR[p],-.35,.35)}
+ if(CR.dashT>=0){CR.dashT+=dt;if(CR.dashT>2)CR.dashT=-1}
+ if(CR.biteT>=0){CR.biteT+=dt;const To=CR.withDash?lerp(.12,.7,V.dashTime)*.8:lerp(.06,.4,V.biteTame),Tc=lerp(.14,.02,V.biteTsume);if(CR.bitePh===0&&CR.biteT>To){CR.bitePh=1;CR.biteT=0}else if(CR.bitePh===1&&CR.biteT>Tc){CR.bitePh=2;CR.biteT=0;const r=vmax*V.recoil*.9;ME.vx-=Math.cos(ME.ang)*r;ME.vy-=Math.sin(ME.ang)*r;CR.squash=1}else if(CR.bitePh===2&&CR.biteT>.3){CR.biteT=-1;CR.bitePh=0}}
+ CR.squash=Math.max(0,CR.squash-dt*4);
+ const sf=Math.min(1.5,sp/vmax);const kom=V.koma|0||1;CR.phi+=dt*lerp(.6,3,V.swimFreq)*(.25+.9*Math.min(1,sf)+V.idleWave*.4*(1-Math.min(1,sf)));return sf}
+/* 生き物の形：ゲージから毎コマ組み立てる（局所座標、+xが頭） */
+function ringPts(cx,cy,rx,ry,turns,seed,wob,N=64){const p=[];const n=Math.round(N*turns);for(let i=0;i<=n;i++){const a=i/n*Math.PI*2*turns+seed;const w=1+wob*Math.sin(a*3+seed*5)+wob*.6*Math.sin(a*7+seed);p.push([cx+Math.cos(a)*rx*w,cy+Math.sin(a)*ry*w,a])}return p}
+function creature(t,sf){const kom=V.koma|0||1,tq=Math.floor(t*24/kom)/(24/kom),phq=Math.floor(CR.phi*24/kom/3)*(3/(24/kom));const S=[];const dLen=lerp(.12,.7,V.dashTime);
+ const dashK=CR.dashT>=0?(CR.dashT<.08?-1+CR.dashT/.08:Math.max(0,1-(CR.dashT-.08)/dLen)):0;
+ const stretch=1+V.stretch*.35*Math.min(1,sf)+V.dashStretch*.6*Math.max(0,dashK)-V.dashTame*.35*Math.max(0,-dashK)-.25*CR.squash;const xs=stretch,ys=1/Math.sqrt(Math.max(.4,stretch));
+ const breath=1+V.breath*.08*Math.sin(t*2)*(1-Math.min(1,sf));const amp=V.swimAmp*.28,wv=lerp(.5,2.5,V.waves);
+ let jaw=0;if(CR.biteT>=0){const To=CR.withDash?dLen*.8:lerp(.06,.4,V.biteTame),Tc=lerp(.14,.02,V.biteTsume);jaw=CR.bitePh===0?smooth(clamp(CR.biteT/To,0,1)):CR.bitePh===1?1-Math.pow(clamp(CR.biteT/Tc,0,1),2):0}
+ const ja=jaw*lerp(.3,1.3,V.jawOpen),jz=lerp(.35,.95,V.jawSize);
+ const deform=([x,y])=>{const u=(1-x)/2;let yy=y+amp*u*Math.sin(wv*Math.PI*x-phq*Math.PI*2)*(.35+.65*Math.min(1,sf+V.idleWave*.5));yy+=V.bend*.55*CR.turnL*u*u-V.bend*.15*CR.turnS*(1-u);return[x*xs*breath,yy*ys*breath]};
+ const jawT=(p)=>{const[x,y,a]=p;if(ja<=0||x<1-2*jz)return p;const w=smooth(clamp((x-(1-2*jz))/(2*jz),0,1));const px=1-2*jz,py=0;const ang=(y<0?-1:1)*ja*w*.9;const c=Math.cos(ang),sn=Math.sin(ang);return[px+(x-px)*c-(y-py)*sn,py+(x-px)*sn+(y-py)*c,a]};
+ const o1=ringPts(0,0,1,.5,1.15,.3,.03),o2=ringPts(.02,.01,.93,.45,1.05,2.1,.04);
+ for(const o of[o1,o2]){let cur=[],pv=null;for(const p of o){const q=jawT(p);if(ja>0.02&&pv&&Math.sign(p[1])!==Math.sign(pv[1])&&p[0]>0){if(cur.length>1)S.push(cur.map(deform));cur=[]}cur.push(q);pv=p}if(cur.length>1)S.push(cur.map(deform))}
+ S.push(ringPts(CR.ix*1.2,CR.iy*1.2,.3,.27,2.3,1.2+tq*.0,.12).map(deform));S.push(ringPts(.42+CR.bx*1.6,-.18+CR.by*1.6,.11,.09,1.2,.7,.08).map(deform));S.push(ringPts(-.55+CR.bx,.1+CR.by,.06,.05,1.1,3.3,.1).map(deform));
+ return S}
 function headAt(t){const dur=lerp(9,2.5,V.speed);const u=(t/dur)%1.0,uu=u*1.25-.12;
  const x=lerp(-.08,1.08,uu)*SW,base=lerp(.78,.22,uu)*SH,bend=Math.sin(uu*Math.PI)*(V.curve-.5)*SH*.5;const y=base-bend;
  const dx=lerp(-.08,1.08,uu+.01)*SW-x,dy=(lerp(.78,.22,uu+.01)*SH-Math.sin((uu+.01)*Math.PI)*(V.curve-.5)*SH*.5)-y;const ang=Math.atan2(dy,dx);
@@ -130,13 +159,13 @@ function headAt(t){const dur=lerp(9,2.5,V.speed);const u=(t/dur)%1.0,uu=u*1.25-.
 const parts=[];function spawn(near){const h=near;const sp=V.pSpread;const p={x:near?h.x+(Math.random()-.5)*SW*.5*sp:Math.random()*SW,y:near?h.y+(Math.random()-.5)*SH*.6*sp:Math.random()*SH,vx:0,vy:0,life:0,max:2+Math.random()*4,seed:Math.random()*1e6|0,pts:[]};
  const n=10+Math.random()*16|0;let a=Math.random()*6,r=.5+Math.random()*.5,da=(.35+Math.random()*.4)*(Math.random()<.5?-1:1);for(let i=0;i<n;i++){a+=da;p.pts.push([Math.cos(a)*r+i*.06,Math.sin(a)*r*.55]);r*=.93+Math.random()*.1}p.rot=Math.random()*6;parts.push(p)}
 /* ---------- 1コマ描く ---------- */
-function render(t,dt){makeDot();const FR=FRAMES||[DEFS];const fiAt=tt=>Math.floor(tt*24/(V.koma|0||1))%FR.length;const sf=dt>0?stepMe(dt):Math.hypot(ME.vx,ME.vy)/(SW*lerp(.15,.9,V.speed));const s0=SW*lerp(.06,.2,V.size),wv=V.wave*(.12*Math.sin(t*3.1)+.35*clamp(ME.turn,-1,1)*.5)+V.wave*.15*sf;const H={x:ME.x,y:ME.y,ang:ME.ang+V.wave*.25*Math.sin(t*2.3),s:s0,sx:s0*(1+wv+.12*sf),sy:s0*(1-wv*.8),t};H.fi=Math.floor(ME.ph)%FR.length;const S=FR[H.fi]||FR[0];const boilT=V.boil<.03?0:Math.floor(t*lerp(2,24,V.boil));
+function render(t,dt){makeDot();const FR=FRAMES||[DEFS];const fiAt=tt=>Math.floor(tt*24/(V.koma|0||1))%FR.length;const sf=dt>0?stepMe(dt):Math.hypot(ME.vx,ME.vy)/(SW*lerp(.15,.9,V.speed));const s0=SW*lerp(.06,.2,V.size);const bob=V.bob*SH*.02*Math.sin(t*1.6)*(1-Math.min(1,sf));const H={x:ME.x,y:ME.y+bob,ang:ME.ang,s:s0,sx:s0,sy:s0,t};const S=creature(t,sf);H.S=S;const boilT=V.boil<.03?0:Math.floor(t*lerp(2,24,V.boil));
  /* 背景 */const bg=sc.createLinearGradient(0,0,SW,SH);bg.addColorStop(0,V.bgA);bg.addColorStop(1,V.bgB);sc.globalCompositeOperation='source-over';sc.globalAlpha=1;sc.fillStyle=bg;sc.fillRect(0,0,SW,SH);
  if(V.env>.01){const r=H.s*lerp(3,9,V.env);const eg=sc.createRadialGradient(H.x,H.y,0,H.x,H.y,r);const ec=hexRGB(V.glowC);eg.addColorStop(0,`rgba(${ec},${.42*V.env})`);eg.addColorStop(.4,`rgba(${ec},${.16*V.env})`);eg.addColorStop(1,'hsla(0,0%,0%,0)');sc.globalCompositeOperation='lighter';sc.fillStyle=eg;sc.fillRect(0,0,SW,SH);sc.globalCompositeOperation='source-over'}
  /* 色ノイズ */if(V.cnAmt>.01){cnPaint();const sc2=lerp(1.3,4.5,V.cnSize),fsp=lerp(.02,.5,V.cnFlow);sc.globalCompositeOperation='soft-light';sc.imageSmoothingEnabled=true;CN.forEach((L,i)=>{const w=SW*sc2,h=SH*sc2;const ox=(SW-w)/2+Math.sin(t*fsp+i*2.1)*SW*.18*sc2*.5,oy=(SH-h)/2+Math.cos(t*fsp*.8+i*1.3)*SH*.18*sc2*.5;sc.globalAlpha=Math.min(1,V.cnAmt*1.1);sc.drawImage(L.c,ox,oy,w,h);if(V.cnAmt>.6){sc.globalCompositeOperation='screen';sc.globalAlpha=(V.cnAmt-.6)*.35;sc.drawImage(L.c,ox,oy,w,h);sc.globalCompositeOperation='soft-light'}});sc.globalCompositeOperation='source-over';sc.globalAlpha=1}
  /* 残像を後ろに描く */ac.clearRect(0,0,SW,SH);const n=V.count|0;
  const gapS=lerp(.03,1.2,V.gap);for(let i=n;i>=1;i--){const want=t-i*gapS;let hs=null;for(let q=hist.length-1;q>=0;q--){if(hist[q].t<=want){hs=hist[q];break}}if(!hs||want<0)continue;const age=i/(n||1);const a=Math.pow(1-V.fade*.92,i)*.9;const gr=1+V.grow*.25*i;
-  const T={x:hs.x,y:hs.y,c:Math.cos(hs.ang),sn:Math.sin(hs.ang),sx:hs.sx*gr,sy:hs.sy*gr,s:hs.s*gr};(FR[hs.fi]||S).forEach((st,k)=>brushStroke(ac,st,T,a,k*13+i*101,boilT))}
+  const T={x:hs.x,y:hs.y,c:Math.cos(hs.ang),sn:Math.sin(hs.ang),sx:hs.sx*gr,sy:hs.sy*gr,s:hs.s*gr};(hs.S||S).forEach((st,k)=>brushStroke(ac,st,T,a,k*13+i*101,boilT))}
  if(V.ageBlur>.02&&n>0){const k=V.ageBlur;const t1=V.ageBlur>.5?ab2:ab1;const g=t1.getContext('2d');g.clearRect(0,0,t1.width,t1.height);g.globalAlpha=1;g.drawImage(after,0,0,t1.width,t1.height);sc.globalCompositeOperation='lighter';sc.globalAlpha=lerp(.2,.9,k);sc.imageSmoothingEnabled=true;sc.drawImage(t1,0,0,SW,SH);sc.globalAlpha=1-k*.75;sc.drawImage(after,0,0)}
  else{sc.globalCompositeOperation='lighter';sc.globalAlpha=1;sc.drawImage(after,0,0)}
  /* 先頭 */lc.clearRect(0,0,SW,SH);const TH={x:H.x,y:H.y,c:Math.cos(H.ang),sn:Math.sin(H.ang),sx:H.sx,sy:H.sy,s:H.s};S.forEach((st,k)=>brushStroke(lc,st,TH,1,k*13,boilT));
@@ -153,6 +182,7 @@ function render(t,dt){makeDot();const FR=FRAMES||[DEFS];const fiAt=tt=>Math.floo
  if(V.speck>.01){sc.globalCompositeOperation='multiply';sc.globalAlpha=V.speck;const o=boilT%3;sc.drawImage(speckC,o*2-2,(o%2)*2-1);sc.globalCompositeOperation='source-over'}
  if(V.vig>.01){const vg=sc.createRadialGradient(SW*.5,SH*.48,SH*.25,SW*.5,SH*.5,SW*.62);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,`rgba(0,4,10,${V.vig*.85})`);sc.globalAlpha=1;sc.fillStyle=vg;sc.fillRect(0,0,SW,SH)}
  if(V.grain>.01){sc.globalCompositeOperation='overlay';sc.globalAlpha=V.grain*.55;const ox=-(Math.random()*256|0),oy=-(Math.random()*256|0);for(let y=oy;y<SH;y+=256)for(let x=ox;x<SW;x+=256)sc.drawImage(grainC,x,y);sc.globalCompositeOperation='source-over'}
+ if(CR.aim){const a=CR.aim,L=SW*.25*a.m;sc.globalCompositeOperation='lighter';sc.globalAlpha=.35;sc.strokeStyle='#cfefff';sc.lineWidth=3;sc.setLineDash([8,8]);sc.beginPath();sc.moveTo(H.x,H.y);sc.lineTo(H.x+a.x*L,H.y+a.y*L);sc.stroke();sc.setLineDash([]);sc.globalCompositeOperation='source-over'}
  sc.globalAlpha=1;return H}
 const DEFS=defaultStrokes();
 /* ---------- 画面に貼る（カードに隠れない所へ） ---------- */
@@ -168,16 +198,22 @@ const ST={on:false,id:null,ox:0,oy:0,vx:0,vy:0},stEl=$('#stick');
 const padR=()=>lerp(36,90,V.pad);
 cv.addEventListener('pointerdown',e=>{if(e.clientX<innerWidth/2&&!ST.on){cv.setPointerCapture(e.pointerId);Object.assign(ST,{on:true,id:e.pointerId,ox:e.clientX,oy:e.clientY,vx:0,vy:0});const r=padR();Object.assign(stEl.style,{display:'block',left:(e.clientX-r)+'px',top:(e.clientY-r)+'px',width:r*2+'px',height:r*2+'px'});stEl.firstElementChild.style.transform=''}});
 cv.addEventListener('pointermove',e=>{if(!ST.on||e.pointerId!==ST.id)return;const r=padR();let dx=e.clientX-ST.ox,dy=e.clientY-ST.oy;const L=Math.hypot(dx,dy);if(L>r){dx*=r/L;dy*=r/L}ST.vx=dx/r;ST.vy=dy/r;stEl.firstElementChild.style.transform=`translate(${dx}px,${dy}px)`});
-const upT=e=>{if(e.pointerId===ST.id){ST.on=false;ST.id=null;ST.vx=ST.vy=0;stEl.style.display='none'}};cv.addEventListener('pointerup',upT);cv.addEventListener('pointercancel',upT);
+const RT={id:null,ox:0,oy:0,t:0};
+cv.addEventListener('pointerdown',e=>{if(e.clientX>=innerWidth/2&&RT.id==null){cv.setPointerCapture(e.pointerId);Object.assign(RT,{id:e.pointerId,ox:e.clientX,oy:e.clientY,t:performance.now()})}});
+cv.addEventListener('pointermove',e=>{if(e.pointerId!==RT.id)return;const dx=e.clientX-RT.ox,dy=e.clientY-RT.oy,L=Math.hypot(dx,dy);if(L>14){const r=padR()*1.2;CR.aim={x:dx/L,y:dy/L,m:Math.min(1,L/r)}}else CR.aim=null});
+const doBite=(dash)=>{CR.biteT=0;CR.bitePh=0;CR.withDash=!!dash};
+cv.addEventListener('pointerup',e=>{if(e.pointerId!==RT.id)return;RT.id=null;const vmax=SW*lerp(.15,.9,V.speed);
+ if(CR.aim){const a=CR.aim,p=vmax*lerp(.8,2.6,V.dashPow)*(.4+.6*a.m);ME.vx=a.x*p;ME.vy=a.y*p;ME.ang=Math.atan2(a.y,a.x);CR.dashT=0;doBite(true);CR.aim=null}else doBite(false)});
+const upT=e=>{if(e.pointerId===ST.id){ST.on=false;ST.id=null;ST.vx=ST.vy=0;stEl.style.display='none'}if(e.pointerId===RT.id){RT.id=null;CR.aim=null}};cv.addEventListener('pointerup',upT);cv.addEventListener('pointercancel',upT);
 let QA=1,ftAvg=16;function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;if(document.body.classList.contains('drawing'))return;ftAvg=lerp(ftAvg,dt*1000,.05);if(ftAvg>24&&QA<2.2)QA+=.01;else if(ftAvg<17&&QA>1)QA-=.005;if(playing){playT+=dt;frame++}
  const H=render(playT,playing?dt:0);if(playing){hist.push(H);while(hist.length&&hist[0].t<playT-10)hist.shift()}
  const d=cv.width/innerWidth;cx.setTransform(1,0,0,1,0,0);cx.fillStyle='#05080c';cx.fillRect(0,0,cv.width,cv.height);const r=fitRect();cx.imageSmoothingEnabled=true;cx.drawImage(scene,r.x*d,r.y*d,r.w*d,r.h*d)}
 /* ---------- カード ---------- */
-let tab=0;
+let tab=8;
 function layoutCard(){const c=$('#card'),W=innerWidth,Hh=innerHeight;if(Hh>W)Object.assign(c.style,{left:'8px',right:'8px',bottom:'calc(env(safe-area-inset-bottom) + 8px)',top:'auto',width:'auto'});else Object.assign(c.style,{right:'10px',left:'auto',top:'70px',bottom:'auto',width:Math.min(400,W*.42)+'px'})}
-function renderCard(){$('#tabs').innerHTML=UI.map((g,i)=>`<button data-i="${i}" class="${i===tab?'on':''}">${g[0]}</button>`).join('');
+function renderCard(){if(!GRP[grp][1].includes(tab))tab=GRP[grp][1][0];$('#tabs').innerHTML=GRP.map((g,i)=>`<button data-g="${i}" class="grp ${i===grp?'on':''}">${g[0]}</button>`).join('')+'<span class="sep"></span>'+GRP[grp][1].map(i=>`<button data-i="${i}" class="${i===tab?'on':''}">${UI[i][0]}</button>`).join('');
  $('#gs').innerHTML=UI[tab][1].map(([k,lb,ty,a,b])=>ty==='c'?`<div class="g"><label>${lb}</label><button class="sw" data-c="${k}" style="background:${V[k]}"></button></div>`:ty==='i'?`<div class="g"><label>${lb}</label><input type="range" min="${a}" max="${b}" step="1" data-k="${k}" value="${V[k]}"><b>${V[k]}</b></div>`:`<div class="g"><label>${lb}</label><input type="range" min="0" max="1" step="0.005" data-k="${k}" value="${V[k]}"><b>${Math.round(V[k]*100)}</b></div>`).join('')}
-$('#tabs').onclick=e=>{const b=e.target.closest('button');if(b){tab=+b.dataset.i;renderCard()}};
+$('#tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.g!=null){grp=+b.dataset.g;tab=GRP[grp][1][0]}else tab=+b.dataset.i;renderCard()};
 $('#gs').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;V[k]=+e.target.value;e.target.nextElementSibling.textContent=(k==='count'||k==='dupN')?V[k]:Math.round(V[k]*100)});
 $('#gs').addEventListener('change',save);
 $('#gs').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b)openPick(b.dataset.c,b)});
@@ -221,5 +257,5 @@ $('#dprev').onclick=()=>{if(prevT){clearInterval(prevT);prevT=0;$('#dprev').text
 $('#dok').onclick=()=>{if(prevT)$('#dprev').click();const F=dF.map(f=>f.filter(s=>s.length>1)).filter(f=>f.length);FRAMES=F.length?F:null;save();document.body.classList.remove('drawing')};
 addEventListener('resize',()=>{if(document.body.classList.contains('drawing'))dSize()});
 resize();requestAnimationFrame(loop);
-window.__sat={V,render,set:(k,v)=>V[k]=v,toggleCard:()=>$('#bset').click()};
+window.__sat={CR,ME,V,render,set:(k,v)=>V[k]=v,toggleCard:()=>$('#bset').click()};
 </script></body></html>
