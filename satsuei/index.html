@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>撮影台 v12</title>
+<title>撮影台 v12.1</title>
 <meta name="claude:search" content="深海のような暗い水中で、光る輪の抽象生命体を動かすゲームの試作。anima coreのタイトルロゴが粒にほどけて泡の殻になり、殻を突き破ると外の世界で泳いで捕食できる。残像や発光などの撮影処理をゲージで調整できる制作台でもある。">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
@@ -101,7 +101,7 @@ const DEF={count:3,gap:.55,gapK:3,fade:.55,ageBlur:.6,grow:.15,
  cnAmt:.5,cnSize:.55,cnFlow:.4,cnC1:'#2f8f9c',cnC2:'#1d3f8a',cnC3:'#8a4a2a',koma:2,
  dupN:2,dupBlur:.55,dupSpread:.35,dupAmt:.5,dupAfter:.6,
  shR:.45,shWander:.6,shWspd:.35,shSoft:.5,shTough:.45,shLine:.5,flow:.35,scLen:.45,tideSp:.3,tideAmt:.5,swarmN:.5,kelpC:'#7fe6d2',prdSize:.6,prdDark:.6,prdGap:.3,prdSpeed:.35,sqAmt:.6,fogAmt:.7,prdBump:.4,bumpPow:.5,shJig:.6,prdEyeC:'#f3e6ae',inSoft:.5,
- tiA:.72,tiN:.17,tiV:.27,tiB:.63,tiG:1,tiM:1,tiDur:.375,dBlur:.6,dSat:.5,dHaze:.5,dSmooth:.7,dSlow:.3,rimWarp:.5,drop:.5};
+ tiA:.72,tiN:.17,tiV:.27,tiB:.63,tiG:1,tiM:1,tiDur:.375,tiTc:'#e6f4ff',tiGc:'#96d2ff',tiWob:.25,tiPs:.3,tiPv:0,tiRound:0,tiPc:'#f0faff',tiPg:0,tiTurn:.33,tiOut:0,tiFl:.6,tiFs:.17,tiMd:.5,tiMs:.5,tiMw:.5,tiTr:.5,tiMz:.5,dBlur:.6,dSat:.5,dHaze:.5,dSmooth:.7,dSlow:.3,rimWarp:.5,drop:.5};
 const UI=[['残像',[['count','枚数','i',0,8],['gapK','何コマ前','i',1,12],['fade','薄くなり方'],['ageBlur','古いほどぼかす'],['grow','古いほど広がる']]],
  ['発光',[['glow','にじみ'],['glowWide','にじみの広さ'],['head','先頭の明るさ'],['env','周りを照らす'],['glowC','光の色','c']]],
  ['筆',[['width','太さ'],['kasure','かすれ'],['tsubu','粒っぽさ'],['boil','線のゆらぎ'],['soft','柔らかさ']]],
@@ -121,9 +121,12 @@ const UI=[['残像',[['count','枚数','i',0,8],['gapK','何コマ前','i',1,12]
  ['景色',[['scLen','場所の長さ'],['tideSp','明暗の移ろい'],['tideAmt','明暗の幅'],['swarmN','群れの数'],['sqAmt','海溝の狭さ'],['fogAmt','冷たい曇り'],['kelpC','森の光','c']]],
  ['ヌシ共通',[['prdGap','来る間隔'],['bumpPow','小突く強さ']]],
  ['ヌシ',[]],
- ['タイトル',[['tiDur','表示時間'],['tiA','文字の濃さ'],['tiN','粒の量'],['tiV','粒の速さ'],['tiB','粒の明るさ'],['tiG','発光'],['tiM','ほどける粒']]],
- ['幻想',[['dBlur','ぼかし'],['dSat','色の薄さ'],['dHaze','白いもや'],['dSmooth','ぬるっと（タメツメを消す）'],['dSlow','ゆったり'],['rimWarp','縁のゆがみ'],['drop','膜の雫']]]];
-const GRP=[['見た目',[0,1,2,3,4,5,6,20]],['動き',[7,8,9,10,11,12,13,14]],['世界',[19,15,16,17,18]]];let grp=1;
+ ['文字',[['tiDur','表示時間'],['tiA','文字の濃さ'],['tiTc','文字の色','c'],['tiWob','文字の揺れ'],['tiG','発光'],['tiGc','発光の色','c']]],
+ ['幻想',[['dBlur','ぼかし'],['dSat','色の薄さ'],['dHaze','白いもや'],['dSmooth','ぬるっと（タメツメを消す）'],['dSlow','ゆったり'],['rimWarp','縁のゆがみ'],['drop','膜の雫']]],
+ ['粒',[['tiN','量'],['tiPs','大きさ'],['tiPv','大きさのばらつき'],['tiRound','丸み'],['tiB','明るさ'],['tiPg','粒の光'],['tiPc','粒の色','c']]],
+ ['粒の動き',[['tiV','速さ'],['tiTurn','曲がりやすさ'],['tiOut','文字からはみ出す'],['tiFl','ちらつき'],['tiFs','ちらつきの速さ']]],
+ ['ほどける',[['tiM','濃さ'],['tiMd','速さ'],['tiMs','散らばり'],['tiMw','ふらつき'],['tiTr','軌跡の長さ'],['tiMz','大きさ']]]];
+const GRP=[['見た目',[0,1,2,3,4,5,6,20]],['動き',[7,8,9,10,11,12,13,14]],['世界',[15,16,17,18]],['タイトル',[19,21,22,23]]];let grp=1;
 const KEY='satsuei';let V={...DEF},FRAMES=null,RECENT=[];
 const hsl2hex=(h,s,l)=>{const c=document.createElement('canvas').getContext('2d');c.fillStyle=`hsl(${h*360},${s}%,${l}%)`;return c.fillStyle};
 try{let s=JSON.parse(localStorage.getItem(KEY)||'null');if(!s)for(const k of['satsuei-1d','satsuei-1c','satsuei-1b','satsuei-1']){const o=JSON.parse(localStorage.getItem(k)||'null');if(o){s=o;break}}
@@ -274,16 +277,17 @@ function tiBuild(){const o=mk(SW,SH).getContext('2d');o.font=TFONT();o.textBasel
  TI.L=[...TXT].map((ch,i)=>{const w=o.measureText(ch).width;const L={ch,x0:x,x1:x+w,cx:x+w/2,i};x+=w;return L});o.fillStyle='#fff';o.fillText(TXT,SW/2-tw/2,TIY);
  const d=o.getImageData(0,0,SW,SH).data;tiMask=new Uint8Array(SW*SH);const pts=[];for(let i=0;i<SW*SH;i++){if(d[i*4+3]>80){tiMask[i]=1;if(Math.random()<.25)pts.push(i)}}
  const la=x=>{for(const l of TI.L)if(x>=l.x0&&x<l.x1)return l.i;return 0};
- TI.P=pts.map(i=>{const x=i%SW,y=(i/SW)|0;return{x:x+.5,y:y+.5,a:Math.random()*6.28,r:Math.random(),ph:Math.random()*6.28,li:la(x)}});
+ TI.P=pts.map(i=>{const x=i%SW,y=(i/SW)|0;return{x:x+.5,y:y+.5,ix:x+.5,iy:y+.5,a:Math.random()*6.28,r:Math.random(),r2:Math.random(),ph:Math.random()*6.28,li:la(x)}});
  const ap=TI.P.filter(p=>p.li===4);let mx=-1;ap.forEach(p=>mx=Math.max(mx,p.x));const bowl=ap.filter(p=>p.x<mx-7*TK);let sx=0,sy=0;bowl.forEach(p=>{sx+=p.x;sy+=p.y});
  TI.aC=bowl.length?{x:sx/bowl.length,y:sy/bowl.length}:{x:TI.L[4].cx,y:TIY};TI.ok=true}
 const tiIn=(x,y)=>{x|=0;y|=0;return x>=0&&y>=0&&x<SW&&y<SH&&tiMask[y*SW+x]};
-const tiWob=(li,t)=>Math.sin(t*1.3+li*.7)*2.5*TK;
+const tiWob=(li,t)=>Math.sin(t*1.3+li*.7)*lerp(0,10,V.tiWob)*TK;
+const tdC={};function tiDot(c){if(tdC[c])return tdC[c];const q=mk(32,32),g=q.getContext('2d'),gr=g.createRadialGradient(16,16,0,16,16,16),rgb=hexRGB(c);gr.addColorStop(0,`rgba(${rgb},.9)`);gr.addColorStop(.3,`rgba(${rgb},.35)`);gr.addColorStop(1,`rgba(${rgb},0)`);g.fillStyle=gr;g.fillRect(0,0,32,32);return tdC[c]=q}
 const tiEase=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
 function startMorph(){if(WD.phase!=='title'||!TI.ok)return;WD.phase='morph';TI.mt=0;const aC=TI.aC;
- for(const q of TI.P){q.sx=q.x;q.sy=q.y+tiWob(q.li,TI.t);q.ang=Math.atan2(q.sy-aC.y,q.sx-aC.x);if(q.li!==4){q.ta=Math.random()*6.28;q.dl=.1+Math.abs(TI.L[q.li].cx-aC.x)/SW*1.1+Math.random()*.5;q.du=1.3+Math.random()*1.2;q.sw=(Math.random()-.5)*200*TK;q.wa=(4+Math.random()*14)*TK;q.wf=1+Math.random()*3;q.os=.2+Math.random()*.5;q.rad=.9+Math.random()*.2;q.sz=(.6+Math.random()*1.8)*TK}}
+ for(const q of TI.P){q.sx=q.x;q.sy=q.y+tiWob(q.li,TI.t);q.ang=Math.atan2(q.sy-aC.y,q.sx-aC.x);if(q.li!==4){q.ta=Math.random()*6.28;q.dl=.1+Math.abs(TI.L[q.li].cx-aC.x)/SW*1.1+Math.random()*.5;const mf=lerp(1.6,.4,V.tiMd);q.dl*=mf;q.du=(1.3+Math.random()*1.2)*mf;q.sw=(Math.random()-.5)*200*TK*V.tiMs*2;q.wa=(4+Math.random()*14)*TK*V.tiMw*2;q.wf=1+Math.random()*3;q.os=.2+Math.random()*.5;q.rad=.9+Math.random()*.2;q.sz=(.6+Math.random()*1.8)*TK*V.tiMz*2}}
  tix.clearRect(0,0,SW,SH)}
-function titleStep(dt){TI.t+=dt;if(WD.phase==='title'){if(TI.ok&&TI.t>lerp(4,20,V.tiDur))startMorph();return}
+function titleStep(dt){TI.t+=dt;if(WD.phase==='title'){if(TI.ok&&TI.t>lerp(4,20,V.tiDur)&&!document.body.classList.contains('card'))startMorph();return}
  if(WD.phase==='morph'){TI.mt+=dt;const p=TI.mt;TI.memb=tiEase((p-3)/.9);TI.meA=tiEase((p-2.6)/.8);if(p>4.3){WD.phase='shell';TI.memb=1;TI.meA=1;hist.length=0;WD.svx=WD.svy=0}}}
 function titleReset(){WD.phase='title';TI.t=0;TI.mt=-1;TI.memb=0;TI.meA=0;WD.J+=WD.camX;WD.camX=0;WD.bub=[];WD.fl=[];WD.sx=WD.sy=WD.svx=WD.svy=0;WD.bul=WD.bulV=0;WD.sq=1;WD.sqV=0;hist.length=0;LOOK.d=0;tix.clearRect(0,0,SW,SH)}
 function lookStep(dt){const lt=WD.phase==='title'?0:WD.phase==='morph'?tiEase((TI.mt-1.5)/2):WD.phase==='shell'?1:0;
@@ -299,21 +303,23 @@ function dreamPost(t){const dd=LOOK.d;
 function tiDraw(t){if(!TI.ok)return;const ph=WD.phase;if(ph!=='title'&&ph!=='morph')return;const p=ph==='morph'?TI.mt:-1,dens=V.tiN,v=V.tiV*1.2*TK,pb=V.tiB,glow=V.tiG,ma=V.tiM;
  const melt=p<0?0:tiEase(p/.45),ring=tiEase((p-.3)/.8),move=tiEase((p-1.2)/1.4),fade=tiEase((p-3.1)/.9);const solidA=V.tiA*(1-melt);const C=shC(),aC=TI.aC;
  const ac={x:aC.x+(C.x-aC.x)*move,y:aC.y+(C.y-aC.y)*move},s0=SW*lerp(.03,.12,V.size),rr=lerp(15*TK,s0*.55,move);
- if(solidA>.01){sc.save();sc.font=TFONT();sc.textAlign='center';sc.textBaseline='middle';sc.shadowColor='rgba(150,210,255,.9)';sc.shadowBlur=glow*22*TK;sc.globalCompositeOperation='source-over';
-  for(const L of TI.L){if(L.ch===' ')continue;sc.fillStyle=`rgba(230,244,255,${solidA})`;sc.fillText(L.ch,L.cx,TIY+tiWob(L.i,t))}sc.restore()}
- if(p<0)tix.clearRect(0,0,SW,SH);else{tix.globalCompositeOperation='destination-out';tix.fillStyle=`rgba(0,0,0,${p<3.4?.3:.5})`;tix.fillRect(0,0,SW,SH);tix.globalCompositeOperation='source-over'}
- tix.fillStyle='rgb(240,250,255)';const ps=1.6*TK;
+ if(solidA>.01){sc.save();sc.font=TFONT();sc.textAlign='center';sc.textBaseline='middle';sc.shadowColor=V.tiGc;sc.shadowBlur=glow*22*TK;sc.globalCompositeOperation='source-over';const tcol=hexRGB(V.tiTc);
+  for(const L of TI.L){if(L.ch===' ')continue;sc.fillStyle=`rgba(${tcol},${solidA})`;sc.fillText(L.ch,L.cx,TIY+tiWob(L.i,t))}sc.restore()}
+ if(p<0)tix.clearRect(0,0,SW,SH);else{tix.globalCompositeOperation='destination-out';tix.fillStyle=`rgba(0,0,0,${p<3.4?lerp(.6,.02,V.tiTr):Math.max(.5,lerp(.6,.02,V.tiTr))})`;tix.fillRect(0,0,SW,SH);tix.globalCompositeOperation='source-over'}
+ tix.fillStyle=V.tiPc;const psB=lerp(.4,4.4,V.tiPs)*TK,round=V.tiRound>.5,pg=V.tiPg,pdot=pg>.01?tiDot(V.tiPc):null,turn=lerp(0,1.5,V.tiTurn),outR=V.tiOut*16*TK,fs=lerp(.2,6,V.tiFs);
+ const put=(x,y,sz,al)=>{tix.globalAlpha=al;if(round){tix.beginPath();tix.arc(x,y,sz/2,0,6.28);tix.fill()}else tix.fillRect(x-sz/2,y-sz/2,sz,sz);if(pdot){const h=sz*3.5;tix.globalAlpha=al*pg;tix.drawImage(pdot,x-h,y-h,h*2,h*2)}};
  for(const q of TI.P){if(q.r>dens)continue;
-  if(p<0){q.a+=(Math.random()-.5)*.5;const nx=q.x+Math.cos(q.a)*v,ny=q.y+Math.sin(q.a)*v;if(tiIn(nx,ny)){q.x=nx;q.y=ny}else q.a+=Math.PI*(.6+Math.random()*.8)}
-  const flick=.4+.6*Math.abs(Math.sin(t*1.2+q.r*20));
-  if(p<0){const al=flick*pb;if(al>.02){tix.globalAlpha=al;tix.fillRect(q.x-ps/2,q.y+tiWob(q.li,t)-ps/2,ps,ps)}continue}
-  if(q.li===4){const rx=ac.x+Math.cos(q.ang+t*1.5*ring)*rr,ry=ac.y+Math.sin(q.ang+t*1.5*ring)*rr;const x=q.sx+(rx-q.sx)*ring,y=q.sy+(ry-q.sy)*ring;tix.globalAlpha=Math.max(flick*pb,ring)*(1-fade);tix.fillRect(x-ps/2,y-ps/2,ps,ps);continue}
-  const u=tiEase((p-q.dl)/q.du),oa=q.ta+t*q.os,tx=C.x+Math.cos(oa)*C.r*q.rad,ty=C.y+Math.sin(oa)*C.r*q.rad*.95,mx=(q.sx+tx)/2+q.sw,my=(q.sy+ty)/2-70*TK;
+  const ps=psB*(1+(q.r2-.5)*1.6*V.tiPv);
+  if(p<0){q.a+=(Math.random()-.5)*turn;const nx=q.x+Math.cos(q.a)*v,ny=q.y+Math.sin(q.a)*v;if(tiIn(nx,ny)){q.x=nx;q.y=ny;q.ix=nx;q.iy=ny}else if(outR>0&&Math.hypot(nx-q.ix,ny-q.iy)<outR){q.x=nx;q.y=ny}else q.a+=Math.PI*(.6+Math.random()*.8)}
+  const flick=1-V.tiFl*(1-Math.abs(Math.sin(t*fs+q.r*20)));
+  if(p<0){const al=flick*pb;if(al>.02)put(q.x,q.y+tiWob(q.li,t),ps,al);continue}
+  if(q.li===4){const rx=ac.x+Math.cos(q.ang+t*1.5*ring)*rr,ry=ac.y+Math.sin(q.ang+t*1.5*ring)*rr;const x=q.sx+(rx-q.sx)*ring,y=q.sy+(ry-q.sy)*ring;put(x,y,ps,Math.max(flick*pb,ring)*(1-fade));continue}
+  const u=tiEase((p-q.dl)/q.du),oa=q.ta+t*q.os,tx=C.x+Math.cos(oa)*C.r*q.rad,ty=C.y+Math.sin(oa)*C.r*q.rad*.95,mx=(q.sx+tx)/2+q.sw,my=(q.sy+ty)/2-70*TK*V.tiMs*2;
   let x=(1-u)*(1-u)*q.sx+2*(1-u)*u*mx+u*u*tx,y=(1-u)*(1-u)*q.sy+2*(1-u)*u*my+u*u*ty;const wv=Math.sin(u*Math.PI)*q.wa;x+=Math.sin(t*q.wf+q.ph)*wv;y+=Math.cos(t*q.wf*.8+q.ph)*wv;
   const mid=u<=0?1:(.35+.65*(1-Math.sin(u*Math.PI)));let al=ma*flick*mid*(1-fade);if(u<=0)al=Math.max(al,flick*pb*(1-melt)+ma*flick*melt);
-  if(al>.02){tix.globalAlpha=al;tix.beginPath();tix.arc(x,y,q.sz,0,6.28);tix.fill()}}
+  if(al>.02){tix.globalAlpha=al;tix.beginPath();tix.arc(x,y,q.sz,0,6.28);tix.fill();if(pdot){const h=q.sz*3.5;tix.globalAlpha=al*pg;tix.drawImage(pdot,x-h,y-h,h*2,h*2)}}}
  tix.globalAlpha=1;
- if(p>=0&&ring>.5){const ra=(1-TI.meA)*(1-fade*.5);if(ra>.01){tix.save();tix.shadowColor='rgba(150,210,255,.9)';tix.shadowBlur=glow*16*TK;for(let i=4;i>=0;i--){tix.strokeStyle=`rgba(220,240,255,${(.8-i*.15)*ra})`;tix.lineWidth=2.5*TK;tix.beginPath();tix.arc(ac.x-i*5*TK,ac.y+Math.sin(t*3-i*.5)*3*TK,rr,0,6.28);tix.stroke()}tix.restore()}}
+ if(p>=0&&ring>.5){const ra=(1-TI.meA)*(1-fade*.5);if(ra>.01){tix.save();tix.shadowColor=V.tiGc;tix.shadowBlur=glow*16*TK;for(let i=4;i>=0;i--){tix.strokeStyle=`rgba(220,240,255,${(.8-i*.15)*ra})`;tix.lineWidth=2.5*TK;tix.beginPath();tix.arc(ac.x-i*5*TK,ac.y+Math.sin(t*3-i*.5)*3*TK,rr,0,6.28);tix.stroke()}tix.restore()}}
  sc.globalCompositeOperation='source-over';sc.globalAlpha=1;sc.drawImage(tiC,0,0)}
 document.fonts.load(TFONT()).then(tiBuild,tiBuild);setTimeout(()=>{if(!TI.ok)tiBuild()},2500);
 /* 破った後だけ出る、ブロスタのパッド（休んでいる位置） */
@@ -493,7 +499,7 @@ let tab=7;
 function layoutCard(){const c=$('#card'),W=innerWidth,Hh=innerHeight;if(Hh>W)Object.assign(c.style,{left:'8px',right:'8px',bottom:'calc(env(safe-area-inset-bottom) + 8px)',top:'auto',width:'auto'});else Object.assign(c.style,{right:'10px',left:'auto',top:'70px',bottom:'auto',width:Math.min(400,W*.42)+'px'})}
 function renderCard(){if(!GRP[grp][1].includes(tab))tab=GRP[grp][1][0];$('#tabs').innerHTML=GRP.map((g,i)=>`<button data-g="${i}" class="grp ${i===grp?'on':''}">${g[0]}</button>`).join('')+'<span class="sep"></span>'+GRP[grp][1].map(i=>`<button data-i="${i}" class="${i===tab?'on':''}">${UI[i][0]}</button>`).join('');
  if(UI[tab][0]==='つなぎ'){renderRows();return}if(UI[tab][0]==='ヌシ'){renderNushi();return}
- $('#gs').innerHTML=UI[tab][1].map(([k,lb,ty,a,b])=>ty==='c'?`<div class="g"><label>${lb}</label><button class="sw" data-c="${k}" style="background:${V[k]}"></button></div>`:ty==='i'?`<div class="g"><label>${lb}</label><input type="range" min="${a}" max="${b}" step="1" data-k="${k}" value="${V[k]}"><b>${V[k]}</b></div>`:`<div class="g"><label>${lb}</label><input type="range" min="0" max="1" step="0.005" data-k="${k}" value="${V[k]}"><b>${Math.round(V[k]*100)}</b></div>`).join('')+(UI[tab][0]==='生き物'?'<div class="g"><button class="wide" id="getall">全部のつなぎをもらう（制作用）</button></div><div class="g"><button class="wide" id="resetrows">最初の状態に戻す</button></div>':UI[tab][0]==='殻'?'<div class="g"><button class="wide" id="shreset">殻に戻す（制作用）</button></div>':UI[tab][0]==='景色'?'<div class="g"><button class="wide" id="scnext">次の場所へ（制作用）</button></div>':UI[tab][0]==='タイトル'?'<div class="g"><button class="wide" id="tireset">タイトルからもう一回（制作用）</button></div>':UI[tab][0]==='ヌシ共通'?'<div class="g"><button class="wide" id="prnow">今すぐ来る（制作用）</button></div><div class="g"><button class="wide" id="prbump">ゴツン（制作用）</button></div>':'')}
+ $('#gs').innerHTML=UI[tab][1].map(([k,lb,ty,a,b])=>ty==='c'?`<div class="g"><label>${lb}</label><button class="sw" data-c="${k}" style="background:${V[k]}"></button></div>`:ty==='i'?`<div class="g"><label>${lb}</label><input type="range" min="${a}" max="${b}" step="1" data-k="${k}" value="${V[k]}"><b>${V[k]}</b></div>`:`<div class="g"><label>${lb}</label><input type="range" min="0" max="1" step="0.005" data-k="${k}" value="${V[k]}"><b>${Math.round(V[k]*100)}</b></div>`).join('')+(UI[tab][0]==='生き物'?'<div class="g"><button class="wide" id="getall">全部のつなぎをもらう（制作用）</button></div><div class="g"><button class="wide" id="resetrows">最初の状態に戻す</button></div>':UI[tab][0]==='殻'?'<div class="g"><button class="wide" id="shreset">殻に戻す（制作用）</button></div>':UI[tab][0]==='景色'?'<div class="g"><button class="wide" id="scnext">次の場所へ（制作用）</button></div>':['文字','粒','粒の動き','ほどける'].includes(UI[tab][0])?'<div class="g"><button class="wide" id="tireset">タイトルからもう一回</button><button class="wide" id="timorph">化ける</button></div>':UI[tab][0]==='ヌシ共通'?'<div class="g"><button class="wide" id="prnow">今すぐ来る（制作用）</button></div><div class="g"><button class="wide" id="prbump">ゴツン（制作用）</button></div>':'')}
 $('#tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.g!=null){grp=+b.dataset.g;tab=GRP[grp][1][0]}else tab=+b.dataset.i;renderCard()};
 $('#gs').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;V[k]=+e.target.value;e.target.nextElementSibling.textContent=(k==='count'||k==='dupN'||k==='fangN'||k==='koma'||k==='gapK')?V[k]:Math.round(V[k]*100);if(k==='tiN'||k==='tiA')0});
 $('#gs').addEventListener('change',save);
@@ -545,7 +551,7 @@ $('#gs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){i
   if(b.id==='nadd'){V.nushi.splice(NSEL+1,0,{...V.nushi[NSEL]});NSEL++;save();renderNushi();return}if(b.id==='ndel'){V.nushi.splice(NSEL,1);NSEL=Math.max(0,NSEL-1);save();renderNushi();return}
   if(b.id==='ncall'||b.id==='nbump'){WD.pr=null;WD.pt=0;WD.forceIdx=NSEL;WD.forceBump=b.id==='nbump';return}}});
 $('#gs').addEventListener('input',e=>{const k=e.target.dataset.nk;if(!k)return;const n=V.nushi[NSEL],v=+e.target.value;n[k]=v;e.target.nextElementSibling.textContent=(k==='eyeN'||k==='armN'||k==='seg')?v:Math.round(v*100)});
-$('#gs').addEventListener('click',e=>{if(e.target.id==='tireset'){titleReset();return}if(e.target.id==='shreset'){shellReset();return}if(e.target.id==='scnext'){const L=scL();WD.J=(Math.floor((WD.J+WD.camX)/L)+1)*L-WD.camX+1;return}if(e.target.id==='prnow'){if(!WD.pr)WD.pt=0;return}if(e.target.id==='prbump'){WD.pr=null;WD.pt=0;WD.forceBump=true;return}
+$('#gs').addEventListener('click',e=>{if(e.target.id==='tireset'){titleReset();return}if(e.target.id==='timorph'){if(WD.phase!=='title')titleReset();startMorph();return}if(e.target.id==='shreset'){shellReset();return}if(e.target.id==='scnext'){const L=scL();WD.J=(Math.floor((WD.J+WD.camX)/L)+1)*L-WD.camX+1;return}if(e.target.id==='prnow'){if(!WD.pr)WD.pt=0;return}if(e.target.id==='prbump'){WD.pr=null;WD.pt=0;WD.forceBump=true;return}
  if(e.target.id==='getall'){for(const t of PTYPES)for(const r of PREY[t].rows)if(!V.rows.some(x=>x.s===r.s&&x.q===r.q&&x.t===r.t)&&V.rows.length<10)V.rows.push({...r});RS=[];save();toast('全部のつなぎを入れた');return}
  if(e.target.id==='resetrows'){V.rows=JSON.parse(JSON.stringify(START_ROWS));V.base={};RS=[];save();toast('最初の状態に戻した');return}
  if(e.target.id==='addrow'){V.rows.push({s:'speed',q:'raw',t:'width',a:.2,qa:.5,qb:.5});selRow=V.rows.length-1;RS=[];save();renderRows();return}
