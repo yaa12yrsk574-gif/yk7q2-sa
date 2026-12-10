@@ -1,0 +1,119 @@
+{
+  "date": "2026-12-10",
+  "step": 0.04,
+  "normalization": "reference scan height = 4; models use the same world transform",
+  "regions": {
+    "face": [
+      -0.55,
+      0.4,
+      2.22,
+      3.1,
+      0.1
+    ],
+    "eye": [
+      -0.27,
+      0.25,
+      2.69,
+      3.1,
+      0.16
+    ]
+  },
+  "metric": "Mean of both directed area-sampled point-to-triangle distances. Candidate search uses 32 nearest triangle centroids; approximate, not a certified exact surface distance.",
+  "sample_seed": 217,
+  "target": "https://github.com/alecjacobson/common-3d-test-models/blob/master/data/stanford-bunny.obj",
+  "calibration": "Head ellipsoid parameters and eye controls were calibrated on this same bunny. This does not establish reconstruction performance on an unseen shape or on human anatomy.",
+  "results": {
+    "base": {
+      "vertices": 101776,
+      "triangles": 203548,
+      "nonmanifold_edges": 0,
+      "minimum_area": 8.567972963483224e-13,
+      "finite": true,
+      "face": {
+        "mean": 0.08580500255270096,
+        "p95": 0.20943575981785537,
+        "sample_counts": [
+          4000,
+          4000
+        ]
+      },
+      "eye": {
+        "mean": 0.1054602568895417,
+        "p95": 0.23660381558120092,
+        "sample_counts": [
+          788,
+          1228
+        ]
+      }
+    },
+    "envelope": {
+      "vertices": 103948,
+      "triangles": 207892,
+      "nonmanifold_edges": 0,
+      "minimum_area": 8.567972963483224e-13,
+      "finite": true,
+      "face": {
+        "mean": 0.037668784850595875,
+        "p95": 0.10409190392907526,
+        "sample_counts": [
+          4000,
+          4000
+        ]
+      },
+      "eye": {
+        "mean": 0.052916756854912504,
+        "p95": 0.12403746771413487,
+        "sample_counts": [
+          1474,
+          1228
+        ]
+      }
+    },
+    "cut": {
+      "vertices": 103958,
+      "triangles": 207912,
+      "nonmanifold_edges": 0,
+      "minimum_area": 8.567972963483224e-13,
+      "finite": true,
+      "face": {
+        "mean": 0.035220669896144904,
+        "p95": 0.09756942518663576,
+        "sample_counts": [
+          4000,
+          4000
+        ]
+      },
+      "eye": {
+        "mean": 0.044098942563958056,
+        "p95": 0.10116052587022899,
+        "sample_counts": [
+          1543,
+          1228
+        ]
+      }
+    },
+    "joined": {
+      "vertices": 103948,
+      "triangles": 207892,
+      "nonmanifold_edges": 0,
+      "minimum_area": 8.567972963483224e-13,
+      "finite": true,
+      "face": {
+        "mean": 0.035407579926857044,
+        "p95": 0.09698901558397442,
+        "sample_counts": [
+          4000,
+          4000
+        ]
+      },
+      "eye": {
+        "mean": 0.045100587406420756,
+        "p95": 0.10031351943655936,
+        "sample_counts": [
+          1542,
+          1228
+        ]
+      }
+    }
+  }
+}

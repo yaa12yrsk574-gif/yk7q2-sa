@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>隣接面の造形研究02｜顔</title>
+<style>
+:root{color-scheme:light}*{box-sizing:border-box}body{margin:0;background:#eef0f2;color:#26323b;font:15px system-ui,sans-serif}main{max-width:980px;margin:auto;padding:20px 16px 48px}h1{font-size:25px;line-height:1.5}h2{font-size:19px}h3{font-size:15px}p{line-height:1.8}section{background:#fff;border:1px solid #d5dade;border-radius:12px;margin:20px 0;padding:18px}a{color:#245c82}img,canvas{display:block;width:100%;height:auto;background:#e6e9eb;border-radius:5px}figure{margin:20px 0}figcaption{margin-bottom:7px;font-weight:600}.views{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;color:#62717b;font-size:12px}small,.note{color:#596974;line-height:1.7}.table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px;min-width:380px}td,th{text-align:left;border-bottom:1px solid #ddd;padding:10px 8px}td.num{font-variant-numeric:tabular-nums}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:14px 0}.row input[type=range]{flex:1;min-width:140px}button,input,select{font:inherit}button,select{padding:9px 12px;background:white;border:1px solid #b5c3ca;border-radius:7px}button{cursor:pointer}button:disabled{cursor:wait;opacity:.6}.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}.result{border-left:4px solid #c08b35;padding-left:14px}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #527ca5;outline-offset:3px}[hidden]{display:none!important}@media(max-width:520px){main{padding:12px}section{padding:13px}h1{font-size:22px}.pair{gap:6px}.row select{max-width:100%}}
+</style>
+</head>
+<body><main>
+<nav><a href="bunny-surfaces.html">← 前回：耳の隣接面</a></nav>
+<h1>隣接面の造形研究 02｜顔</h1>
+<p>耳で使った「縁と内面を一緒に定義する」考え方を、同じウサギの目の周囲へ移した比較です。</p>
+<section>
+<h2>今回わかったこと</h2>
+<div class="result"><p><b>頭の大きな形は近づきましたが、目はまだ自然になっていません。</b><br>今回の顔では、面を滑らかにつなぐ方法が、楕円体で削る方法より優れるという結果は得られませんでした。</p></div>
+<p>まず頭部と口元の位置・幅・奥行きを再調整。その同じ形に対し、①凹みなし、②楕円体による減算、③縁・底面・中央のふくらみをつないだ面、を比較しました。③の輪郭と傾きは②の楕円体と共通です。</p>
+<div class="table-wrap"><table><thead><tr><th>条件</th><th>顔の距離 ↓</th><th>目周辺の距離 ↓</th></tr></thead><tbody id="results"><tr><td colspan="3">計測結果を読込中…</td></tr></tbody></table></div>
+<p class="note">全高4の実測モデルを基準にした、表面間の距離の概算です。顔と目の評価範囲は固定しています。改善の大半は頭全体の再調整によるもので、③だけの成果としては扱えません。</p>
+<small>同じ実測モデルを参照して形を調整した評価です。未知の形や人体での再現力は評価していません。<a href="face-study-results.json?v=d5cc75937ebb">計測条件と数値</a></small>
+</section>
+<section>
+<h2>同じ視点と照明で比較</h2>
+<p class="note">画像を押すと拡大できます。目がない状態と見比べると、凹み単独の変化を確認できます。</p>
+<div class="views"><span>−14°</span><span>20°</span><span>40°</span><span>69°</span></div>
+<figure><figcaption>実測モデル</figcaption><a href="face-study-assets/scan.png"><img src="face-study-assets/scan.png" width="1280" height="360" alt="実測されたウサギの顔を4方向から確認"></a></figure>
+<figure><figcaption>元の素体</figcaption><a href="face-study-assets/base.png"><img src="face-study-assets/base.png" width="1280" height="360" alt="調整前の顔の4方向比較"></a></figure>
+<figure><figcaption>① 頭全体を再調整・凹みなし</figcaption><a href="face-study-assets/envelope.png"><img src="face-study-assets/envelope.png" width="1280" height="360" alt="頭の位置と大きな形のみを調整した比較"></a></figure>
+<figure><figcaption>② 同じ頭から楕円体で削る</figcaption><a href="face-study-assets/cut.png"><img src="face-study-assets/cut.png" width="1280" height="360" alt="同じ位置と傾きの楕円体を減算した目の比較"></a></figure>
+<figure><figcaption>③ 同じ頭に、縁から底までつながった面を作る</figcaption><a href="face-study-assets/joined.png"><img src="face-study-assets/joined.png" width="1280" height="360" alt="滑らかな縁と底面と中央のふくらみで構成した目の比較"></a></figure>
+</section>
+<section>
+<h2>回転・断面を確認</h2>
+<p>顔の裏や全身とのつながりも確認できます。</p>
+<button id="start" type="button">回転比較を開く</button>
+<p id="status" role="status" aria-live="polite"></p>
+<div id="fallback" hidden><label>実測モデルを読み込めない場合：<input id="file" type="file" accept=".obj"></label></div>
+<div id="interactive" hidden>
+<div class="row"><label for="mode">造形</label><select id="mode"><option value="joined">③ つながった面</option><option value="cut">② 楕円体で削る</option><option value="envelope">① 頭全体のみ調整</option><option value="base">元の素体</option></select><label for="scope">範囲</label><select id="scope"><option value="face">顔</option><option value="whole">全身</option></select></div>
+<div class="row"><label for="angle">回転</label><input id="angle" type="range" min="0" max="360" value="40"><output id="deg" for="angle">40°</output></div>
+<div class="pair"><div><h3>実測</h3><canvas id="viewA" aria-label="実測モデルの回転表示"></canvas></div><div><h3>造形</h3><canvas id="viewB" aria-label="選択した造形の回転表示"></canvas></div></div>
+<div class="row"><label for="height">断面の高さ</label><input id="height" type="range" min="250" max="305" value="285"><output id="heightLabel" for="height">2.85</output></div>
+<canvas id="slice" style="max-width:560px;margin:auto" aria-label="同じ高さでの顔の水平断面比較"></canvas>
+<p class="note">黒＝実測、灰＝凹みなし、青＝楕円体で削る、赤＝つながった面。縦軸は顔の奥行きです。</p>
+<button id="save" type="button">選んだ造形データを保存</button>
+</div>
+</section>
+<section>
+<h2>残った課題</h2>
+<p>③は削り口の急な変化を減らせても、実測にある上まぶたの折れや頬への流れを再現できていません。なめらかにつながることと、その部位らしい形になることは別の条件でした。</p>
+<p><b>次の仮説：</b>上まぶたの折れ、下まぶたから頬への流れ、眼球のふくらみに、それぞれ異なる境界条件を与える必要がある。今回はこの作り分けまで実装していません。</p>
+<small>途中で試した局所的な大きな形の補正は、複数方向から見たときに段差を生んだため不採用。ここでは頭全体の形を再構成した版を表示しています。</small>
+</section>
+<footer class="note">参照：<a href="https://github.com/alecjacobson/common-3d-test-models/blob/master/data/stanford-bunny.obj">Stanford Bunny 実測OBJ</a>。体と耳の形を定めるパラメータは固定し、頭との接続は再計算しています。</footer>
+</main>
+<script src="tools/visual-review-01.js?v=deca13994959"></script>
+<script src="tools/bunny-carve.js?v=a81548535cec"></script>
+<script src="tools/bunny-face.js?v=6992ee9837e1"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),models={},sources={};
+let busy=false,ready=false,pendingRotation=0,pendingSection=0;
+const yieldFrame=()=>new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
+function draw(id,r){const c=$(id);c.width=r.W;c.height=r.H;const x=c.getContext('2d'),im=x.createImageData(r.W,r.H);for(let i=0,j=0;i<r.pix.length;i+=3,j+=4){im.data[j]=r.pix[i];im.data[j+1]=r.pix[i+1];im.data[j+2]=r.pix[i+2];im.data[j+3]=255}x.putImageData(im,0,0)}
+function rotate(){if(!ready)return;cancelAnimationFrame(pendingRotation);pendingRotation=requestAnimationFrame(()=>{const a=Number($('angle').value),id=$('mode').value,o=$('scope').value==='whole'?{center:[0,2,0],extent:4.9}:{center:[-1.3,2.67,.72],extent:1.9};$('deg').textContent=a+'°';draw('viewA',renderStudy(sources.scan,[a*Math.PI/180],{...o,width:360,height:360}));draw('viewB',renderStudy(sources[id],[a*Math.PI/180],{...o,width:360,height:360}))})}
+function section(){if(!ready)return;cancelAnimationFrame(pendingSection);pendingSection=requestAnimationFrame(()=>{const y=Number($('height').value)/100;$('heightLabel').textContent=y.toFixed(2);const c=$('slice');c.width=560;c.height=420;const x=c.getContext('2d');x.fillStyle='#f5f6f7';x.fillRect(0,0,560,420);x.strokeStyle='#d2d7da';x.beginPath();for(const u of [-.5,-.25,0,.25,.5]){const px=290+u*450;x.moveTo(px,20);x.lineTo(px,400)}x.stroke();for(const [id,color]of[['scan','#222b35'],['envelope','#959da3'],['cut','#4573a6'],['joined','#cc3933']]){x.strokeStyle=color;x.lineWidth=2;x.beginPath();for(const [a,b]of faceSection(models[id],y)){x.moveTo(290+a[0]*450,390-a[1]*500);x.lineTo(290+b[0]*450,390-b[1]*500)}x.stroke()}})}
+async function prepare(obj){
+if(busy||ready)return;busy=true;$('start').disabled=true;$('fallback').hidden=true;
+try{
+ $('status').textContent='実測モデルを読込中…';await yieldFrame();
+ if(obj===undefined){const r=await fetch(BUNNY_RAW);if(!r.ok)throw Error('実測モデルを取得できませんでした');obj=await r.text()}
+ models.scan=bunnyScan(obj);if(!models.scan.p.length||!models.scan.f.length||!models.scan.p.every(p=>p.every(Number.isFinite)))throw Error('OBJを読み込めませんでした');
+ $('status').textContent='元の素体を準備中…';await yieldFrame();models.base=bunnyConstruct('revised',.04);
+ $('status').textContent='頭全体の形を準備中…';await yieldFrame();models.envelope=faceEnvelopeBuild(.04);
+ $('status').textContent='2種類の目を準備中…';await yieldFrame();models.cut=faceCutBuild(.04);models.joined=faceWarp(models.envelope,'joined');
+ $('status').textContent='比較表示を準備中…';await yieldFrame();for(const [id,m]of Object.entries(models))sources[id]=bunnyText(m,id);
+ ready=true;$('interactive').hidden=false;$('start').hidden=true;rotate();section();$('status').textContent='回転・断面を比較できます。';
+}catch(e){$('status').textContent=e.message+'。OBJの手動読込も使えます。';$('fallback').hidden=false;}finally{busy=false;$('start').disabled=false}
+}
+$('start').onclick=()=>prepare();$('file').onchange=async e=>{if(e.target.files[0])await prepare(await e.target.files[0].text())};
+$('angle').oninput=$('mode').onchange=$('scope').onchange=rotate;$('height').oninput=section;
+$('save').onclick=()=>{const id=$('mode').value;if(!sources[id])return;const u=URL.createObjectURL(new Blob([sources[id]],{type:'text/plain'})),a=document.createElement('a');a.href=u;a.download='bunny-face-'+id+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
+fetch('face-study-results.json?v=d5cc75937ebb').then(r=>{if(!r.ok)throw Error('結果の読込に失敗');return r.json()}).then(d=>{const names={base:'元の素体',envelope:'① 頭全体・凹みなし',cut:'② 楕円体で削る',joined:'③ つながった面'};$('results').replaceChildren(...Object.entries(names).map(([id,name])=>{const tr=document.createElement('tr');for(const text of[name,d.results[id].face.mean.toFixed(4),d.results[id].eye.mean.toFixed(4)]){const td=document.createElement('td');td.textContent=text;td.className='num';tr.append(td)}return tr}))}).catch(()=>$('results').textContent='計測結果は「計測条件と数値」のリンクから確認できます。');
+</script>
+</body></html>
