@@ -55,3 +55,15 @@ function carveBuild(groupCount=3,amount=1,step=.065){return bunnyConstruct("revi
 function carveVolume(m){let v=0;for(const f of m.f){const a=m.p[f[0]],b=m.p[f[1]],c=m.p[f[2]];v+=bvdot(a,bvcross(b,c))/6}return Math.abs(v)}
 function carveStats(m){const e=new Map();for(const f of m.f)for(let j=0;j<3;j++){const a=f[j],b=f[(j+1)%3],k=[a,b].sort((x,y)=>x-y).join("|");e.set(k,(e.get(k)||0)+1)}return {vertices:m.p.length,faces:m.f.length,nonmanifold:[...e.values()].filter(v=>v!==2).length,volume:carveVolume(m)}}
 function carveDistance(a,b){const cell=.14,M=new Map(),key=(x,y,z)=>x+","+y+","+z;for(const p of b.p){const i=p.map(v=>Math.floor(v/cell)),k=key(...i);if(!M.has(k))M.set(k,[]);M.get(k).push(p)}let sum=0,n=0;for(let j=0;j<a.p.length;j+=Math.max(1,Math.floor(a.p.length/5000))){const p=a.p[j],i=p.map(v=>Math.floor(v/cell));let best=Infinity;for(let radius=0;radius<=8;radius++){for(let x=-radius;x<=radius;x++)for(let y=-radius;y<=radius;y++)for(let z=-radius;z<=radius;z++){if(Math.max(Math.abs(x),Math.abs(y),Math.abs(z))!==radius)continue;for(const q of M.get(key(i[0]+x,i[1]+y,i[2]+z))||[]){const d=(p[0]-q[0])**2+(p[1]-q[1])**2+(p[2]-q[2])**2;if(d<best)best=d}}if(best<(radius*cell)**2)break}if(Number.isFinite(best)){sum+=Math.sqrt(best);n++}}return sum/n}
+
+// Second pass: shallow broad eye depressions and leg transitions, leaving ear cups more distinct.
+const SOFT_CUTS=[
+ carveEar([-1.33,3.18,-.84],[.03,.76,-.65],.175,.70,.24,.42),
+ carveEar([-.52,3.34,-.22],[.78,.52,-.4],.195,.75,.24,.355),
+ carveEll([-1.40,2.52,1.27],[.22,.19,.24],[.15,1,-.15]),
+ carveEll([-.08,.91,1.21],[.25,.62,.24],[-.40,1,.13]),
+ carveEll([.63,.39,1.30],[.48,.18,.24],[.95,.15,0])
+];
+const SOFT_BASE=bunnyField("revised");
+function softCarvedField(p){const b=SOFT_BASE(p);let v=b;for(const [i,cut] of SOFT_CUTS.entries()){const n=-cut(p),k=i<2?.075:.145,h=Math.max(k-Math.abs(v-n),0)/k;v=Math.max(v,n)+h*h*k*.25}return b+Math.max(0,v-b)}
+function softCarveBuild(step=.065){return bunnyConstruct("revised",step,softCarvedField)}
