@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><title>構造線研究室 v1</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#eceff2;color:#23303b;font:14px system-ui,-apple-system,sans-serif}body{display:flex;flex-direction:column}button,select{font:inherit;color:inherit;border:1px solid #c6cdd4;background:#fff;border-radius:7px;padding:8px 10px;white-space:nowrap}button.on{background:#263d51;color:#fff;border-color:#263d51}button:disabled{opacity:.4}header{display:flex;align-items:center;gap:8px;padding:8px 10px;padding-top:calc(8px + env(safe-area-inset-top));background:white;overflow-x:auto;flex-shrink:0}header strong{font-size:14px;white-space:nowrap}#stage{position:relative;flex:1;min-height:0;overflow:hidden}#stage canvas{display:block;width:100%;height:100%;touch-action:none}#hint{position:absolute;left:10px;top:9px;background:#ffffffd9;border-radius:6px;padding:6px 8px;font-size:12px;pointer-events:none;max-width:90%}#views{position:absolute;right:8px;bottom:8px;display:flex;gap:5px}#views button{font-size:12px;padding:6px 9px}footer{background:#fff;padding:7px 10px calc(8px + env(safe-area-inset-bottom));flex-shrink:0;max-height:44vh;overflow:auto}.row{display:flex;align-items:center;gap:6px;overflow-x:auto;padding:3px 0}.row button{padding:7px 10px}.g{display:flex;align-items:center;gap:8px;min-height:32px}.g label{font-size:12px;min-width:76px}.g input{flex:1;min-width:70px;accent-color:#315f8a}.g output{width:35px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums}.tog{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:12px;padding:4px 0}.tog label{white-space:nowrap}input[type=checkbox]{accent-color:#315f8a}#msg{font-size:11px;color:#66737e;line-height:1.35}#err{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:20px;background:#eee;z-index:3}#err[hidden]{display:none}
+@media(min-width:780px) and (min-height:400px){body{display:grid;grid-template-columns:1fr 300px;grid-template-rows:auto 1fr}header{grid-column:1/3}#stage{height:100%}footer{max-height:none;padding:12px;align-self:stretch}.row{flex-wrap:wrap}.g{margin:8px 0}}
+</style></head><body>
+<header><strong>構造線研究室 v1</strong><button id="box" class="on">立方体</button><button id="torso">胸郭＋骨盤</button></header>
+<div id="stage"><div id="hint">回転：ドラッグ ／ 2本指で拡大縮小</div><div id="views"><button data-view="front">正面</button><button data-view="side">側面</button><button data-view="back">背面</button><button data-view="angle">斜め</button></div><div id="err">3Dを読み込み中…</div></div>
+<footer>
+<div class="row" id="modes"><button data-mode="orbit" class="on">回転</button><button data-mode="pen">描く</button><button data-mode="erase">消す</button><button id="undo">戻す</button><button id="clear">全消去</button></div>
+<div class="g"><label for="round">角 → 曲面</label><input id="round" type="range" min="0" max="100" value="0"><output id="roundO">0%</output></div>
+<div class="g"><label for="zoom">拡大</label><input id="zoom" type="range" min="55" max="180" value="100"><output id="zoomO">100%</output></div>
+<div id="torsoG" hidden><div class="g"><label for="width">胸郭の幅</label><input id="width" type="range" min="70" max="135" value="100"><output id="widthO">100%</output></div><div class="g"><label for="depth">厚み</label><input id="depth" type="range" min="65" max="145" value="100"><output id="depthO">100%</output></div><div class="g"><label for="tilt">胸郭の傾き</label><input id="tilt" type="range" min="-25" max="25" value="0"><output id="tiltO">0°</output></div></div>
+<div class="tog"><label><input type="checkbox" id="guide"> 見本線</label><label><input type="checkbox" id="ink" checked> 自分の線</label><label><input type="checkbox" id="shade" checked> 陰影</label><label><input type="checkbox" id="sil"> シルエット</label></div>
+<div id="msg">見本を隠して構造を予想し、描いてから回転して確認。線は3D表面に固定されます。</div>
+</footer>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
+const $=s=>document.querySelector(s),stage=$('#stage'),err=$('#err'),K='structure-study-v1';
+const initial=()=>({round:0,zoom:100,width:100,depth:100,tilt:0,strokes:[]});
+let state={model:'box',box:initial(),torso:initial()},mode='orbit',yaw=.55,pitch=.24;
+try{const a=JSON.parse(localStorage.getItem(K));if(a&&a.box&&a.torso){for(const k of ['box','torso'])state[k]={...initial(),...a[k]};state.model=a.model==='torso'?'torso':'box'}}catch(e){}
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(state))}catch(e){$('#msg').textContent='端末保存に失敗しました。'}};
+const cfg=()=>state[state.model],hist={box:[],torso:[]};function snapshot(){const a=hist[state.model];a.push(JSON.stringify(cfg().strokes));if(a.length>25)a.shift();$('#undo').disabled=!a.length}
+let renderer;try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});}catch(e){err.textContent='この端末ではWebGLを起動できません。';throw e}
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.setClearColor(0xe9edf1);renderer.outputColorSpace=THREE.SRGBColorSpace;stage.prepend(renderer.domElement);
+const canvas=renderer.domElement,scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(35,1,.05,100),root=new THREE.Group();scene.add(root);
+scene.add(new THREE.HemisphereLight(0xffffff,0x8494a7,2.0));const light=new THREE.DirectionalLight(0xffffff,2.3);light.position.set(-3,5,6);scene.add(light);const back=new THREE.DirectionalLight(0xd6e9ff,.65);back.position.set(4,2,-5);scene.add(back);
+const N=24;const parts=new Map();const ray=new THREE.Raycaster(),pointer=new THREE.Vector2();
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const defs=()=>state.model==='box'?[{id:'box',half:[.86,.86,.86],at:[0,0,0],taper:0,col:0xc5cbd1}]:[
+{id:'chest',half:[.76*cfg().width/100,.72,.43*cfg().depth/100],at:[0,.65,0],taper:.19,col:0xc7cdd3,rz:cfg().tilt*Math.PI/180},
+{id:'waist',half:[.47,.37,.31*cfg().depth/100],at:[0,-.13,0],taper:.03,col:0xbfc7ce},
+{id:'pelvis',half:[.64,.43,.40*cfg().depth/100],at:[0,-.65,0],taper:.13,col:0xc7cdd3}];
+// A fixed six-face grid maps continuously from a cube (p=infinity) to an ellipsoid (p=2).
+// Each mesh keeps the same vertex IDs through all shape edits.
+function shape(d,p){const r=cfg().round/100;let f=1;if(r>0){const n=2+Math.pow(1-r,2)*38/Math.max(r,.03);f=Math.pow(Math.abs(p[0])**n+Math.abs(p[1])**n+Math.abs(p[2])**n,-1/n)}
+const x=p[0]*f,y=p[1]*f,z=p[2]*f;const taper=1+(d.taper||0)*y;
+return new THREE.Vector3(x*d.half[0]*taper,y*d.half[1],z*d.half[2]*(1+.07*y*(d.id==='chest'?1:0)))}
+function gridData(d){const positions=[],params=[],indices=[];for(let a=0;a<3;a++)for(const s of [-1,1]){const base=params.length,u=(a+1)%3,v=(a+2)%3;for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){const p=[0,0,0];p[a]=s;p[u]=-1+2*i/N;p[v]=-1+2*j/N;params.push(p);const q=shape(d,p);positions.push(q.x,q.y,q.z)}
+for(let j=0;j<N;j++)for(let i=0;i<N;i++){const k=base+j*(N+1)+i,b=k+1,c=k+N+1,e=c+1;if(s>0)indices.push(k,b,e,k,e,c);else indices.push(k,e,b,k,c,e)}}
+const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setIndex(indices);g.computeVertexNormals();smoothSeams(g,params);return{g,params}}
+function smoothSeams(g,params){const r=cfg().round/100;if(r<=0)return;const norm=g.attributes.normal,groups=new Map();for(let i=0;i<params.length;i++){const key=params[i].map(x=>x.toFixed(5)).join(',');let list=groups.get(key);if(!list)groups.set(key,list=[]);list.push(i)}for(const ids of groups.values()){if(ids.length<2)continue;const v=new THREE.Vector3();for(const i of ids)v.add(new THREE.Vector3().fromBufferAttribute(norm,i));v.normalize();for(const i of ids)norm.setXYZ(i,v.x,v.y,v.z)}norm.needsUpdate=true}
+const gray=new THREE.MeshStandardMaterial({color:0xc5cbd1,roughness:1,metalness:0});
+const guideMat=new THREE.LineBasicMaterial({color:0xe38645,transparent:true,opacity:.95,depthTest:true});
+const penMat=new THREE.LineBasicMaterial({color:0x1763b2,depthTest:true});
+const guideGroup=new THREE.Group(),inkGroup=new THREE.Group();root.add(guideGroup,inkGroup);
+function disposeChildren(g){for(const c of [...g.children]){g.remove(c);c.geometry?.dispose()}}
+function material(d){return $('#sil').checked?new THREE.MeshBasicMaterial({color:0x253341}):$('#shade').checked?gray.clone().setValues({color:d.col}):new THREE.MeshBasicMaterial({color:d.col})}
+// Material.setValues has no return value.
+function makeMat(d){if($('#sil').checked)return new THREE.MeshBasicMaterial({color:0x253341});if(!$('#shade').checked)return new THREE.MeshBasicMaterial({color:d.col});const m=gray.clone();m.color.setHex(d.col);return m}
+function updateCamera(){const c=cfg(),dist=4.9/(c.zoom/100),target=new THREE.Vector3(0,state.model==='torso'?.08:0,0);cam.position.set(target.x+dist*Math.sin(yaw)*Math.cos(pitch),target.y+dist*Math.sin(pitch),target.z+dist*Math.cos(yaw)*Math.cos(pitch));cam.lookAt(target);cam.updateMatrixWorld();renderer.render(scene,cam)}
+function off(q){return q.clone().add(q.clone().normalize().multiplyScalar(.006))}
+function guideLine(part,ps){const arr=ps.map(p=>off(shape(part.d,p)).applyMatrix4(part.mesh.matrix));guideGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(arr),guideMat))}
+function guides(){disposeChildren(guideGroup);for(const p of parts.values()){
+// Cross sections: three transverse loops; sagittal and coronal centre loops; original face boundaries.
+for(const y of [-.5,0,.5]){const a=[];for(const [x0,z0,x1,z1] of [[-1,1,1,1],[1,1,1,-1],[1,-1,-1,-1],[-1,-1,-1,1]])for(let i=0;i<=N;i++){const t=i/N;a.push([x0+(x1-x0)*t,y,z0+(z1-z0)*t])}guideLine(p,a)}
+for(const axis of [0,2]){const a=[];for(const [u0,v0,u1,v1] of [[-1,1,1,1],[1,1,1,-1],[1,-1,-1,-1],[-1,-1,-1,1]])for(let i=0;i<=N;i++){const t=i/N,xyz=[0,0,0];xyz[axis]=0;xyz[1]=u0+(u1-u0)*t;xyz[axis===0?2:0]=v0+(v1-v0)*t;a.push(xyz)}guideLine(p,a)}
+for(let a=0;a<3;a++)for(const s of [-1,1])for(const t of [-1,1]){const ps=[];for(let i=0;i<=N;i++){const q=[0,0,0];q[a]=-1+2*i/N;q[(a+1)%3]=s;q[(a+2)%3]=t;ps.push(q)}guideLine(p,ps)}
+}guideGroup.visible=$('#guide').checked}
+function worldPoint(a){const p=parts.get(a.id);if(!p)return null;const pos=p.mesh.geometry.attributes.position,norm=p.mesh.geometry.attributes.normal;const q=new THREE.Vector3(),n=new THREE.Vector3();for(let j=0;j<3;j++){q.addScaledVector(new THREE.Vector3().fromBufferAttribute(pos,a.v[j]),a.w[j]);n.addScaledVector(new THREE.Vector3().fromBufferAttribute(norm,a.v[j]),a.w[j])}q.addScaledVector(n.normalize(),.009);return q.applyMatrix4(p.mesh.matrix)}
+function rebuildInk(){disposeChildren(inkGroup);for(const s of cfg().strokes){const ps=s.map(worldPoint).filter(Boolean);if(ps.length>1){const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(ps),penMat);inkGroup.add(l)}}inkGroup.visible=$('#ink').checked}
+function rebuild(){for(const p of parts.values()){root.remove(p.mesh);p.mesh.geometry.dispose();p.mesh.material.dispose()}parts.clear();for(const d of defs()){const {g}=gridData(d),m=new THREE.Mesh(g,makeMat(d));m.position.fromArray(d.at);m.rotation.z=d.rz||0;m.updateMatrix();m.updateMatrixWorld(true);m.userData.id=d.id;root.add(m);parts.set(d.id,{d,mesh:m})}root.updateMatrixWorld(true);guides();rebuildInk();updateCamera()}
+function hit(x,y){const r=canvas.getBoundingClientRect();pointer.set((x-r.left)/r.width*2-1,-(y-r.top)/r.height*2+1);ray.setFromCamera(pointer,cam);const h=ray.intersectObjects([...parts.values()].map(p=>p.mesh),false)[0];if(!h||!h.face)return null;const m=h.object,local=m.worldToLocal(h.point.clone()),pos=m.geometry.attributes.position,ids=[h.face.a,h.face.b,h.face.c];const w=THREE.Triangle.getBarycoord(local,...ids.map(i=>new THREE.Vector3().fromBufferAttribute(pos,i)),new THREE.Vector3());if(!w)return null;return{id:m.userData.id,v:ids,w:[w.x,w.y,w.z],world:h.point}}
+let active=null,stroke=null,last=null,points=new Map(),pinch=null,changed=false;
+function addAt(x,y){const a=hit(x,y);if(!a){stroke=null;return}const q={id:a.id,v:a.v,w:a.w};if(!stroke||stroke[stroke.length-1]?.id!==a.id){stroke=[q];cfg().strokes.push(stroke)}else stroke.push(q);changed=true}
+function eraseAt(x,y){const a=hit(x,y);if(!a)return;const radius=.065*100/cfg().zoom;let best=-1,bd=radius;cfg().strokes.forEach((s,i)=>{for(const q of s){if(q.id!==a.id)continue;const p=worldPoint(q);if(!p)continue;const d=p.distanceTo(a.world);if(d<bd){bd=d;best=i}}});if(best>=0){cfg().strokes.splice(best,1);changed=true;rebuildInk();updateCamera()}}
+function finish(){cfg().strokes=cfg().strokes.filter(s=>s.length>1);stroke=null;active=null;last=null;if(changed){save();rebuildInk();updateCamera()}changed=false}
+function syncZoom(){const v=Math.round(cfg().zoom);$('#zoom').value=v;$('#zoomO').textContent=v+'%'}
+canvas.addEventListener('pointerdown',e=>{e.preventDefault();canvas.setPointerCapture(e.pointerId);points.set(e.pointerId,[e.clientX,e.clientY]);if(points.size===2){finish();const a=[...points.values()];pinch={d:Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]),z:cfg().zoom};return}if(points.size>2)return;active=e.pointerId;last=[e.clientX,e.clientY];if(mode==='pen'||mode==='erase'){snapshot();if(mode==='pen')addAt(...last);else eraseAt(...last)}});
+canvas.addEventListener('pointermove',e=>{if(!points.has(e.pointerId))return;points.set(e.pointerId,[e.clientX,e.clientY]);if(pinch&&points.size>=2){const a=[...points.values()];cfg().zoom=clamp(pinch.z*Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1])/Math.max(1,pinch.d),55,180);syncZoom();updateCamera();return}if(active!==e.pointerId||!last)return;const x=e.clientX,y=e.clientY,dx=x-last[0],dy=y-last[1];if(mode==='orbit'){yaw-=dx*.009;pitch=clamp(pitch+dy*.009,-1.45,1.45);updateCamera()}else{const n=Math.max(1,Math.ceil(Math.hypot(dx,dy)/5));for(let i=1;i<=n;i++){const qx=last[0]+dx*i/n,qy=last[1]+dy*i/n;if(mode==='pen')addAt(qx,qy);else eraseAt(qx,qy)}if(mode==='pen'){rebuildInk();updateCamera()}}last=[x,y]});
+function up(e){points.delete(e.pointerId);if(pinch){if(points.size<2){pinch=null;save()}return}if(active===e.pointerId)finish()}
+canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);canvas.addEventListener('lostpointercapture',up);canvas.addEventListener('wheel',e=>{e.preventDefault();cfg().zoom=clamp(cfg().zoom*Math.exp(-e.deltaY*.001),55,180);syncZoom();save();updateCamera()},{passive:false});
+function sync(){for(const k of ['round','zoom','width','depth','tilt']){$('#'+k).value=cfg()[k];$('#'+k+'O').textContent=Math.round(cfg()[k])+(k==='tilt'?'°':'%')}$('#box').classList.toggle('on',state.model==='box');$('#torso').classList.toggle('on',state.model==='torso');$('#torsoG').hidden=state.model!=='torso';$('#undo').disabled=!hist[state.model].length}
+for(const k of ['box','torso'])$('#'+k).onclick=()=>{finish();state.model=k;yaw=.55;pitch=.24;sync();rebuild();save()};
+for(const k of ['round','zoom','width','depth','tilt']){$('#'+k).oninput=e=>{cfg()[k]=+e.target.value;$('#'+k+'O').textContent=cfg()[k]+(k==='tilt'?'°':'%');if(k==='zoom')updateCamera();else rebuild()};$('#'+k).onchange=save}
+$('#modes').onclick=e=>{const m=e.target.dataset.mode;if(!m)return;finish();mode=m;for(const b of document.querySelectorAll('[data-mode]'))b.classList.toggle('on',b.dataset.mode===m);$('#hint').textContent=({orbit:'回転：ドラッグ ／ 2本指で拡大縮小',pen:'描く：モデル表面をなぞる ／ 回転して確認',erase:'消す：青い線をなぞると1本ずつ消去'})[m]};
+$('#undo').onclick=()=>{const a=hist[state.model];if(!a.length)return;cfg().strokes=JSON.parse(a.pop());rebuildInk();updateCamera();save();$('#undo').disabled=!a.length};
+$('#clear').onclick=()=>{if(cfg().strokes.length&&confirm('このモデルに描いた線をすべて消しますか？')){snapshot();cfg().strokes=[];rebuildInk();updateCamera();save()}};
+$('#guide').onchange=()=>{guideGroup.visible=$('#guide').checked;updateCamera()};$('#ink').onchange=()=>{inkGroup.visible=$('#ink').checked;updateCamera()};for(const k of ['shade','sil'])$('#'+k).onchange=()=>{for(const p of parts.values()){p.mesh.material.dispose();p.mesh.material=makeMat(p.d)}updateCamera()};
+$('#views').onclick=e=>{const v=e.target.dataset.view;if(!v)return;[yaw,pitch]=({front:[0,0],side:[Math.PI/2,0],back:[Math.PI,0],angle:[.55,.24]})[v];updateCamera()};
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;if(w<1||h<1)return;renderer.setSize(w,h,false);cam.aspect=w/h;cam.fov=cam.aspect<1?Math.min(75,35/Math.max(.45,cam.aspect)):35;cam.updateProjectionMatrix();updateCamera()}
+new ResizeObserver(resize).observe(stage);sync();rebuild();resize();err.hidden=true;
+</script></body></html>
