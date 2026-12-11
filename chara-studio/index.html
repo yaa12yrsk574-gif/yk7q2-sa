@@ -398,7 +398,7 @@ function boxLines(s,parent){const c=[];for(const y of[-1,1])for(const x of[-1,1]
 /* part: スーパー楕円体のパーツを作り、構造線を同じ座標系に貼り付ける */
 function part(parent,o){
  const s=shapeOf(o),grp=new THREE.Group();let g,og;
- if(o.sculpt){const sel=selFor(o.sculpt.key),def=makeDeform(s,o.sculpt.key,o.sculpt);grp.userData.deform=def;grp.userData.sculpt=o.sculpt;g=deformedGeo(s,def,sel);og=offsetGeo(g,lineW());
+ if(o.sculpt){const sel=selFor(o.sculpt.key),def=makeDeform(s,o.sculpt.key,o.sculpt);grp.userData.deform=def;grp.userData.sculpt=o.sculpt;g=deformedGeo(s,def,sel);og=offsetGeo(g,lineW());og.userData.tmp=true;
   if(sel){const ov=new THREE.Mesh(g,regionMat);ov.renderOrder=3;grp.add(ov);grp.userData.shape=s;regionOutline(grp,sel)}}
  else({g,o:og}=seGeometry(s));
  const m=new THREE.Mesh(g,mat(o.col,o.kind));grp.add(m);
@@ -434,7 +434,7 @@ function makeDeform(s,key,o={}){const SC=SCULPT[key],vals=valuesOf(key),C=key===
  const f=(p,n)=>{const out=p.clone();for(const o of ops){const w=weight(o,p);if(!w)continue;
    if(o.op==='push')out.addScaledVector(n,w*o.v);else if(o.op==='y')out.y+=w*o.v;else if(o.op==='z')out.z+=w*o.v;else if(o.op==='x')out.x+=(o.band?Math.sign(p.x):o.side)*w*o.v;else if(o.op==='xs')out.x*=1+w*o.v/ref}
   return out};
- f.selWeight=(id,p)=>{let m=0;for(const o of probes)if(o.id===id)m=Math.max(m,weight(o,p));return m};
+ f.active=ops.length>0;f.selWeight=(id,p)=>{let m=0;for(const o of probes)if(o.id===id)m=Math.max(m,weight(o,p));return m};
  f.probes=probes;return f}
 const regionLineMat=new THREE.LineBasicMaterial({color:0xff6a1a});
 // 効く範囲の境界線を表面に描く
@@ -447,7 +447,7 @@ function deformedGeo(s,def,sel){let g=new THREE.BoxGeometry(2,2,2,32,32,32);g.de
  const p=g.attributes.position,v=[0,0,0],cols=sel?new Float32Array(p.count*4):null;
  for(let i=0;i<p.count;i++){v[0]=p.getX(i);v[1]=p.getY(i);v[2]=p.getZ(i);const p0=sePoint(s,v),n0=seNormal(s,v),p1=def(p0,n0);p.setXYZ(i,p1.x,p1.y,p1.z);
   if(cols){const w=def.selWeight(sel,p0);cols[i*4]=1;cols[i*4+1]=.25+.35*(1-w);cols[i*4+2]=.15;cols[i*4+3]=w>.02?.25+w*.6:0}}
- g.computeVertexNormals();if(cols)g.setAttribute('color',new THREE.BufferAttribute(cols,4));return g}
+ g.computeVertexNormals();if(cols)g.setAttribute('color',new THREE.BufferAttribute(cols,4));g.userData.tmp=true;return g}
 const regionMat=new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:1,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
 // 表面に小物を貼る（向きを法線に合わせる）
 function surfAt(host,d){const s=host.userData.shape,def=host.userData.deform,p=sePoint(s,d);if(!def)return{p,n:seNormal(s,d)};
@@ -469,6 +469,7 @@ function bone(parent,a,b,r0,r1,col,kind=''){const d=new THREE.Vector3().subVecto
 const J={};// 関節
 let H=0,Hall=0,headTopY=0,headH=0;
 function build(){
+ charRoot.traverse(o=>{if(o.geometry?.userData.tmp)o.geometry.dispose()});
  for(const c of [...charRoot.children])charRoot.remove(c);
  guideList=[];
  const C=S.colors,hs=S.headSize/100,heads=S.heads_;
@@ -483,7 +484,7 @@ function build(){
  const BS={barrel:{r:.72,tx:0,tz:0},box:{r:.18,tx:.04,tz:0},hero:{r:.4,tx:.3,tz:.1},pear:{r:.62,tx:-.3,tz:-.1},egg:{r:1,tx:-.08,tz:0}}[S.bodyShape]||{r:.7};
  const bw=(.36+headH*.12)*S.bodyW/100,bd=bw*.78*S.bodyD/100,bh=Math.max(.16,bodyH/2);
  J.body=new THREE.Group();J.body.position.y=bh*.9;J.hips.add(J.body);
- const torso=part(J.body,{a:bw,b:bh,c:bd,round:BS.r,tx:BS.tx,tz:BS.tz,col:C.top,sculpt:{key:'torso'}});
+ const torso=part(J.body,{a:bw,b:bh,c:bd,round:BS.r,tx:BS.tx,tz:BS.tz,col:C.top,sculpt:{key:'torso'}});J.bTorso=torso;
  // 腰（ズボン）
  const pw=bw*(1-BS.tx*.85)*.96;
  part(J.body,{a:pw,b:bh*.32,c:bd*(1-BS.tz)*.95,round:Math.max(.3,BS.r),col:C.bottom,pos:[0,-bh*.78,0],guides:false});
@@ -491,7 +492,7 @@ function build(){
  // 首・頭
  J.head=new THREE.Group();J.head.position.y=bh+hb*.82;J.body.add(J.head);
  const eyeLine=-.05+S.eyeY/100*.6;
- const head=part(J.head,{a:ha,b:hb,c:hc,round:S.headRound/100,tx:S.jaw/100*.6,tz:S.jaw/100*.2,col:C.skin,eyeLine,sculpt:{key:'head',eyeLine}});
+ const head=part(J.head,{a:ha,b:hb,c:hc,round:S.headRound/100,tx:S.jaw/100*.6,tz:S.jaw/100*.2,col:C.skin,eyeLine,sculpt:{key:'head',eyeLine}});J.bHead=head;
  headTopY=0;// 後で world で測る
  buildFace(head,{ha,hb,hc,eyeLine});
  buildHair(J.head,head,{ha,hb,hc});
@@ -502,10 +503,10 @@ function build(){
   const sh=new THREE.Group();sh.position.set(sd*shoulderX,shoulderY,0);J.body.add(sh);J['arm'+k]=sh;
   part(sh,{a:at*1.08,b:at*1.08,c:at*1.08,sphere:true,round:1,col:C.top,guides:false});
   const up=new THREE.Group();sh.add(up);
-  part(up,{a:at,b:al/2,c:at,round:.85,tx:.18,tz:.18,col:C.skin,pos:[0,-al/2,0],sculpt:{key:'arm',side:sd}});
+  J['bArm'+k]=part(up,{a:at,b:al/2,c:at,round:.85,tx:.18,tz:.18,col:C.skin,pos:[0,-al/2,0],sculpt:{key:'arm',side:sd}});
   const hr=at*1.35*(S.hand/100);
   J['hand'+k]={up,y:-al-hr*.6,hr};
-  const hand=part(up,{a:hr,b:hr*1.05,c:hr*.9,round:.9,col:S.acc.includes('gloves')?C.acc:C.skin,pos:[0,-al-hr*.6,0],guides:V.gSection});
+  const hand=part(up,{a:hr,b:hr*1.05,c:hr*.9,round:.9,col:S.acc.includes('gloves')?C.acc:C.skin,pos:[0,-al-hr*.6,0],guides:V.gSection});hand.userData.follow='rigid';
   if(S.acc.includes('gloves'))part(up,{a:hr*1.02,b:hr*.35,c:hr*.95,round:.6,col:C.bottom,pos:[0,-al+hr*.05,0],guides:false});
   if(S.acc.includes('pads')){const pa=Math.max(at,bw*.24);const pd=part(sh,{a:pa*2.2,b:pa*1.25,c:pa*2.0,round:.7,tx:-.35,col:C.metal,kind:'metal',pos:[sd*pa*.45,pa*.75,0],rot:[0,0,-sd*.38],guides:V.gSection});
    part(sh,{a:pa*1.8,b:pa*.9,c:pa*1.75,round:.7,tx:-.3,col:shade(C.metal,.75),kind:'metal',pos:[sd*pa*1.0,-pa*.25,0],rot:[0,0,-sd*.6],guides:false});
@@ -519,10 +520,11 @@ function build(){
  for(const sd of[-1,1]){const k=sd<0?'L':'R';
   const hp=new THREE.Group();hp.position.set(sd*hipX,0,0);J.hips.add(hp);J['leg'+k]=hp;
   const len=Math.max(.06,hipY-shoeH*.6);
-  part(hp,{a:lt,b:len/2+lt*.3,c:lt,round:.8,tx:.12,tz:.12,col:C.bottom,pos:[0,-len/2,0],sculpt:{key:'leg',side:sd}});
+  J['bLeg'+k]=part(hp,{a:lt,b:len/2+lt*.3,c:lt,round:.8,tx:.12,tz:.12,col:C.bottom,pos:[0,-len/2,0],sculpt:{key:'leg',side:sd}});
+  const shoe=new THREE.Group();shoe.userData.follow='rigid';hp.add(shoe);
   const fs=S.foot/100;
-  part(hp,{a:lt*1.15*fs,b:shoeH*.55,c:lt*1.7*fs,round:.55,tx:-.15,col:C.shoe,pos:[0,-len-shoeH*.05,lt*.55*fs]});
-  part(hp,{a:lt*1.18*fs,b:shoeH*.14,c:lt*1.75*fs,round:.4,col:C.bottom,pos:[0,-len-shoeH*.5,lt*.55*fs],guides:false});
+  part(shoe,{a:lt*1.15*fs,b:shoeH*.55,c:lt*1.7*fs,round:.55,tx:-.15,col:C.shoe,pos:[0,-len-shoeH*.05,lt*.55*fs]});
+  part(shoe,{a:lt*1.18*fs,b:shoeH*.14,c:lt*1.75*fs,round:.4,col:C.bottom,pos:[0,-len-shoeH*.5,lt*.55*fs],guides:false});
  }
  // 小物（胴）
  if(S.acc.includes('scarf')){const sc=part(J.body,{a:bw*.78*(1+BS.tx),b:.09,c:bd*.85,round:1,col:C.acc,pos:[0,bh*.98,0],guides:false});
@@ -536,18 +538,20 @@ function build(){
  if(S.acc.includes('cape')){const cp=new THREE.Group();cp.position.set(0,bh*.85,-bd*.95);J.body.add(cp);J.cape=cp;
   const ch=bh*1.25+hipY*.55;part(cp,{a:bw*1.05,b:ch/2,c:.035,round:.35,tx:-.4,col:C.wing,pos:[0,-ch/2,-.03],rot:[.1,0,0],guides:false});
   part(cp,{a:bw*.95,b:.06,c:bd*.25,round:.6,col:C.acc,kind:'metal',pos:[0,0,.06],guides:false})}
- if(S.acc.includes('tail')){const P=(x,y,z)=>new THREE.Vector3(x*gs,y*gs,z*gs);const t=taperTube([P(0,-.05,-.1),P(0,-.15,-.45),P(.15,.05,-.75),P(.3,.4,-.8),P(.25,.65,-.65)],gs*.09,gs*.035,C.skin);t.position.set(0,0,-bd*.6);J.hips.add(t);J.tail=t;
-  const tip=simple(new THREE.ConeGeometry(gs*.09,gs*.2,4),C.glow,true,'gem');tip.position.set(.25*gs,.75*gs,-.6*gs-bd*.6);tip.rotation.x=.4;J.hips.add(tip)}
+ if(S.acc.includes('tail')){const P=(x,y,z)=>new THREE.Vector3(x*gs,y*gs,z*gs);const t=taperTube([P(0,-.05,-.1),P(0,-.15,-.45),P(.15,.05,-.75),P(.3,.4,-.8),P(.25,.65,-.65)],gs*.09,gs*.035,C.skin);t.position.set(0,0,-bd*.6);J.hips.add(t);J.tail=t;t.userData.follow='rigid';
+  const tip=simple(new THREE.ConeGeometry(gs*.09,gs*.2,4),C.glow,true,'gem');tip.position.set(.25*gs,.75*gs,-.6*gs-bd*.6);tip.rotation.x=.4;tip.userData.follow='rigid';J.hips.add(tip)}
  if(S.weapon!=='none')buildWeapon(S.weapon,gs);
  if(S.acc.includes('wingA')||S.acc.includes('wingD'))buildWings(S.acc.includes('wingA')?'A':'D',{bw,bd,bh,ws:headH*(.9+.1*S.heads_/3)});
  charRoot.updateMatrixWorld(true);
+ followJoints();charRoot.updateMatrixWorld(true);
+ conformAttachments();
  H=new THREE.Box3().setFromObject(head.children[0]).max.y;Hall=Math.max(H,new THREE.Box3().setFromObject(J.root).max.y);
  if(isFinite(H))headTopY=H;
  buildHeadsGuide();
  applyPose(lastT);
 }
 function buildWings(type,{bw,bd,bh,ws}){const C=S.colors;
- for(const sd of[-1,1]){const w=new THREE.Group();w.position.set(sd*bw*.28,bh*.5,-bd*.82);J.body.add(w);J[sd<0?'wingL':'wingR']=w;
+ for(const sd of[-1,1]){const w=new THREE.Group();w.position.set(sd*bw*.28,bh*.5,-bd*.82);J.body.add(w);J[sd<0?'wingL':'wingR']=w;w.userData.follow='rigid';
   const inner=new THREE.Group();inner.rotation.y=sd*.55;w.add(inner);
   const P=(x,y)=>new THREE.Vector3(sd*x*ws,y*ws,0);
   if(type==='A'){// 羽根を腕（骨）に沿って並べる：長い風切り羽＋短い雨覆い
@@ -565,7 +569,7 @@ function buildWings(type,{bw,bd,bh,ws}){const C=S.colors;
    const claw=simple(new THREE.ConeGeometry(ws*.05,ws*.16,6),C.glow,true,'gem');claw.position.copy(kn).add(new THREE.Vector3(0,ws*.08,0));inner.add(claw)}
  }}
 function buildWeapon(w,gs){const C=S.colors,shield=w==='shield',h=J[shield?'handL':'handR'];if(!h)return;
- const g=new THREE.Group();g.position.set(0,h.y,0);h.up.add(g);
+ const g=new THREE.Group();g.position.set(0,h.y,0);h.up.add(g);g.userData.follow='rigid';
  const V3=(x,y,z)=>new THREE.Vector3(x*gs,y*gs,z*gs);
  if(shield){g.rotation.set(0,-Math.PI/2,0);g.position.x=-h.hr*1.1;
   part(g,{a:.34*gs,b:.42*gs,c:.05*gs,round:.55,tx:.25,col:C.metal,kind:'metal',guides:V.gSection});
@@ -583,6 +587,36 @@ function buildWeapon(w,gs){const C=S.colors,shield=w==='shield',h=J[shield?'hand
   bone(g,V3(0,.25,.05),V3(0,.45,.05),.055*gs,.05*gs,C.bottom);part(g,{a:.06*gs,b:.03*gs,c:.06*gs,round:1,col:C.glow,kind:'glow',pos:[0,.46*gs,.05*gs],guides:false,outline:false});
   part(g,{a:.11*gs,b:.06*gs,c:.06*gs,round:.6,col:C.glow,kind:'gem',pos:[0,.08*gs,.15*gs],guides:false})}
 }
+/* ---- 服・髪・装備を体の変形に追従させる ----
+ 体の表面に沿う物：頂点ごとに「真下の表面の動き」を写す（フィット）
+ 突き出す物：表面から離れるほど「付け根の動き」に寄せる（形を保ったままついていく）
+ follow='rigid' の物（手・靴・武器・翼・輪・しっぽ）：全体を付け根の動きで平行移動 */
+// 関節（首・肩・股関節）も胴の変形についていく：肩を張れば腕の付け根も外へ
+function followJoints(){const b=J.bTorso,def=b?.userData.deform;if(!def?.active)return;const s=b.userData.shape,inv=new THREE.Matrix4().copy(b.matrixWorld).invert();
+ const at=obj=>{const x=obj.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv),q=new THREE.Vector3(x.x/s.a,x.y/s.b,x.z/s.c);if(q.lengthSq()<1e-8)return new THREE.Vector3();q.normalize();const d=[q.x,q.y,q.z],p0=sePoint(s,d);return def(p0,seNormal(s,d)).sub(p0)};
+ for(const o of [J.head,J.armL,J.armR,J.legL,J.legR])if(o){const d=at(o);if(o===J.legL||o===J.legR)d.y=Math.min(0,d.y)*.5;o.position.add(d)}}
+function conformAttachments(){
+ const jobs=[[J.bHead,J.head,[]],[J.bTorso,J.body,[J.head,J.armL,J.armR]],[J.bTorso,J.hips,[J.body,J.legL,J.legR]]];
+ for(const k of['L','R'])jobs.push([J['bArm'+k],J['arm'+k],[]],[J['bLeg'+k],J['leg'+k],[]]);
+ for(const [base,root,stops] of jobs){if(!base||!root||!base.userData.deform?.active)continue;
+  const s=base.userData.shape,def=base.userData.deform,ref=Math.min(s.a,s.b,s.c),inv=new THREE.Matrix4().copy(base.matrixWorld).invert();
+  const disp=xb=>{const q=new THREE.Vector3(xb.x/s.a,xb.y/s.b,xb.z/s.c);if(q.lengthSq()<1e-8)return{d:new THREE.Vector3(),dist:0};q.normalize();const d=[q.x,q.y,q.z],p0=sePoint(s,d),n0=seNormal(s,d);return{d:def(p0,n0).sub(p0),dist:xb.length()-p0.length()}};
+  const units=new Map();
+  const walk=(node,rigid)=>{if(node===base||stops.includes(node))return;const rg=rigid||(node.userData.follow==='rigid'?node:null);
+   if(node.isMesh&&node.material!==regionMat){const u=rg||node.parent;if(!units.has(u))units.set(u,{rigid:!!rg,meshes:[]});units.get(u).meshes.push(node)}
+   for(const c of node.children)walk(c,rg)};
+  walk(root,null);
+  const v=new THREE.Vector3();
+  for(const [u,info] of units){
+   const mats=info.meshes.map(m=>new THREE.Matrix4().multiplyMatrices(inv,m.matrixWorld));
+   // 付け根＝表面にいちばん近い頂点
+   let anchor=null,best=1e9;info.meshes.forEach((m,i)=>{const P=m.geometry.attributes.position,st=Math.max(1,Math.floor(P.count/150));for(let j=0;j<P.count;j+=st){v.fromBufferAttribute(P,j).applyMatrix4(mats[i]);const r=disp(v);if(Math.abs(r.dist)<best){best=Math.abs(r.dist);anchor=r.d.clone()}}});
+   if(!anchor)continue;
+   info.meshes.forEach((m,i)=>{const M=mats[i],Mi=new THREE.Matrix4().copy(M).invert();m.geometry=m.geometry.clone();m.geometry.userData.tmp=true;const P=m.geometry.attributes.position;let moved=0;
+    for(let j=0;j<P.count;j++){v.fromBufferAttribute(P,j).applyMatrix4(M);let d;
+     if(info.rigid)d=anchor;else{const r=disp(v),t=clamp((Math.abs(r.dist)-.12*ref)/(.45*ref),0,1),tt=t*t*(3-2*t);d=r.d.lerp(anchor,tt)}
+     moved=Math.max(moved,d.lengthSq());v.add(d).applyMatrix4(Mi);P.setXYZ(j,v.x,v.y,v.z)}
+    if(moved>1e-8){P.needsUpdate=true;if(!info.rigid)m.geometry.computeVertexNormals();m.geometry.computeBoundingSphere()}})}}}
 function feature(col,a,b,c,round=1){return part(new THREE.Group(),{a,b,c,round,col,guides:false,outline:false})}
 function buildFace(head,{ha,hb,hc,eyeLine}){
  const C=S.colors,es=S.eyeSize/100,gap=.32*S.eyeGap/100,ey=eyeLine;
@@ -648,7 +682,7 @@ function buildHair(J_head,head,{ha,hb,hc}){
  if(A.includes('crown')){const cy=hb*(A.includes('helmet')?1.12:.92);const band=simple(new THREE.CylinderGeometry(ha*.55,ha*.5,hb*.18,24,1,true),C.acc,true,'metal');band.position.y=cy;J_head.add(band);
   for(let i=0;i<5;i++){const a=i/5*Math.PI*2,c=simple(new THREE.ConeGeometry(hb*.08,hb*.28,6),C.acc,true,'metal');c.position.set(Math.sin(a)*ha*.52,cy+hb*.2,Math.cos(a)*ha*.52);J_head.add(c)}
   const gm=simple(new THREE.OctahedronGeometry(hb*.08,0),C.glow,true,'gem');gm.position.set(0,cy,ha*.56);J_head.add(gm)}
- if(A.includes('halo')){const r=simple(new THREE.TorusGeometry(ha*.78,hb*.075,12,48),C.acc,true,'metal');r.rotation.x=Math.PI/2-.3;r.position.set(0,hb*1.55,-hc*.1);r.name='halo';J_head.add(r);
+ if(A.includes('halo')){const r=simple(new THREE.TorusGeometry(ha*.78,hb*.075,12,48),C.acc,true,'metal');r.rotation.x=Math.PI/2-.3;r.position.set(0,hb*1.55,-hc*.1);r.name='halo';r.userData.follow='rigid';J_head.add(r);
   for(let i=0;i<4;i++){const g=new THREE.OctahedronGeometry(hb*.09,0),c=simple(g,C.glow,false,'glow'),a=i/4*Math.PI*2;c.position.set(Math.cos(a)*ha*.78,0,Math.sin(a)*ha*.78);r.add(c);c.rotation.x=-r.rotation.x}}
  if(A.includes('hornBig'))for(const sd of[-1,1]){const P=(x,y,z)=>new THREE.Vector3(sd*x*ha,y*hb,z*hc);J_head.add(taperTube([P(.45,.55,0),P(.95,.85,-.05),P(1.3,1.35,.0),P(1.15,1.95,.3),P(.85,2.25,.55)],hb*.24,hb*.02,C.metal,'metal'))}
  if(A.includes('goggles')){const band=simple(new THREE.TorusGeometry(1,.06,8,40),C.bottom,false);band.scale.set(ha*1.04,hc*1.03,1);band.rotation.x=Math.PI/2;band.position.y=hb*.42;band.children[0].scale.set(1,1,hb*1.0);J_head.add(band);
