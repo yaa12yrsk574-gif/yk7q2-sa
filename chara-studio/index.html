@@ -68,6 +68,15 @@ h3:first-child{margin-top:0}
 .slot img{width:56px;height:56px;border-radius:8px;background:#3c4366;object-fit:cover}
 .slot span{flex:1;font-weight:700}
 #nameIn{width:100%;padding:9px;border-radius:9px;border:0;background:#1f2335;margin-bottom:8px}
+#gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:10px}
+.gc{background:#1f2335;border-radius:10px;padding:6px;cursor:pointer;position:relative}
+.gc img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;display:block;background:#2b3046}
+.gc b{display:block;font-size:13px;margin-top:4px}
+.gc small{display:block;font-size:11px;color:#9aa3c4;line-height:1.4}
+.gc .sc{position:absolute;top:10px;right:10px;background:#151827d0;color:#ffcf3f;font-weight:900;font-size:12px;padding:2px 6px;border-radius:6px}
+#sheet .card.wide{width:min(100%,900px)}
+.bar{display:grid;grid-template-columns:96px 1fr 34px;gap:8px;align-items:center;font-size:12px;margin:4px 0}
+.bar i{display:block;height:8px;border-radius:4px;background:#1f2335;overflow:hidden}.bar i s{display:block;height:100%;background:#ffcf3f}
 #err{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:20px;z-index:5;background:#23273b}
 [hidden]{display:none!important}
 @media(min-width:820px) and (min-height:480px){
@@ -87,7 +96,7 @@ h3:first-child{margin-top:0}
 <body>
 <header>
  <div class="logo">キャラ<span>工房</span></div>
- <button id="random">🎲 おまかせ</button>
+ <button id="massBtn">🏭 量産</button><button id="random">🎲 1体</button>
  <button id="saveBtn">保存</button>
  <button id="slotsBtn">マイキャラ</button>
  <button id="shot">画像</button>
@@ -123,9 +132,9 @@ h3:first-child{margin-top:0}
  </div>
  <div id="panel">
   <section data-panel="body">
-   <h3>テーマ（ワンタッチ）</h3>
-   <div class="chips" id="themes"><button data-theme="angel">👼 天使</button><button data-theme="demon">😈 悪魔</button><button data-theme="street">🧢 ストリート</button></div>
-   <div class="note" style="margin-bottom:6px">テーマは<b>3色＋光る色1色</b>に絞って作られています。ここから好きに崩していこう。</div>
+   <h3>モチーフから1体つくる</h3>
+   <div class="chips" id="motifs"></div>
+   <div class="note" style="margin-bottom:6px">モチーフは「色の範囲・形の傾向・使う装備」を決める<b>データ</b>です。中身はデザインのルール（文法）で毎回自動生成。たくさん作って選ぶなら上の<b>🏭 量産</b>へ。</div>
    <h3>頭身</h3>
    <div class="g" data-tip="<b>頭身</b>＝身長が頭何個分か。ちびキャラは2〜3頭身。頭が大きいほど可愛く、小さいほど大人っぽくなります。"><label>頭身</label><input type="range" id="heads_" min="1.8" max="5" step=".1"><output></output></div>
    <h3>体の形</h3>
@@ -175,8 +184,11 @@ h3:first-child{margin-top:0}
    </div>
    <h3>ファンタジー装備</h3>
    <div class="chips" data-multi="acc">
-    <button data-v="wingA" data-tip="<b>翼</b>はシルエットを一気に横へ広げます。黒塗り（シルエット表示）で見ても誰か分かるのが強いデザイン。">天使の翼</button><button data-v="wingD" data-tip="<b>コウモリ翼</b>：骨（線）と膜（面）でできています。骨を先に描くと形が決まります。">悪魔の翼</button><button data-v="halo" data-tip="<b>天使の輪</b>：真上から見ると円、横から見ると線。円がどう潰れて見えるか＝楕円の練習にぴったり。">天使の輪</button><button data-v="hornBig" data-tip="<b>大ツノ</b>：根元が太く先が細い円柱が曲がったもの。断面の円を順に小さくしていくと描けます。">大ツノ</button><button data-v="pads" data-tip="<b>肩アーマー</b>：大きい板を重ねると「大・中・小」のリズムが生まれて強そうに見えます。">肩アーマー</button><button data-v="spikes">トゲ</button><button data-v="crystals">クリスタル</button><button data-v="rings">金のリング</button>
+    <button data-v="wingA" data-tip="<b>翼</b>はシルエットを一気に横へ広げます。黒塗り（シルエット表示）で見ても誰か分かるのが強いデザイン。">天使の翼</button><button data-v="wingD" data-tip="<b>コウモリ翼</b>：骨（線）と膜（面）でできています。骨を先に描くと形が決まります。">悪魔の翼</button><button data-v="halo" data-tip="<b>天使の輪</b>：真上から見ると円、横から見ると線。円がどう潰れて見えるか＝楕円の練習にぴったり。">天使の輪</button><button data-v="hornBig" data-tip="<b>大ツノ</b>：根元が太く先が細い円柱が曲がったもの。断面の円を順に小さくしていくと描けます。">大ツノ</button><button data-v="pads" data-tip="<b>肩アーマー</b>：大きい板を重ねると「大・中・小」のリズムが生まれて強そうに見えます。">肩アーマー</button><button data-v="spikes">トゲ</button><button data-v="crystals">クリスタル</button><button data-v="rings">金のリング</button><button data-v="cape">マント</button><button data-v="tail">しっぽ</button><button data-v="crown">王冠</button><button data-v="helmet">ヘルメット</button>
    </div>
+   <h3>武器・持ち物</h3>
+   <div class="chips" data-key="weapon"><button data-v="none">なし</button><button data-v="sword">剣</button><button data-v="hammer">ハンマー</button><button data-v="staff">杖</button><button data-v="blaster">ブラスター</button><button data-v="shield">盾</button></div>
+   <div class="g"><label>装備の大きさ</label><input type="range" id="gearScale" min="70" max="170"><output></output></div>
   </section>
   <section data-panel="color" hidden>
    <div class="colors" id="colorRows"></div>
@@ -211,6 +223,9 @@ h3:first-child{margin-top:0}
    <div class="g" data-tip="<b>ブロック化</b>：全パーツを箱に近づけます。複雑なキャラも「箱と円柱の組み合わせ」で考えると描きやすい。"><label>ブロック化</label><input type="range" id="block" min="0" max="100"><output></output></div>
    <div class="g" data-tip="<b>パース</b>：大きいほど広角（近くから撮った感じ）。手前は大きく奥は小さく、地面グリッドの線が強く集まります。"><label>パース</label><input type="range" id="fov" min="10" max="80"><output></output></div>
    <div class="g"><label>断面線の数</label><input type="range" id="rings" min="1" max="9"><output></output></div>
+   <h3>デザイン診断</h3>
+   <div class="chips"><button id="diagBtn">いまのキャラを診断</button></div>
+   <div id="diag"></div>
    <h3>クロッキー練習</h3>
    <div class="chips" data-key="crSec"><button data-v="30">30秒</button><button data-v="60">60秒</button><button data-v="120">2分</button></div>
    <div class="note"><b>使い方</b>：①構造線を消した状態でランダムな角度が出ます ②紙に断面線と正中線を想像しながら描く ③時間が来たら答え合わせで線が出ます。<br>自分のキャラで練習すると、描きたい気持ちのまま上達できます。</div>
@@ -237,7 +252,7 @@ const DEFAULT={name:'ポップ',heads_:2.6,bodyShape:'barrel',headSize:100,headR
  eyes:'round',eyeSize:100,eyeGap:100,eyeY:0,brow:'thick',mouth:'grin',nose:false,cheek:true,
  hair:'spiky',hairVol:100,acc:['goggles','scarf'],
  colors:{skin:'#f6c7a0',hair:'#ff7a2f',top:'#3e7bff',bottom:'#2c2f45',shoe:'#ffffff',eye:'#2a2340',acc:'#ffcf3f',metal:'#c9ced8',glow:'#7fe8ff',wing:'#f1ece2'},
- pose:'idle',speed:100};
+ pose:'idle',speed:100,weapon:'none',gearScale:100,motif:'street',shapeLang:'round',hero:'head'};
 const VIEW={gSection:true,gCenter:true,gSide:false,gEye:true,gBox:false,gHeads:false,gXray:false,gGround:true,look:'toon',line:'thin',block:0,fov:32,rings:4,crSec:'60'};
 let S=structuredClone(DEFAULT),V={...VIEW},store={current:null,view:null,slots:[]};
 try{const a=JSON.parse(localStorage.getItem(KEY));if(a&&typeof a==='object'){store={...store,...a};if(a.current)S=merge(DEFAULT,a.current);if(a.view)V={...VIEW,...a.view};if(!Array.isArray(store.slots))store.slots=[]}}catch(e){}
@@ -271,7 +286,7 @@ const headsGroup=new THREE.Group();scene.add(headsGroup);
 
 /* ---------- スーパー楕円体（箱⇔球を連続で変形できる基本立体） ----------
  a,b,c: 半径  n: 指数(2=楕円体, 大=箱)  tx,tz: 上下方向のテーパー */
-const expo=r=>Math.min(12,2+(1-r)**2*8/Math.max(r,.06));
+const expo=r=>Math.min(10,2+(1-r)**2*4.5/Math.max(r,.06));
 function shapeOf(o){const blk=V.block/100,r=(o.round??.7)*(1-blk);return{a:o.a,b:o.b,c:o.c,n:o.sphere?2+blk*6:expo(r),tx:o.tx||0,tz:o.tz||0,dy:o.dy||0}}
 const sx=(s,yn)=>1+s.tx*yn,sz=(s,yn)=>1+s.tz*yn;
 function sePoint(s,d){const n=s.n,f=Math.pow(Math.abs(d[0])**n+Math.abs(d[1])**n+Math.abs(d[2])**n,-1/n),x=d[0]*f,y=d[1]*f,z=d[2]*f;
@@ -390,6 +405,7 @@ function build(){
   const up=new THREE.Group();sh.add(up);
   part(up,{a:at,b:al/2,c:at,round:.85,tx:.18,tz:.18,col:C.skin,pos:[0,-al/2,0]});
   const hr=at*1.35*(S.hand/100);
+  J['hand'+k]={up,y:-al-hr*.6,hr};
   const hand=part(up,{a:hr,b:hr*1.05,c:hr*.9,round:.9,col:S.acc.includes('gloves')?C.acc:C.skin,pos:[0,-al-hr*.6,0],guides:V.gSection});
   if(S.acc.includes('gloves'))part(up,{a:hr*1.02,b:hr*.35,c:hr*.95,round:.6,col:C.bottom,pos:[0,-al+hr*.05,0],guides:false});
   if(S.acc.includes('pads')){const pa=Math.max(at,bw*.24);const pd=part(sh,{a:pa*2.2,b:pa*1.25,c:pa*2.0,round:.7,tx:-.35,col:C.metal,kind:'metal',pos:[sd*pa*.45,pa*.75,0],rot:[0,0,-sd*.38],guides:V.gSection});
@@ -416,7 +432,14 @@ function build(){
   part(J.body,{a:bw*.45,b:bh*.12,c:bd*.12,round:.5,col:C.bottom,pos:[0,bh*.45,-bd*1.25],guides:false})}
  if(S.acc.includes('spikes'))for(let i=0;i<3;i++){const c=simple(new THREE.ConeGeometry(bw*.13,bw*.42,8),C.glow,true,'gem');c.position.set(0,bh*(.55-i*.45),-bd*(.95-i*.04));c.rotation.x=-1.1;J.body.add(c)}
  if(S.acc.includes('crystals')){const g=new THREE.OctahedronGeometry(1,0);g.scale(.8,1.1,.45);const c=simple(g,C.glow,true,'gem');c.scale.setScalar(bw*.2);c.position.set(0,bh*.35,bd*.98);J.body.add(c)}
- J.wingL=J.wingR=null;
+ J.wingL=J.wingR=null;J.cape=null;
+ const gs=headH*S.gearScale/100;
+ if(S.acc.includes('cape')){const cp=new THREE.Group();cp.position.set(0,bh*.85,-bd*.95);J.body.add(cp);J.cape=cp;
+  const ch=bh*1.25+hipY*.55;part(cp,{a:bw*1.05,b:ch/2,c:.035,round:.35,tx:-.4,col:C.wing,pos:[0,-ch/2,-.03],rot:[.1,0,0],guides:false});
+  part(cp,{a:bw*.95,b:.06,c:bd*.25,round:.6,col:C.acc,kind:'metal',pos:[0,0,.06],guides:false})}
+ if(S.acc.includes('tail')){const P=(x,y,z)=>new THREE.Vector3(x*gs,y*gs,z*gs);const t=taperTube([P(0,-.05,-.1),P(0,-.15,-.45),P(.15,.05,-.75),P(.3,.4,-.8),P(.25,.65,-.65)],gs*.09,gs*.035,C.skin);t.position.set(0,0,-bd*.6);J.hips.add(t);J.tail=t;
+  const tip=simple(new THREE.ConeGeometry(gs*.09,gs*.2,4),C.glow,true,'gem');tip.position.set(.25*gs,.75*gs,-.6*gs-bd*.6);tip.rotation.x=.4;J.hips.add(tip)}
+ if(S.weapon!=='none')buildWeapon(S.weapon,gs);
  if(S.acc.includes('wingA')||S.acc.includes('wingD'))buildWings(S.acc.includes('wingA')?'A':'D',{bw,bd,bh,ws:headH*(.9+.1*S.heads_/3)});
  charRoot.updateMatrixWorld(true);
  H=new THREE.Box3().setFromObject(head.children[0]).max.y;Hall=Math.max(H,new THREE.Box3().setFromObject(J.root).max.y);
@@ -442,6 +465,25 @@ function buildWings(type,{bw,bd,bh,ws}){const C=S.colors;
    const g=new THREE.ExtrudeGeometry(sh,{depth:.025*ws,bevelEnabled:false});g.translate(0,0,-.012*ws);inner.add(simple(g,shade(C.wing,.8),true));
    const claw=simple(new THREE.ConeGeometry(ws*.05,ws*.16,6),C.glow,true,'gem');claw.position.copy(kn).add(new THREE.Vector3(0,ws*.08,0));inner.add(claw)}
  }}
+function buildWeapon(w,gs){const C=S.colors,shield=w==='shield',h=J[shield?'handL':'handR'];if(!h)return;
+ const g=new THREE.Group();g.position.set(0,h.y,0);h.up.add(g);
+ const V3=(x,y,z)=>new THREE.Vector3(x*gs,y*gs,z*gs);
+ if(shield){g.rotation.set(0,-Math.PI/2,0);g.position.x=-h.hr*1.1;
+  part(g,{a:.34*gs,b:.42*gs,c:.05*gs,round:.55,tx:.25,col:C.metal,kind:'metal',guides:V.gSection});
+  part(g,{a:.26*gs,b:.33*gs,c:.03*gs,round:.55,tx:.25,col:C.top,pos:[0,0,.045*gs],guides:false});
+  const e=simple(new THREE.OctahedronGeometry(.1*gs,0),C.glow,true,'gem');e.position.z=.09*gs;g.add(e);return}
+ g.position.z=h.hr*.75;g.rotation.set(.35,0,0);
+ if(w==='sword'){bone(g,V3(0,-.12,0),V3(0,.14,0),.035*gs,.035*gs,C.bottom);part(g,{a:.17*gs,b:.035*gs,c:.06*gs,round:.5,col:C.acc,kind:'metal',pos:[0,.15*gs,0],guides:false});
+  part(g,{a:.075*gs,b:.42*gs,c:.022*gs,round:.35,tx:-.55,col:C.glow,kind:'gem',pos:[0,.6*gs,0],guides:V.gSection})}
+ else if(w==='hammer'){bone(g,V3(0,-.2,0),V3(0,.62,0),.035*gs,.035*gs,C.bottom);part(g,{a:.24*gs,b:.15*gs,c:.15*gs,round:.25,col:C.metal,kind:'metal',pos:[0,.7*gs,0],guides:V.gSection});
+  for(const sd of[-1,1])part(g,{a:.03*gs,b:.17*gs,c:.17*gs,round:.4,col:C.acc,pos:[sd*.16*gs,.7*gs,0],guides:false})}
+ else if(w==='staff'){bone(g,V3(0,-.45,0),V3(0,.75,0),.03*gs,.035*gs,C.wing);const o=part(g,{a:.11*gs,b:.11*gs,c:.11*gs,sphere:true,round:1,col:C.glow,kind:'glow',pos:[0,.9*gs,0],guides:false,outline:false});
+  const r=simple(new THREE.TorusGeometry(.15*gs,.025*gs,8,28),C.acc,true,'metal');r.position.y=.9*gs;g.add(r);
+  for(const sd of[-1,1]){const c=simple(new THREE.ConeGeometry(.04*gs,.18*gs,6),C.acc,true,'metal');c.position.set(sd*.12*gs,.82*gs,0);c.rotation.z=-sd*.5;g.add(c)}}
+ else if(w==='blaster'){part(g,{a:.1*gs,b:.2*gs,c:.13*gs,round:.35,col:C.metal,kind:'metal',pos:[0,.08*gs,.02*gs],guides:V.gSection});
+  bone(g,V3(0,.25,.05),V3(0,.45,.05),.055*gs,.05*gs,C.bottom);part(g,{a:.06*gs,b:.03*gs,c:.06*gs,round:1,col:C.glow,kind:'glow',pos:[0,.46*gs,.05*gs],guides:false,outline:false});
+  part(g,{a:.11*gs,b:.06*gs,c:.06*gs,round:.6,col:C.glow,kind:'gem',pos:[0,.08*gs,.15*gs],guides:false})}
+}
 function feature(col,a,b,c,round=1){return part(new THREE.Group(),{a,b,c,round,col,guides:false,outline:false})}
 function buildFace(head,{ha,hb,hc,eyeLine}){
  const C=S.colors,es=S.eyeSize/100,gap=.32*S.eyeGap/100,ey=eyeLine;
@@ -500,6 +542,12 @@ function buildHair(J_head,head,{ha,hb,hc}){
   part(J_head,{a:hb*.2,b:hb*.2,c:hb*.2,round:1,sphere:true,col:'#ffffff',pos:[0,hb*1.2,-hc*.1],guides:false})}
  // 小物（頭）
  const A=S.acc;
+ if(A.includes('helmet')){part(J_head,{a:ha*1.13,b:hb*.78,c:hc*1.13,round:.85,col:C.metal,kind:'metal',pos:[0,hb*.3,-hc*.03],guides:false});
+  part(J_head,{a:ha*.06,b:hb*.32,c:hc*.95,round:.6,col:C.acc,pos:[0,hb*1.02,-hc*.05],guides:false});
+  part(J_head,{a:ha*1.16,b:hb*.09,c:hc*1.16,round:.6,col:shade(C.metal,.7),kind:'metal',pos:[0,hb*.2,-hc*.03],guides:false})}
+ if(A.includes('crown')){const cy=hb*(A.includes('helmet')?1.12:.92);const band=simple(new THREE.CylinderGeometry(ha*.55,ha*.5,hb*.18,24,1,true),C.acc,true,'metal');band.position.y=cy;J_head.add(band);
+  for(let i=0;i<5;i++){const a=i/5*Math.PI*2,c=simple(new THREE.ConeGeometry(hb*.08,hb*.28,6),C.acc,true,'metal');c.position.set(Math.sin(a)*ha*.52,cy+hb*.2,Math.cos(a)*ha*.52);J_head.add(c)}
+  const gm=simple(new THREE.OctahedronGeometry(hb*.08,0),C.glow,true,'gem');gm.position.set(0,cy,ha*.56);J_head.add(gm)}
  if(A.includes('halo')){const r=simple(new THREE.TorusGeometry(ha*.78,hb*.075,12,48),C.acc,true,'metal');r.rotation.x=Math.PI/2-.3;r.position.set(0,hb*1.55,-hc*.1);r.name='halo';J_head.add(r);
   for(let i=0;i<4;i++){const g=new THREE.OctahedronGeometry(hb*.09,0),c=simple(g,C.glow,false,'glow'),a=i/4*Math.PI*2;c.position.set(Math.cos(a)*ha*.78,0,Math.sin(a)*ha*.78);r.add(c);c.rotation.x=-r.rotation.x}}
  if(A.includes('hornBig'))for(const sd of[-1,1]){const P=(x,y,z)=>new THREE.Vector3(sd*x*ha,y*hb,z*hc);J_head.add(taperTube([P(.45,.55,0),P(.95,.85,-.05),P(1.3,1.35,.0),P(1.15,1.95,.3),P(.85,2.25,.55)],hb*.24,hb*.02,C.metal,'metal'))}
@@ -536,6 +584,7 @@ function applyPose(t){if(!J.root)return;const sp=S.speed/100,T=t*sp,P=S.pose;
  else if(P==='apose'){aL=[0,0,.55];aR=[0,0,-.55];lL=[0,0,.06];lR=[0,0,-.06]}
  let sq=0;if(P==='idle')sq=Math.sin(T*2.4)*.025;else if(P==='jump'){const c=(T*1.6)%1;sq=c<.1?-.1*(1-c/.1):c>.92?-.1*((c-.92)/.08):.06*Math.sin(c*Math.PI)}else if(P==='run')sq=Math.cos(T*18)*.03;else if(P==='win')sq=Math.sin(T*6)*.03;
  J.root.scale.set(1-sq*.5,1+sq,1-sq*.5);
+ if(J.cape)J.cape.rotation.x=(P==='run'?.5:P==='jump'?.35:.05)+Math.sin(T*3)*.05;
  for(const [w,sd] of [[J.wingL,-1],[J.wingR,1]])if(w)w.rotation.set(.1,sd*(Math.sin(T*(P==='jump'?7:2.6))*.3-.05),sd*Math.sin(T*(P==='jump'?7:2.6))*.12);
  const halo=J.head.getObjectByName('halo');if(halo)halo.rotation.z=T*.8;
  J.root.position.y=bob+jump;J.hips.rotation.set(lean*.4,yawB,0);J.body.rotation.set(lean*.6,yawB*.5,0);J.head.rotation.set(headX,-yawB*.6,headZ);
@@ -603,32 +652,140 @@ $('#qGuide').onclick=()=>{const on=!(V.gSection||V.gCenter||V.gBox);V.gSection=V
 $('#qMove').onclick=()=>{playing=!playing;syncUI()};
 
 /* 色 */
-const COLOR_ROWS=[['skin','はだ',['#ffe0c7','#f6c7a0','#d99a6c','#9b6240','#6b3f2a','#b8e986','#9ad0ff','#c9a3ff']],['hair','かみ',['#ff7a2f','#ffd23f','#2a2340','#8a4b2a','#ffffff','#ff5fa2','#3fd0ff','#5cdb6d']],['top','うわぎ',['#3e7bff','#ff4d6d','#ffcf3f','#2fbf71','#8e5cff','#ffffff','#2c2f45','#ff8a3d']],['bottom','ズボン',['#2c2f45','#4a5d8a','#7a4b2a','#2f6b4f','#5b2f6b','#e9e1d0','#111111','#c23b52']],['shoe','くつ',['#ffffff','#ff4d6d','#2c2f45','#ffcf3f','#3e7bff','#8a4b2a']],['eye','ひとみ',['#2a2340','#2f6bff','#2fbf71','#c23b52','#8e5cff','#ff8a3d']],['acc','小物',['#ffcf3f','#f2b632','#ff4d6d','#3fd0ff','#2fbf71','#ffffff','#8e5cff','#2c2f45']],['metal','アーマー',['#c9ced8','#f2b632','#2a8c7c','#8e5cff','#c23b52','#3a3f55','#ffffff']],['glow','発光',['#7fe8ff','#3dff9a','#ff4d6d','#ffcf3f','#c58cff','#ff8a3d','#ffffff']],['wing','翼',['#f1ece2','#1c3f45','#2a2340','#ffd6e8','#bfe7ff','#c23b52','#ffcf3f']]];
+const COLOR_ROWS=[['skin','はだ',['#ffe0c7','#f6c7a0','#d99a6c','#9b6240','#6b3f2a','#b8e986','#9ad0ff','#c9a3ff']],['hair','かみ',['#ff7a2f','#ffd23f','#2a2340','#8a4b2a','#ffffff','#ff5fa2','#3fd0ff','#5cdb6d']],['top','うわぎ',['#3e7bff','#ff4d6d','#ffcf3f','#2fbf71','#8e5cff','#ffffff','#2c2f45','#ff8a3d']],['bottom','ズボン',['#2c2f45','#4a5d8a','#7a4b2a','#2f6b4f','#5b2f6b','#e9e1d0','#111111','#c23b52']],['shoe','くつ',['#ffffff','#ff4d6d','#2c2f45','#ffcf3f','#3e7bff','#8a4b2a']],['eye','ひとみ',['#2a2340','#2f6bff','#2fbf71','#c23b52','#8e5cff','#ff8a3d']],['acc','小物',['#ffcf3f','#f2b632','#ff4d6d','#3fd0ff','#2fbf71','#ffffff','#8e5cff','#2c2f45']],['metal','アーマー',['#c9ced8','#f2b632','#2a8c7c','#8e5cff','#c23b52','#3a3f55','#ffffff']],['glow','発光',['#7fe8ff','#3dff9a','#ff4d6d','#ffcf3f','#c58cff','#ff8a3d','#ffffff']],['wing','翼・マント',['#f1ece2','#1c3f45','#2a2340','#ffd6e8','#bfe7ff','#c23b52','#ffcf3f']]];
 function buildColors(){const box=$('#colorRows');box.innerHTML=COLOR_ROWS.map(([k,n,list])=>`<label>${n}</label><div class="sw" data-c="${k}">${list.map(c=>`<i data-v="${c}" style="background:${c}" class="${S.colors[k].toLowerCase()===c?'on':''}"></i>`).join('')}<input type="color" value="${S.colors[k]}"></div>`).join('')}
 $('#colorRows').addEventListener('click',e=>{const i=e.target.closest('i');if(!i)return;S.colors[i.parentNode.dataset.c]=i.dataset.v;buildColors();rebuild()});
 $('#colorRows').addEventListener('input',e=>{if(e.target.type!=='color')return;S.colors[e.target.parentNode.dataset.c]=e.target.value;rebuild()});
 
-/* テーマ：オリジナルの天使・悪魔（3色＋光る色） */
-const THEMES={
- angel:{name:'セラフ',heads_:3.0,bodyShape:'hero',headSize:105,headRound:80,jaw:22,bodyW:85,bodyD:90,armLen:110,armT:90,hand:105,legLen:105,legT:85,foot:95,eyes:'glow',eyeSize:110,eyeGap:95,eyeY:0,brow:'none',mouth:'flat',nose:true,cheek:false,hair:'swirl',hairVol:115,acc:['wingA','halo','rings','crystals','belt'],
-  colors:{skin:'#f2d6bf',hair:'#efe8d8',top:'#f3eee4',bottom:'#e6dcc6',shoe:'#f3eee4',eye:'#2a2340',acc:'#f2b632',metal:'#f2b632',glow:'#6fd8ff',wing:'#ece4d2'},pose:'win'},
- demon:{name:'ヴォイド',heads_:2.8,bodyShape:'hero',headSize:100,headRound:62,jaw:30,bodyW:135,bodyD:115,armLen:105,armT:140,hand:150,legLen:85,legT:130,foot:120,eyes:'glow',eyeSize:120,eyeGap:105,eyeY:5,brow:'angry',mouth:'shark',nose:false,cheek:false,hair:'none',hairVol:100,acc:['hornBig','wingD','pads','spikes','crystals','belt'],
-  colors:{skin:'#6a22b8',hair:'#1d5e57',top:'#244f55',bottom:'#3a2350',shoe:'#244f55',eye:'#2a2340',acc:'#2fb89a',metal:'#2a8c7c',glow:'#3dff9a',wing:'#1c3f45'},pose:'attack'},
- street:{}};
-$('#themes').onclick=e=>{const b=e.target.closest('button');if(!b)return;S=merge(DEFAULT,{...structuredClone(DEFAULT),...structuredClone(THEMES[b.dataset.theme])});playing=true;lastT=0;syncUI();rebuild();
- tip({angel:'<b>天使</b>：白×金×水色。翼と輪でシルエットを横と上に広げています。',demon:'<b>悪魔</b>：紫×青緑×発光グリーン。ツノ・トゲ・肩アーマーで外へ尖らせると悪そうに見えます。',street:'<b>ストリート</b>：基本の形。ここから装備を足してみよう。'}[b.dataset.theme])};
+/* ================= デザイン文法：量産システム =================
+ 1) モチーフ（データ）→ 2) 形の言語（丸/四角/三角）→ 3) 主役を1つだけ誇張
+ → 4) 装備を「大1・中1〜2・小1〜2」の予算で配る → 5) 配色は色相と明るさのルールで作る
+ → 6) 採点（シルエット・明暗・予算・主役）して良いものだけ残す */
+const pick=a=>a[Math.floor(Math.random()*a.length)],rnd=(a,b)=>Math.round(a+Math.random()*(b-a)),rf=(a,b)=>a+Math.random()*(b-a);
+function wpick(w){const e=Object.entries(w).filter(([,v])=>v>0);let t=e.reduce((a,[,v])=>a+v,0)*Math.random();for(const [k,v] of e){if((t-=v)<=0)return k}return e[0]?.[0]}
+const PARTS={wingA:['L','back'],wingD:['L','back'],cape:['L','cape'],pack:['L','cape'],hornBig:['L','top'],
+ pads:['M','shoulder'],halo:['M','halo'],crown:['M','hat'],helmet:['M','hat'],tail:['M','tail'],scarf:['M','neck'],goggles:['M','brow'],phones:['M','ear'],
+ crystals:['S','gem'],rings:['S','wrist'],belt:['S','waist'],gloves:['S','hand'],spikes:['S','spike'],horns:['S','top'],ears:['S','top']};
+// モチーフ＝データ。増やすほど量産の幅が広がる
+const MOTIFS={
+ street:{n:'ストリート',e:'🧢',hue:[0,360],val:'mid',skin:'human',shape:{round:3,square:2,tri:1},parts:{goggles:3,scarf:2,phones:3,pack:3,belt:2,gloves:2,ears:1,cape:1},weapon:{blaster:3,hammer:2,none:3},hair:{spiky:3,bob:2,cap:3,beanie:3,mohawk:2,bun:2,long:1},syl:['ボ','ルト','ジャ','ピ','コ','ザ','ック','ニ','ダ']},
+ angel:{n:'天使',e:'👼',hue:[35,55],val:'light',skin:'human',accHue:45,glowHue:[185,205],shape:{round:3,square:1,tri:1},parts:{wingA:7,halo:7,rings:3,crystals:3,cape:2,crown:2},weapon:{staff:3,sword:2,shield:2,none:2},hair:{swirl:3,bob:2,long:2,bun:1},eyes:{glow:2,round:2,sleepy:1},syl:['セ','ラ','ル','エ','ル','フィ','ノ','ア']},
+ demon:{n:'悪魔',e:'😈',hue:[160,190],val:'dark',skin:'hue',skinHue:[265,295],glowHue:[110,150],shape:{tri:4,square:2,round:1},parts:{hornBig:6,wingD:5,spikes:4,pads:3,tail:4,crystals:2,horns:2},weapon:{sword:3,staff:2,none:2},hair:{none:3,mohawk:2,spiky:2},eyes:{glow:4,sharp:2},mouth:{shark:4,fang:3,grin:1},brow:{angry:4,none:1},syl:['ヴォ','イド','ガ','ズ','ベル','モ','ス','ラ']},
+ robot:{n:'メカ',e:'🤖',hue:[190,230],val:'mid',skin:'hue',skinHue:[200,220],skinSat:.12,glowHue:[0,30],shape:{square:5,round:1,tri:1},parts:{pads:4,helmet:3,phones:4,crystals:2,pack:4,belt:2,gloves:2},weapon:{blaster:5,hammer:2,shield:1},hair:{none:4,mohawk:1},eyes:{visor:5,glow:3,dot:1},mouth:{flat:3,grin:1},syl:['ギア','ボ','ット','メ','カ','ゼ','ロ','X']},
+ fire:{n:'炎',e:'🔥',hue:[0,25],val:'mid',skin:'human',glowHue:[25,45],shape:{tri:3,square:2,round:1},parts:{spikes:3,horns:3,pads:3,crystals:2,cape:2,gloves:2,scarf:2},weapon:{sword:3,hammer:3,staff:2,none:1},hair:{spiky:5,mohawk:3},eyes:{sharp:3,glow:2,round:1},brow:{angry:3,thick:2},syl:['イ','グ','ニ','ス','ブ','レイ','ズ','カ']},
+ ice:{n:'氷',e:'❄️',hue:[195,220],val:'light',skin:'human',glowHue:[175,195],shape:{tri:2,round:2,square:1},parts:{crystals:6,cape:3,crown:2,pads:2,halo:1,scarf:2},weapon:{staff:4,sword:2,shield:2},hair:{long:3,bob:2,swirl:2,spiky:1},eyes:{glow:2,sleepy:2,round:1},syl:['フ','ロ','スト','ユキ','リ','ネ','シ','ア']},
+ forest:{n:'森',e:'🌿',hue:[85,140],val:'mid',skin:'human',glowHue:[60,90],shape:{round:4,tri:1,square:1},parts:{ears:4,horns:3,tail:3,crystals:2,scarf:2,pack:2,cape:1},weapon:{staff:4,hammer:2,none:2},hair:{bob:3,long:2,bun:2,spiky:1},eyes:{round:3,sleepy:2},syl:['モ','リ','ポ','ム','ハ','ナ','キ','コ']},
+ ocean:{n:'海',e:'🌊',hue:[170,200],val:'mid',skin:'human',glowHue:[160,185],shape:{round:3,tri:1,square:1},parts:{tail:3,scarf:2,crown:2,crystals:3,goggles:2,belt:2},weapon:{staff:3,blaster:2,shield:1},hair:{long:3,bob:2,swirl:2},eyes:{round:3,sleepy:1,glow:1},syl:['マ','リン','ナ','ミ','シー','ル','カイ','ア']},
+ space:{n:'宇宙',e:'🚀',hue:[235,280],val:'dark',skin:'human',glowHue:[290,320],shape:{round:2,square:3,tri:1},parts:{helmet:5,pack:4,halo:2,crystals:3,pads:2,phones:2},weapon:{blaster:5,staff:1},hair:{none:2,bob:2,spiky:2},eyes:{visor:3,glow:3,round:1},syl:['ノ','ヴァ','コ','スモ','ステ','ラ','オ','ン']},
+ ninja:{n:'忍者',e:'🥷',hue:[0,360],val:'dark',sat:[.2,.45],skin:'human',glowHue:[340,360],shape:{tri:3,square:2,round:1},parts:{scarf:6,belt:3,gloves:3,pack:1,spikes:1},weapon:{sword:6,none:1},hair:{spiky:3,bun:2,mohawk:1,long:1},eyes:{sharp:4,dot:2},mouth:{flat:4,smile:1},brow:{angry:3,thick:2},syl:['カ','ゲ','ハヤ','テ','シ','ノ','ブ','ジン']},
+ king:{n:'王様',e:'👑',hue:[330,360],val:'mid',skin:'human',accHue:45,glowHue:[45,60],shape:{round:4,square:2,tri:1},parts:{crown:8,cape:7,rings:3,belt:2,crystals:2},weapon:{staff:3,sword:3,shield:2,none:1},hair:{bob:2,long:2,bun:2,swirl:1,none:1},eyes:{round:2,sleepy:2,sharp:1},syl:['キン','グ','レ','オ','ロ','ア','ル','マ']},
+};
+// --- 色：HSL→HEX と明るさ ---
+function hsl(h,s,l){h=((h%360)+360)%360;const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,9-k(n),1));return '#'+[f(0),f(8),f(4)].map(x=>Math.round(x*255).toString(16).padStart(2,'0')).join('')}
+function lum(hex){const c=parseInt(hex.slice(1),16),[r,g,b]=[c>>16,(c>>8)&255,c&255].map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4});const Y=.2126*r+.7152*g+.0722*b;return Y>.008856?(116*Math.cbrt(Y)-16)/100:Y*9.033}
+const SKIN=['#ffe0c7','#f6c7a0','#e9b48a','#d99a6c','#b27650','#8a5a3c','#6b3f2a'];
+function palette(m,h0){const h=h0??rf(...m.hue),[s0,s1]=m.sat||[.55,.85],sat=rf(s0,s1);
+ const L=m.val==='light'?rf(.84,.92):m.val==='dark'?rf(.2,.32):rf(.45,.6);
+ const subL=m.val==='light'?rf(.55,.68):m.val==='dark'?rf(.42,.55):(L>.52?rf(.18,.3):rf(.72,.85));// 主色と明るさをはっきり変える
+ const harmony=pick([0,30,-30,180,150]);
+ const accH=m.accHue??h+pick([180,150,-150,120]),glowH=m.glowHue?rf(...m.glowHue):accH;
+ const skin=m.skin==='hue'?hsl(rf(...m.skinHue),m.skinSat??rf(.45,.7),rf(.38,.55)):pick(SKIN);
+ const hairH=pick([accH,h+harmony,rf(20,40),h]),hairL=pick([.25,.55,.7,.85]);
+ return{top:hsl(h,m.val==='light'?sat*.3:sat,L),bottom:hsl(h+harmony,sat*.7,subL),skin,hair:hsl(hairH,rf(.5,.9),hairL),shoe:pick([hsl(h+harmony,sat*.6,subL),'#f4f1ea','#2c2f45']),eye:'#2a2340',
+  acc:hsl(accH,rf(.75,.95),rf(.5,.6)),metal:pick([hsl(accH,.75,.55),hsl(h,.25,.65),hsl(h+harmony,.6,.4)]),glow:hsl(glowH,1,.6),wing:m.val==='dark'?hsl(h+harmony,sat*.6,.22):hsl(h,sat*.25,.9)}}
+function generate(mk){const m=MOTIFS[mk]||MOTIFS.street,shape=wpick(m.shape),hero=wpick({head:3,hands:3,body:2,legs:1,gear:3});
+ const d=structuredClone(DEFAULT);d.motif=mk;d.shapeLang=shape;d.hero=hero;d.colors=palette(m);d.pose='idle';
+ const mid=()=>rnd(85,115);for(const k of['headSize','bodyW','bodyD','armLen','armT','hand','legLen','legT','foot'])d[k]=mid();
+ d.heads_=+rf(2.3,3.1).toFixed(1);d.gearScale=100;
+ if(shape==='round'){d.headRound=rnd(70,95);d.bodyShape=pick(['barrel','egg','pear']);d.jaw=rnd(-15,8)}
+ else if(shape==='square'){d.headRound=rnd(12,42);d.bodyShape=pick(['box','hero']);d.jaw=rnd(0,15);d.armT=rnd(105,130)}
+ else{d.headRound=rnd(35,62);d.bodyShape=pick(['hero','hero','pear']);d.jaw=rnd(25,40)}
+ // 主役を1つだけ大きく（コントラストの原則）
+ if(hero==='head'){d.headSize=rnd(125,140);d.heads_=+rf(2,2.4).toFixed(1)}
+ if(hero==='hands'){d.hand=rnd(155,180);d.armT=rnd(130,165);d.armLen=rnd(105,125)}
+ if(hero==='body'){d.bodyW=rnd(140,160);d.bodyD=rnd(120,145);d.legLen=rnd(60,80)}
+ if(hero==='legs'){d.legLen=rnd(140,160);d.heads_=+rf(3.4,4.2).toFixed(1);d.foot=rnd(120,150)}
+ if(hero==='gear')d.gearScale=rnd(135,165);
+ d.eyes=m.eyes?wpick(m.eyes):wpick(shape==='round'?{round:4,sleepy:2,dot:1}:shape==='square'?{dot:2,visor:2,round:2,sharp:1}:{sharp:4,glow:1});
+ d.mouth=m.mouth?wpick(m.mouth):wpick(shape==='tri'?{fang:3,grin:2,flat:1}:{smile:3,grin:3,open:1,flat:1});
+ d.brow=m.brow?wpick(m.brow):wpick(shape==='tri'?{angry:4,thick:1}:{thick:3,none:2,worry:1});
+ d.eyeSize=rnd(85,130);d.eyeGap=rnd(80,120);d.eyeY=rnd(-12,12);d.nose=Math.random()<.25;d.cheek=shape==='round'&&Math.random()<.6;
+ d.hair=wpick(m.hair);d.hairVol=rnd(90,130);
+ // 装備の予算：大0〜1・中1〜2・小1〜2
+ const acc=[],used=new Set(),take=(size,n)=>{for(let i=0;i<n;i++){const w={};for(const [k,v] of Object.entries(m.parts)){const [sz,slot]=PARTS[k];if(sz===size&&!used.has(slot)&&!acc.includes(k))w[k]=v}
+   if((d.hair==='cap'||d.hair==='beanie'))delete w.crown,delete w.helmet;const k=wpick(w);if(!k)return;acc.push(k);used.add(PARTS[k][1])}};
+ d.weapon=wpick(m.weapon);const weaponBig=d.weapon!=='none'&&(hero==='gear'||Math.random()<.5);
+ take('L',weaponBig?0:(Math.random()<.75?1:0));take('M',rnd(1,2));take('S',rnd(1,2));
+ if(acc.includes('helmet')&&!['none','mohawk'].includes(d.hair))d.hair=pick(['none','bob']);
+ d.acc=acc;d.name=pick(m.syl)+pick(m.syl)+(Math.random()<.3?pick(m.syl):'');return d}
+function mutate(b){const d=structuredClone(b),m=MOTIFS[b.motif]||MOTIFS.street;
+ for(const k of['headSize','bodyW','bodyD','armLen','armT','hand','legLen','legT','foot','eyeSize','eyeGap','headRound'])d[k]=clamp(Math.round(d[k]*rf(.88,1.12)),k==='headRound'?0:50,k==='headRound'?100:180);
+ if(Math.random()<.45){const c=palette(m,rf(...m.hue));for(const k of Object.keys(c))if(Math.random()<.5)d.colors[k]=c[k]}
+ if(Math.random()<.35&&d.acc.length){d.acc.splice(Math.floor(Math.random()*d.acc.length),1);const g=generate(b.motif);const add=g.acc.find(k=>!d.acc.includes(k)&&!d.acc.some(x=>PARTS[x][1]===PARTS[k][1]));if(add)d.acc.push(add)}
+ if(Math.random()<.25)d.eyes=generate(b.motif).eyes;if(Math.random()<.25)d.mouth=generate(b.motif).mouth;if(Math.random()<.2)d.weapon=wpick(m.weapon);if(Math.random()<.2)d.hair=wpick(m.hair);
+ d.name=pick(m.syl)+pick(m.syl);return d}
 
-/* おまかせ */
-const pick=a=>a[Math.floor(Math.random()*a.length)],rnd=(a,b)=>Math.round(a+Math.random()*(b-a));
-$('#random').onclick=()=>{const C=Object.fromEntries(COLOR_ROWS.map(([k,,l])=>[k,pick(l)]));
- Object.assign(S,{heads_:+(2+Math.random()*1.6).toFixed(1),bodyShape:pick(['barrel','box','hero','pear','egg']),headSize:rnd(85,125),headRound:rnd(30,95),jaw:rnd(-10,30),bodyW:rnd(75,140),bodyD:rnd(80,130),armLen:rnd(80,125),armT:rnd(75,150),hand:rnd(80,150),legLen:rnd(70,130),legT:rnd(75,150),foot:rnd(80,150),
-  eyes:pick(['round','round','sharp','sleepy','dot','visor']),eyeSize:rnd(70,140),eyeGap:rnd(70,130),eyeY:rnd(-20,20),brow:pick(['none','thick','angry','worry']),mouth:pick(['smile','grin','open','fang','flat']),nose:Math.random()<.3,cheek:Math.random()<.5,
-  hair:pick(['spiky','bob','long','mohawk','bun','cap','beanie','none']),hairVol:rnd(80,135),acc:['goggles','scarf','horns','ears','phones','pack','belt','gloves','wingA','wingD','halo','hornBig','pads','spikes','crystals','rings'].filter(()=>Math.random()<.15),colors:C,name:pick(['ボルト','ミント','ガブ','ルル','ジャンゴ','ピコ','ドン','ネネ','ザック','モカ'])});
- syncUI();rebuild();tip('おまかせで作成！気に入らない所だけスライダーで直してみよう。')};
+// --- 採点 ---
+const SIL=96,silRT=new THREE.WebGLRenderTarget(SIL,SIL),silMat=new THREE.MeshBasicMaterial({color:0});
+function silMask(){const bg=scene.background,hid=[ground,headsGroup,scene.getObjectByName('shadow'),...guideList],vis=hid.map(o=>o.visible);hid.forEach(o=>o.visible=false);
+ const a=cam.aspect;cam.aspect=1;updateCamera();scene.background=new THREE.Color(0xffffff);scene.overrideMaterial=silMat;renderer.setRenderTarget(silRT);renderer.render(scene,cam);
+ const px=new Uint8Array(SIL*SIL*4);renderer.readRenderTargetPixels(silRT,0,0,SIL,SIL,px);renderer.setRenderTarget(null);scene.overrideMaterial=null;scene.background=bg;hid.forEach((o,i)=>o.visible=vis[i]);cam.aspect=a;updateCamera();
+ const m=new Uint8Array(SIL*SIL);for(let i=0;i<m.length;i++)m[i]=px[i*4]<128?1:0;return m}
+function silInfo(m){let x0=SIL,x1=0,y0=SIL,y1=0,area=0;for(let y=0;y<SIL;y++)for(let x=0;x<SIL;x++)if(m[y*SIL+x]){area++;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+ const w=x1-x0+1,h=y1-y0+1,g=new Uint8Array(24*24);if(area)for(let j=0;j<24;j++)for(let i=0;i<24;i++)g[j*24+i]=m[Math.floor(y0+(j+.5)*h/24)*SIL+Math.floor(x0+(i+.5)*w/24)];
+ return{fill:area/Math.max(1,w*h),aspect:w/Math.max(1,h),grid:g}}
+const iou=(a,b)=>{let i=0,u=0;for(let k=0;k<a.length;k++){i+=a[k]&b[k];u+=a[k]|b[k]}return u?i/u:0};
+function budgetOf(d){const c={L:0,M:0,S:0};for(const k of d.acc)if(PARTS[k])c[PARTS[k][0]]++;if(d.weapon!=='none')c[d.gearScale>=130?'L':'M']++;return c}
+function scoreDesign(d,info){const C=d.colors,ls=[C.skin,C.top,C.bottom,C.hair].map(lum),spread=Math.max(...ls)-Math.min(...ls),tb=Math.abs(ls[1]-ls[2]);
+ const value=Math.min(1,spread/.5)*.55+Math.min(1,tb/.3)*.45;
+ const sil=info?clamp(1-Math.abs(info.fill-.5)*2.4,0,1):.5;
+ const c=budgetOf(d),budget=(c.L<=1?1:.55)*(c.M<=2?1:.7)*(c.S<=3?1:.8)*((c.L+c.M)>=1?1:.5);
+ const dev=['headSize','hand','bodyW','legLen','armT','foot'].map(k=>Math.abs(d[k]-100)),big=dev.filter(v=>v>28).length;
+ let hero=clamp(Math.max(...dev,(d.gearScale-100)*.9)/45,0,1);if(big>2)hero*=.65;
+ const total=Math.round(100*(.3*value+.3*sil+.2*budget+.2*hero));return{total,value,sil,budget,hero,c}}
+const stars=t=>'★'.repeat(clamp(Math.round(t/20),1,5));
+
+// --- 量産ギャラリー ---
+let busy=false,lastGallery=[];
+async function massProduce(mk,base){if(busy)return;busy=true;
+ const keep={S:structuredClone(S),V:{...V},yaw,pitch,zoom,lastT,playing};
+ Object.assign(V,{gSection:false,gCenter:false,gSide:false,gEye:false,gBox:false,gHeads:false,gXray:false,look:'toon'});playing=false;yaw=.55;pitch=.16;zoom=1.3;yawGoal=pitchGoal=null;
+ const N=18,cands=[];
+ for(let i=0;i<N;i++){$('#galMsg').textContent=`生成中… ${i+1}/${N}`;
+  const k=mk==='all'?pick(Object.keys(MOTIFS)):mk;S=merge(DEFAULT,base?mutate(base):generate(k));lastT=0;build();applyPose(.35);
+  const info=silInfo(silMask());updateCamera();draw();const img=thumbCanvas(200);cands.push({d:structuredClone(S),img,info,sc:scoreDesign(S,info)});
+  await new Promise(r=>setTimeout(r,0))}
+ // 点数＋「似すぎていない」で12体を選ぶ
+ const chosen=[];const rest=[...cands];while(chosen.length<12&&rest.length){let bi=0,bv=-1e9;rest.forEach((c,i)=>{const sim=chosen.length?Math.max(...chosen.map(o=>iou(o.info.grid,c.info.grid))):0,v=c.sc.total-60*Math.max(0,sim-.72);if(v>bv){bv=v;bi=i}});chosen.push(rest.splice(bi,1)[0])}
+ S=keep.S;Object.assign(V,keep.V);yaw=keep.yaw;pitch=keep.pitch;zoom=keep.zoom;lastT=keep.lastT;playing=keep.playing;build();
+ lastGallery=chosen;busy=false;renderGallery(N)}
+function thumbCanvas(k){const c=document.createElement('canvas'),s=Math.min(canvas.width,canvas.height);c.width=c.height=k;c.getContext('2d').drawImage(canvas,(canvas.width-s)/2,(canvas.height-s)/2,s,s,0,0,k,k);return c.toDataURL('image/jpeg',.82)}
+const SHAPE_N={round:'丸',square:'四角',tri:'三角'},HERO_N={head:'頭',hands:'手',body:'胴',legs:'脚',gear:'装備'};
+function renderGallery(N){$('#galMsg').textContent=`${N}体つくって、点数が高く互いに似ていない${lastGallery.length}体を残しました。タップで採用。`;
+ $('#gal').innerHTML=lastGallery.map((c,i)=>`<div class="gc" data-i="${i}"><img src="${c.img}" alt=""><span class="sc">${c.sc.total}</span><b>${esc(c.d.name)}</b><small>${MOTIFS[c.d.motif]?.e||''}${MOTIFS[c.d.motif]?.n||''}・形:${SHAPE_N[c.d.shapeLang]||'-'}・主役:${HERO_N[c.d.hero]||'-'}<br>${stars(c.sc.total)} 大${c.sc.c.L}中${c.sc.c.M}小${c.sc.c.S}</small></div>`).join('')}
+function openMass(){const mk=['all',...Object.keys(MOTIFS)];
+ sheet(`<h2>🏭 量産</h2><div class="chips" id="galMotif">${mk.map(k=>`<button data-m="${k}">${k==='all'?'🎲 ぜんぶ':MOTIFS[k].e+' '+MOTIFS[k].n}</button>`).join('')}</div>
+ <div class="chips" style="margin-top:8px"><button id="galVar">いまのキャラの派生を量産</button></div><div class="note" id="galMsg">モチーフを選ぶと18体を自動生成し、デザインのルールで採点して12体を残します。</div><div id="gal"></div>`);
+ $('#sheetCard').classList.add('wide');if(lastGallery.length)renderGallery(18);
+ $('#galMotif').onclick=e=>{const b=e.target.closest('button');if(b)massProduce(b.dataset.m)};
+ $('#galVar').onclick=()=>massProduce(null,structuredClone(S));
+ $('#gal').onclick=e=>{const c=e.target.closest('.gc');if(!c||busy)return;S=merge(DEFAULT,lastGallery[c.dataset.i].d);playing=true;lastT=0;syncUI();rebuild();$('#sheet').hidden=true;tip(`「${esc(S.name)}」を採用！気になる所だけ手で直そう。派生を量産すると、この子の兄弟がたくさん作れます。`)}}
+$('#massBtn').onclick=openMass;
+$('#random').onclick=()=>{S=merge(DEFAULT,generate(pick(Object.keys(MOTIFS))));playing=true;lastT=0;syncUI();rebuild();tip(`${MOTIFS[S.motif].e}${MOTIFS[S.motif].n}モチーフ・形:${SHAPE_N[S.shapeLang]}・主役:${HERO_N[S.hero]}で生成しました。`)};
+$('#motifs').innerHTML=Object.entries(MOTIFS).map(([k,m])=>`<button data-m="${k}">${m.e} ${m.n}</button>`).join('');
+$('#motifs').onclick=e=>{const b=e.target.closest('button');if(!b)return;S=merge(DEFAULT,generate(b.dataset.m));playing=true;lastT=0;syncUI();rebuild();tip(`${MOTIFS[S.motif].n}：形の言語＝<b>${SHAPE_N[S.shapeLang]}</b>、主役＝<b>${HERO_N[S.hero]}</b>。押すたびに別の子が生まれます。`)};
+// --- 診断（いまのキャラ） ---
+$('#diagBtn').onclick=()=>{const gk=['gSection','gCenter','gSide','gEye','gBox'],g=gk.map(k=>V[k]);gk.forEach(k=>V[k]=false);build();const info=silInfo(silMask());gk.forEach((k,i)=>V[k]=g[i]);build();
+ const r=scoreDesign(S,info),bar=(n,v,t)=>`<div class="bar"><span>${n}</span><i><s style="width:${Math.round(v*100)}%"></s></i><span>${Math.round(v*100)}</span></div><div style="font-size:11px;color:#9aa3c4;margin:-2px 0 6px">${t}</div>`;
+ $('#diag').innerHTML=`<div class="note"><b style="font-size:18px">${r.total}点 ${stars(r.total)}</b>
+ ${bar('シルエット',r.sil,'黒く塗ったとき、出っ張り（翼・ツノ・武器・大きい手）があるほど高い。箱っぽい形だけだと低い。')}
+ ${bar('明暗の差',r.value,'肌・上・下・髪の明るさが離れているほど高い。白黒にしても部位が分かれるか。')}
+ ${bar('大・中・小',r.budget,`いま 大${r.c.L}・中${r.c.M}・小${r.c.S}。目安は大1・中1〜2・小1〜3。盛りすぎも少なすぎも減点。`)}
+ ${bar('主役の強さ',r.hero,'1か所だけ思い切り大きくすると印象に残る。全部を大きくすると逆に弱くなる。')}</div>`};
 
 /* 保存スロット */
 function thumb(){updateCamera();draw();const c=document.createElement('canvas'),s=Math.min(canvas.width,canvas.height),k=128;c.width=c.height=k;c.getContext('2d').drawImage(canvas,(canvas.width-s)/2,(canvas.height-s)/2,s,s,0,0,k,k);return c.toDataURL('image/jpeg',.7)}
-function sheet(html){$('#sheetCard').innerHTML=html;$('#sheet').hidden=false}
+function sheet(html){$('#sheetCard').className='card';$('#sheetCard').innerHTML=html;$('#sheet').hidden=false}
 $('#sheet').onclick=e=>{if(e.target.id==='sheet')$('#sheet').hidden=true};
 $('#saveBtn').onclick=()=>{sheet(`<h2>キャラを保存</h2><input id="nameIn" maxlength="16" value="${esc(S.name)}" placeholder="なまえ"><div class="chips"><button id="doSave" class="on">新しく保存</button><button id="cancel">やめる</button></div>`);
  $('#doSave').onclick=()=>{S.name=$('#nameIn').value.trim()||'ノーネーム';store.slots.unshift({name:S.name,data:structuredClone(S),img:thumb(),t:Date.now()});store.slots=store.slots.slice(0,24);persist();$('#sheet').hidden=true;tip(`「${esc(S.name)}」を保存しました`)};$('#cancel').onclick=()=>$('#sheet').hidden=true};
