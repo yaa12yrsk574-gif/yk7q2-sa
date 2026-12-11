@@ -123,6 +123,9 @@ h3:first-child{margin-top:0}
  </div>
  <div id="panel">
   <section data-panel="body">
+   <h3>テーマ（ワンタッチ）</h3>
+   <div class="chips" id="themes"><button data-theme="angel">👼 天使</button><button data-theme="demon">😈 悪魔</button><button data-theme="street">🧢 ストリート</button></div>
+   <div class="note" style="margin-bottom:6px">テーマは<b>3色＋光る色1色</b>に絞って作られています。ここから好きに崩していこう。</div>
    <h3>頭身</h3>
    <div class="g" data-tip="<b>頭身</b>＝身長が頭何個分か。ちびキャラは2〜3頭身。頭が大きいほど可愛く、小さいほど大人っぽくなります。"><label>頭身</label><input type="range" id="heads_" min="1.8" max="5" step=".1"><output></output></div>
    <h3>体の形</h3>
@@ -148,7 +151,7 @@ h3:first-child{margin-top:0}
   <section data-panel="face" hidden>
    <h3>目</h3>
    <div class="chips" data-key="eyes">
-    <button data-v="round">まんまる</button><button data-v="sharp">つり目</button><button data-v="sleepy">ねむ目</button><button data-v="dot">てん目</button><button data-v="visor">バイザー</button>
+    <button data-v="round">まんまる</button><button data-v="sharp">つり目</button><button data-v="sleepy">ねむ目</button><button data-v="dot">てん目</button><button data-v="visor">バイザー</button><button data-v="glow">光る目</button>
    </div>
    <div class="g"><label>目の大きさ</label><input type="range" id="eyeSize" min="50" max="160"><output></output></div>
    <div class="g" data-tip="<b>目の間隔</b>：目は顔の正中線（青）から左右対称。回すと奥の目ほど正中線に近づいて見えます。"><label>目の間隔</label><input type="range" id="eyeGap" min="40" max="160"><output></output></div>
@@ -156,19 +159,23 @@ h3:first-child{margin-top:0}
    <h3>まゆ</h3>
    <div class="chips" data-key="brow"><button data-v="none">なし</button><button data-v="thick">太まゆ</button><button data-v="angry">怒りまゆ</button><button data-v="worry">困りまゆ</button></div>
    <h3>口</h3>
-   <div class="chips" data-key="mouth"><button data-v="smile">にっこり</button><button data-v="grin">ニカッ</button><button data-v="open">あんぐり</button><button data-v="fang">キバ</button><button data-v="flat">むっ</button></div>
+   <div class="chips" data-key="mouth"><button data-v="smile">にっこり</button><button data-v="grin">ニカッ</button><button data-v="open">あんぐり</button><button data-v="fang">キバ</button><button data-v="flat">むっ</button><button data-v="shark">ギザ歯</button></div>
    <h3>その他</h3>
    <div class="tog"><label><input type="checkbox" id="nose">鼻</label><label><input type="checkbox" id="cheek">ほっぺ</label></div>
   </section>
   <section data-panel="hair" hidden>
    <h3>髪型</h3>
    <div class="chips" data-key="hair">
-    <button data-v="spiky">ツンツン</button><button data-v="bob">ボブ</button><button data-v="long">ロング</button><button data-v="mohawk">モヒカン</button><button data-v="bun">おだんご</button><button data-v="cap">キャップ</button><button data-v="beanie">ニット帽</button><button data-v="none">なし</button>
+    <button data-v="spiky">ツンツン</button><button data-v="bob">ボブ</button><button data-v="long">ロング</button><button data-v="mohawk">モヒカン</button><button data-v="bun">おだんご</button><button data-v="cap">キャップ</button><button data-v="swirl">うずまき</button><button data-v="beanie">ニット帽</button><button data-v="none">なし</button>
    </div>
    <div class="g"><label>髪のボリューム</label><input type="range" id="hairVol" min="70" max="150"><output></output></div>
    <h3>小物（いくつでも）</h3>
    <div class="chips" data-multi="acc">
     <button data-v="goggles">ゴーグル</button><button data-v="scarf">マフラー</button><button data-v="horns">ツノ</button><button data-v="ears">ネコ耳</button><button data-v="phones">ヘッドホン</button><button data-v="pack">リュック</button><button data-v="belt">ベルト</button><button data-v="gloves">グローブ</button>
+   </div>
+   <h3>ファンタジー装備</h3>
+   <div class="chips" data-multi="acc">
+    <button data-v="wingA" data-tip="<b>翼</b>はシルエットを一気に横へ広げます。黒塗り（シルエット表示）で見ても誰か分かるのが強いデザイン。">天使の翼</button><button data-v="wingD" data-tip="<b>コウモリ翼</b>：骨（線）と膜（面）でできています。骨を先に描くと形が決まります。">悪魔の翼</button><button data-v="halo" data-tip="<b>天使の輪</b>：真上から見ると円、横から見ると線。円がどう潰れて見えるか＝楕円の練習にぴったり。">天使の輪</button><button data-v="hornBig" data-tip="<b>大ツノ</b>：根元が太く先が細い円柱が曲がったもの。断面の円を順に小さくしていくと描けます。">大ツノ</button><button data-v="pads" data-tip="<b>肩アーマー</b>：大きい板を重ねると「大・中・小」のリズムが生まれて強そうに見えます。">肩アーマー</button><button data-v="spikes">トゲ</button><button data-v="crystals">クリスタル</button><button data-v="rings">金のリング</button>
    </div>
   </section>
   <section data-panel="color" hidden>
@@ -198,6 +205,8 @@ h3:first-child{margin-top:0}
    <div class="legend"><span><b style="background:#ff8a3d"></b>断面線</span><span><b style="background:#3fa9ff"></b>正中線</span><span><b style="background:#43d6a3"></b>側面線</span><span><b style="background:#ff4d6d"></b>目のライン</span><span><b style="background:#c58cff"></b>箱</span></div>
    <h3>表示</h3>
    <div class="chips" data-key="look"><button data-v="toon">カラー</button><button data-v="clay">粘土</button><button data-v="sil">シルエット</button><button data-v="ghost">線だけ</button></div>
+   <h3>輪郭線</h3>
+   <div class="chips" data-key="line"><button data-v="thin">細い</button><button data-v="bold">太い</button><button data-v="none">なし</button></div>
    <h3>形を単純化</h3>
    <div class="g" data-tip="<b>ブロック化</b>：全パーツを箱に近づけます。複雑なキャラも「箱と円柱の組み合わせ」で考えると描きやすい。"><label>ブロック化</label><input type="range" id="block" min="0" max="100"><output></output></div>
    <div class="g" data-tip="<b>パース</b>：大きいほど広角（近くから撮った感じ）。手前は大きく奥は小さく、地面グリッドの線が強く集まります。"><label>パース</label><input type="range" id="fov" min="10" max="80"><output></output></div>
@@ -213,6 +222,11 @@ h3:first-child{margin-top:0}
 <script type="module">
 import * as THREE from 'three';
 import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const KEY='chara-studio-v1';
@@ -222,9 +236,9 @@ const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const DEFAULT={name:'ポップ',heads_:2.6,bodyShape:'barrel',headSize:100,headRound:72,jaw:10,bodyW:100,bodyD:100,armLen:100,armT:100,hand:110,legLen:100,legT:100,foot:110,
  eyes:'round',eyeSize:100,eyeGap:100,eyeY:0,brow:'thick',mouth:'grin',nose:false,cheek:true,
  hair:'spiky',hairVol:100,acc:['goggles','scarf'],
- colors:{skin:'#f6c7a0',hair:'#ff7a2f',top:'#3e7bff',bottom:'#2c2f45',shoe:'#ffffff',eye:'#2a2340',acc:'#ffcf3f'},
+ colors:{skin:'#f6c7a0',hair:'#ff7a2f',top:'#3e7bff',bottom:'#2c2f45',shoe:'#ffffff',eye:'#2a2340',acc:'#ffcf3f',metal:'#c9ced8',glow:'#7fe8ff',wing:'#f1ece2'},
  pose:'idle',speed:100};
-const VIEW={gSection:true,gCenter:true,gSide:false,gEye:true,gBox:false,gHeads:false,gXray:false,gGround:true,look:'toon',block:0,fov:32,rings:4,crSec:'60'};
+const VIEW={gSection:true,gCenter:true,gSide:false,gEye:true,gBox:false,gHeads:false,gXray:false,gGround:true,look:'toon',line:'thin',block:0,fov:32,rings:4,crSec:'60'};
 let S=structuredClone(DEFAULT),V={...VIEW},store={current:null,view:null,slots:[]};
 try{const a=JSON.parse(localStorage.getItem(KEY));if(a&&typeof a==='object'){store={...store,...a};if(a.current)S=merge(DEFAULT,a.current);if(a.view)V={...VIEW,...a.view};if(!Array.isArray(store.slots))store.slots=[]}}catch(e){}
 function merge(d,a){const o=structuredClone(d);if(!a||typeof a!=='object')return o;for(const k in d){if(!(k in a))continue;if(k==='colors')o.colors={...d.colors,...a.colors};else if(k==='acc')o.acc=Array.isArray(a.acc)?a.acc.filter(x=>typeof x==='string'):d.acc;else if(typeof a[k]===typeof d[k])o[k]=a[k]}return o}
@@ -234,14 +248,19 @@ let saveT=0;function persist(){clearTimeout(saveT);saveT=setTimeout(()=>{try{sto
 let renderer;
 try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true})}catch(e){$('#err').textContent='この端末ではWebGLを起動できません。';throw e}
 renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
-renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.98;
 const stage=$('#stage');stage.prepend(renderer.domElement);
 const canvas=renderer.domElement,scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(32,1,.05,200);
-scene.add(new THREE.HemisphereLight(0xffffff,0x5a5f80,1.6));
-const sun=new THREE.DirectionalLight(0xffffff,2.4);sun.position.set(-3,6,5);scene.add(sun);
-const rim=new THREE.DirectionalLight(0x9fc4ff,1.0);rim.position.set(4,3,-5);scene.add(rim);
+// 影に色を入れる：空は暖色、地面からの照り返しは紫寄り
+scene.add(new THREE.HemisphereLight(0xfff3e6,0x6b56a0,1.25));
+const sun=new THREE.DirectionalLight(0xfff1e0,1.9);sun.position.set(-3,6,5);scene.add(sun);
+const rim=new THREE.DirectionalLight(0xa9d0ff,1.4);rim.position.set(4,3,-5);scene.add(rim);
+scene.environment=new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(),.04).texture;
+scene.background=(()=>{const c=document.createElement('canvas');c.width=c.height=512;const x=c.getContext('2d'),g=x.createRadialGradient(256,200,0,256,256,400);g.addColorStop(0,'#46507a');g.addColorStop(1,'#1f2337');x.fillStyle=g;x.fillRect(0,0,512,512);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t})();
+const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,cam));
+const bloom=new UnrealBloomPass(new THREE.Vector2(256,256),.55,.35,1.6);composer.addPass(bloom);composer.addPass(new OutputPass());
+function draw(){if(V.look==='toon')composer.render();else renderer.render(scene,cam)}
 
-const grad=(()=>{const d=new Uint8Array([90,90,90,255,175,175,175,255,255,255,255,255]);const t=new THREE.DataTexture(d,3,1,THREE.RGBAFormat);t.minFilter=t.magFilter=THREE.NearestFilter;t.needsUpdate=true;return t})();
 
 const ground=new THREE.Group();scene.add(ground);
 (function(){const g=new THREE.GridHelper(8,16,0x7d86b5,0x4a5178);g.material.transparent=true;g.material.opacity=.5;ground.add(g);
@@ -260,19 +279,27 @@ function sePoint(s,d){const n=s.n,f=Math.pow(Math.abs(d[0])**n+Math.abs(d[1])**n
 function seNormal(s,d){const n=s.n,f=Math.pow(Math.abs(d[0])**n+Math.abs(d[1])**n+Math.abs(d[2])**n,-1/n),p=d.map(v=>v*f);
  const g=p.map((v,i)=>Math.sign(v)*Math.abs(v)**(n-1)/[s.a,s.b,s.c][i]);return new THREE.Vector3(...g).normalize()}
 const geoCache=new Map();
-function seGeometry(s){const key=[s.a,s.b,s.c,s.n,s.tx,s.tz].map(v=>v.toFixed(3)).join();if(geoCache.has(key))return geoCache.get(key);
+function seGeometry(s){const w=lineW(),key=[s.a,s.b,s.c,s.n,s.tx,s.tz,w].map(v=>v.toFixed(3)).join();if(geoCache.has(key))return geoCache.get(key);
  let g=new THREE.BoxGeometry(2,2,2,12,12,12);g.deleteAttribute('normal');g.deleteAttribute('uv');g=mergeVertices(g);
  const p=g.attributes.position,v=[0,0,0];
  for(let i=0;i<p.count;i++){v[0]=p.getX(i);v[1]=p.getY(i);v[2]=p.getZ(i);const q=sePoint(s,v);p.setXYZ(i,q.x,q.y,q.z)}
  g.computeVertexNormals();
- const o=g.clone(),op=o.attributes.position,on=o.attributes.normal,w=.022;
- for(let i=0;i<op.count;i++)op.setXYZ(i,op.getX(i)+on.getX(i)*w,op.getY(i)+on.getY(i)*w,op.getZ(i)+on.getZ(i)*w);
- const r={g,o};geoCache.set(key,r);if(geoCache.size>400)geoCache.delete(geoCache.keys().next().value);return r}
+  const r={g,o:offsetGeo(g,w)};geoCache.set(key,r);if(geoCache.size>400)geoCache.delete(geoCache.keys().next().value);return r}
 
+const lineW=()=>V.line==='bold'?.022:V.line==='none'?0:.011;
+const showLine=()=>V.line!=='none'&&V.look!=='ghost'&&V.look!=='sil';
+function offsetGeo(g,w){const o=g.clone(),op=o.attributes.position,on=o.attributes.normal;
+ for(let i=0;i<op.count;i++)op.setXYZ(i,op.getX(i)+on.getX(i)*w,op.getY(i)+on.getY(i)*w,op.getZ(i)+on.getZ(i)*w);return o}
 const outlineMat=new THREE.MeshBasicMaterial({color:0x17151f,side:THREE.BackSide});
 const matCache=new Map();
-function mat(col){const k=V.look+col;if(matCache.has(k))return matCache.get(k);let m;
- if(V.look==='toon')m=new THREE.MeshToonMaterial({color:col,gradientMap:grad});
+// 縁を光らせる（リムライト）：輪郭側ほど明るくして立体感とゲームっぽさを出す
+function addRim(m,str=.5){m.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>','float rimF=pow(1.0-clamp(dot(normal,normalize(vViewPosition)),0.0,1.0),2.6);outgoingLight+=vec3(.75,.85,1.)*rimF*'+str.toFixed(2)+';\n#include <opaque_fragment>')};m.customProgramCacheKey=()=>'rim'+str}
+function mat(col,kind=''){const k=V.look+col+kind;if(matCache.has(k))return matCache.get(k);let m;
+ if(V.look==='toon'){
+  if(kind==='glow')m=new THREE.MeshStandardMaterial({color:col,emissive:col,emissiveIntensity:4.5,roughness:.5});
+  else if(kind==='gem'){m=new THREE.MeshStandardMaterial({color:col,emissive:col,emissiveIntensity:.55,roughness:.15,metalness:.1,envMapIntensity:1.4});addRim(m,.6)}
+  else if(kind==='metal'){m=new THREE.MeshStandardMaterial({color:col,metalness:.8,roughness:.3,envMapIntensity:1.3});addRim(m,.35)}
+  else{m=new THREE.MeshStandardMaterial({color:col,roughness:.62,metalness:0,envMapIntensity:.3});addRim(m,.35)}}
  else if(V.look==='clay')m=new THREE.MeshStandardMaterial({color:0xd9d4cc,roughness:.9});
  else if(V.look==='sil')m=new THREE.MeshBasicMaterial({color:0x111320});
  else m=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.06,depthWrite:false});
@@ -300,8 +327,8 @@ function boxLines(s,parent){const c=[];for(const y of[-1,1])for(const x of[-1,1]
 /* part: スーパー楕円体のパーツを作り、構造線を同じ座標系に貼り付ける */
 function part(parent,o){
  const s=shapeOf(o),{g,o:og}=seGeometry(s),grp=new THREE.Group();
- const m=new THREE.Mesh(g,mat(o.col));grp.add(m);
- if(o.outline!==false&&V.look!=='ghost'&&V.look!=='sil'){const ol=new THREE.Mesh(og,outlineMat);grp.add(ol)}
+ const m=new THREE.Mesh(g,mat(o.col,o.kind));grp.add(m);
+ if(o.outline!==false&&showLine()){const ol=new THREE.Mesh(og,outlineMat);grp.add(ol)}
  if(o.pos)grp.position.set(...o.pos);if(o.rot)grp.rotation.set(...o.rot);if(o.scl)grp.scale.set(...o.scl);
  parent.add(grp);grp.userData.shape=s;
  if(o.guides!==false){const gg=new THREE.Group();gg.userData.gg=true;grp.add(gg);
@@ -314,12 +341,19 @@ function part(parent,o){
 // 表面に小物を貼る（向きを法線に合わせる）
 function onSurface(host,obj,d,lift=0){const s=host.userData.shape,p=sePoint(s,d),nn=seNormal(s,d);
  obj.position.copy(p).addScaledVector(nn,lift);obj.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),nn);host.add(obj);return obj}
-function simple(geo,col,outline=true){const g=new THREE.Group(),m=new THREE.Mesh(geo,mat(col));g.add(m);
- if(outline&&V.look!=='ghost'&&V.look!=='sil'){const o=new THREE.Mesh(geo,outlineMat);o.scale.setScalar(1.12);g.add(o)}return g}
+function simple(geo,col,outline=true,kind=''){const g=new THREE.Group(),m=new THREE.Mesh(geo,mat(col,kind));g.add(m);
+ if(outline&&showLine()){const o=new THREE.Mesh(offsetGeo(geo,lineW()),outlineMat);g.add(o)}return g}
+// 根元が太く先が細い、曲がった円柱（ツノ・巻き髪）
+function taperTube(pts,r0,r1,col,kind='',outline=true){const curve=new THREE.CatmullRomCurve3(pts),seg=48,rad=12,g=new THREE.TubeGeometry(curve,seg,1,rad,false),p=g.attributes.position,v=new THREE.Vector3();
+ for(let i=0;i<=seg;i++){const t=i/seg,c=curve.getPointAt(t),r=r0+(r1-r0)*t;for(let j=0;j<=rad;j++){const k=i*(rad+1)+j;v.fromBufferAttribute(p,k).sub(c).multiplyScalar(r).add(c);p.setXYZ(k,v.x,v.y,v.z)}}
+ g.computeVertexNormals();return simple(g,col,outline,kind)}
+// 2点を結ぶ棒
+function bone(parent,a,b,r0,r1,col,kind=''){const d=new THREE.Vector3().subVectors(b,a),L=d.length(),g=new THREE.CylinderGeometry(r1,r0,L,10),o=simple(g,col,true,kind);
+ o.position.copy(a).addScaledVector(d,.5);o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());parent.add(o);return o}
 
 /* ---------------- キャラ組み立て ---------------- */
 const J={};// 関節
-let H=0,headTopY=0,headH=0;
+let H=0,Hall=0,headTopY=0,headH=0;
 function build(){
  for(const c of [...charRoot.children])charRoot.remove(c);
  guideList=[];
@@ -358,6 +392,12 @@ function build(){
   const hr=at*1.35*(S.hand/100);
   const hand=part(up,{a:hr,b:hr*1.05,c:hr*.9,round:.9,col:S.acc.includes('gloves')?C.acc:C.skin,pos:[0,-al-hr*.6,0],guides:V.gSection});
   if(S.acc.includes('gloves'))part(up,{a:hr*1.02,b:hr*.35,c:hr*.95,round:.6,col:C.bottom,pos:[0,-al+hr*.05,0],guides:false});
+  if(S.acc.includes('pads')){const pa=Math.max(at,bw*.24);const pd=part(sh,{a:pa*2.2,b:pa*1.25,c:pa*2.0,round:.7,tx:-.35,col:C.metal,kind:'metal',pos:[sd*pa*.45,pa*.75,0],rot:[0,0,-sd*.38],guides:V.gSection});
+   part(sh,{a:pa*1.8,b:pa*.9,c:pa*1.75,round:.7,tx:-.3,col:shade(C.metal,.75),kind:'metal',pos:[sd*pa*1.0,-pa*.25,0],rot:[0,0,-sd*.6],guides:false});
+   if(S.acc.includes('spikes'))for(const [x,z,l] of [[.2,0,1],[.75,.55,.75],[.75,-.55,.75]]){const c=simple(new THREE.ConeGeometry(pa*.42,pa*1.7*l,8),C.glow,true,'gem');c.position.set(sd*pa*(.6+x),pa*(1.75+.2*l),z*pa*1.2);c.rotation.z=-sd*(.35+x*.5);sh.add(c)}}
+  if(S.acc.includes('crystals'))for(const [y,z,sc,rz] of [[.55,0,1,.5],[.72,.5,.7,.9],[.72,-.5,.75,.2]]){const g=new THREE.OctahedronGeometry(1,0);g.scale(.45,1,.45);const c=simple(g,C.glow,true,'gem');c.scale.setScalar(at*sc*1.25);c.position.set(sd*at*.9,-al*y,z*at);c.rotation.set(z*.6,0,-sd*rz);up.add(c)}
+  if(S.acc.includes('rings')){const r=simple(new THREE.TorusGeometry(hr*1.75,hr*.13,10,40),C.acc,true,'metal');r.position.set(0,-al-hr*.3,0);r.rotation.set(Math.PI/2+.35,sd*.3,0);up.add(r);
+   const r2=simple(new THREE.TorusGeometry(at*1.25,at*.22,8,24),C.acc,true,'metal');r2.position.y=-al*.42;r2.rotation.x=Math.PI/2;up.add(r2)}
  }
  // 脚
  const lt=.13*(S.legT/100)*(.8+headH*.2),hipX=pw*.5;
@@ -374,18 +414,41 @@ function build(){
   part(J.body,{a:.09,b:.2,c:.04,round:.6,col:C.acc,pos:[bw*.35,bh*.7,-bd*.92],rot:[.25,0,-.3],guides:false})}
  if(S.acc.includes('pack')){part(J.body,{a:bw*.6,b:bh*.7,c:bd*.35,round:.35,col:C.acc,pos:[0,bh*.1,-bd*.98],guides:V.gSection});
   part(J.body,{a:bw*.45,b:bh*.12,c:bd*.12,round:.5,col:C.bottom,pos:[0,bh*.45,-bd*1.25],guides:false})}
+ if(S.acc.includes('spikes'))for(let i=0;i<3;i++){const c=simple(new THREE.ConeGeometry(bw*.13,bw*.42,8),C.glow,true,'gem');c.position.set(0,bh*(.55-i*.45),-bd*(.95-i*.04));c.rotation.x=-1.1;J.body.add(c)}
+ if(S.acc.includes('crystals')){const g=new THREE.OctahedronGeometry(1,0);g.scale(.8,1.1,.45);const c=simple(g,C.glow,true,'gem');c.scale.setScalar(bw*.2);c.position.set(0,bh*.35,bd*.98);J.body.add(c)}
+ J.wingL=J.wingR=null;
+ if(S.acc.includes('wingA')||S.acc.includes('wingD'))buildWings(S.acc.includes('wingA')?'A':'D',{bw,bd,bh,ws:headH*(.9+.1*S.heads_/3)});
  charRoot.updateMatrixWorld(true);
- H=new THREE.Box3().setFromObject(J.root).max.y;
+ H=new THREE.Box3().setFromObject(head.children[0]).max.y;Hall=Math.max(H,new THREE.Box3().setFromObject(J.root).max.y);
  if(isFinite(H))headTopY=H;
  buildHeadsGuide();
  applyPose(lastT);
 }
+function buildWings(type,{bw,bd,bh,ws}){const C=S.colors;
+ for(const sd of[-1,1]){const w=new THREE.Group();w.position.set(sd*bw*.28,bh*.5,-bd*.82);J.body.add(w);J[sd<0?'wingL':'wingR']=w;
+  const inner=new THREE.Group();inner.rotation.y=sd*.55;w.add(inner);
+  const P=(x,y)=>new THREE.Vector3(sd*x*ws,y*ws,0);
+  if(type==='A'){// 羽根を腕（骨）に沿って並べる：長い風切り羽＋短い雨覆い
+   const arm=t=>P(.12+t*.95,.1+Math.sin(t*2.2)*.55);
+   const row=(n,len0,len1,a0,a1,wid,col,z)=>{for(let i=0;i<n;i++){const t=i/(n-1),b=arm(.12+t*.88),len=(len0+(len1-len0)*t)*ws,phi=(a0+(a1-a0)*t)*Math.PI/180,dir=new THREE.Vector3(sd*Math.cos(phi),Math.sin(phi),0);
+     part(inner,{a:wid*ws,b:len/2,c:.028*ws,round:.85,tx:.45,col,pos:[b.x+dir.x*len*.45,b.y+dir.y*len*.45,z*ws-t*.02],rot:[0,0,Math.atan2(-dir.x,dir.y)],guides:false})}};
+   row(7,.55,.95,-95,15,.085,C.wing,0);row(6,.32,.5,-80,25,.09,shade(C.wing,.93),.035);row(4,.2,.28,-40,40,.09,shade(C.wing,.88),.06);
+   for(const t of[.3,.65,1]){const g=new THREE.OctahedronGeometry(1,0);g.scale(.35,1,.35);const c=simple(g,C.glow,true,'gem');const b=arm(t);c.scale.setScalar(ws*.13);c.position.set(b.x,b.y+.02,.08*ws);inner.add(c)}}
+  else{// コウモリ翼：骨（線）→ 膜（面）
+   const root=P(0,0),kn=P(.55,.62),tips=[P(1.25,.75),P(1.32,.1),P(1.0,-.5),P(.45,-.62)];
+   bone(inner,root,kn,ws*.07,ws*.05,C.wing);for(const t of tips.slice(0,3))bone(inner,kn,t,ws*.04,ws*.015,C.wing);
+   const sh=new THREE.Shape(),pts=[root,kn,tips[0]];for(let i=0;i<3;i++){const a=tips[i],b=tips[i+1],m=a.clone().lerp(b,.5).lerp(kn,.28);pts.push(m,b)}
+   sh.moveTo(pts[0].x,pts[0].y);for(const p of pts.slice(1))sh.lineTo(p.x,p.y);
+   const g=new THREE.ExtrudeGeometry(sh,{depth:.025*ws,bevelEnabled:false});g.translate(0,0,-.012*ws);inner.add(simple(g,shade(C.wing,.8),true));
+   const claw=simple(new THREE.ConeGeometry(ws*.05,ws*.16,6),C.glow,true,'gem');claw.position.copy(kn).add(new THREE.Vector3(0,ws*.08,0));inner.add(claw)}
+ }}
 function feature(col,a,b,c,round=1){return part(new THREE.Group(),{a,b,c,round,col,guides:false,outline:false})}
 function buildFace(head,{ha,hb,hc,eyeLine}){
  const C=S.colors,es=S.eyeSize/100,gap=.32*S.eyeGap/100,ey=eyeLine;
  const eyeR=hb*.2*es;
  if(S.eyes==='visor'){const v=part(new THREE.Group(),{a:ha*.78,b:eyeR*1.05,c:.05,round:.55,col:'#20263a',guides:false});onSurface(head,v,[0,ey,1],-.005);
   const gl=part(new THREE.Group(),{a:ha*.6,b:eyeR*.35,c:.03,round:.8,col:'#7fe8ff',guides:false,outline:false});gl.position.set(-ha*.08,eyeR*.25,.04);v.add(gl)}
+ else if(S.eyes==='glow')for(const sd of[-1,1]){const e=part(new THREE.Group(),{a:eyeR*.95,b:eyeR*.5,c:.03,round:.75,tx:-.35,col:C.glow,kind:'glow',guides:false});onSurface(head,e,[sd*gap,ey,1],-.004);e.rotateZ(-sd*.28)}
  else for(const sd of[-1,1]){
   const d=[sd*gap,ey,1];
   if(S.eyes==='dot'){const e=feature(C.eye,eyeR*.42,eyeR*.55,.03);onSurface(head,e,d,-.004);continue}
@@ -404,6 +467,9 @@ function buildFace(head,{ha,hb,hc,eyeLine}){
  else if(S.mouth==='grin'||S.mouth==='fang'){const m=part(new THREE.Group(),{a:hb*.2,b:hb*.11,c:.03,round:.75,col:'#ffffff',tx:.5,guides:false});onSurface(head,m,[0,my,1],-.004);
   const ln=feature('#c9b9c4',hb*.17,.006,.01);ln.position.z=.03;m.add(ln);
   if(S.mouth==='fang'){m.children[0].material=mat(mc);for(const sd of[-1,1]){const f=simple(new THREE.ConeGeometry(hb*.035,hb*.08,4),'#ffffff',false);f.rotation.z=Math.PI;f.position.set(sd*hb*.08,hb*.06,.04);m.add(f)}}}
+ else if(S.mouth==='shark'){const m=part(new THREE.Group(),{a:hb*.34,b:hb*.13,c:.03,round:.7,tx:.55,col:'#2a1030',guides:false});onSurface(head,m,[0,my+.02,1],-.004);
+  for(let i=0;i<7;i++){const x=(i-3)/3.4*hb*.28,top=simple(new THREE.ConeGeometry(hb*.045,hb*.1,3),'#f6f1df',false);top.scale.z=.3;top.rotation.z=Math.PI;top.position.set(x,hb*.065-Math.abs(x)*.12,.035);m.add(top);
+   if(i<6){const bt=simple(new THREE.ConeGeometry(hb*.04,hb*.08,3),'#f6f1df',false);bt.scale.z=.3;bt.position.set(x+hb*.04,-hb*.07+Math.abs(x)*.2,.035);m.add(bt)}}}
  else if(S.mouth==='open'){const m=part(new THREE.Group(),{a:hb*.13,b:hb*.14,c:.03,round:1,col:mc,guides:false});onSurface(head,m,[0,my,1],-.004);
   const tg=feature('#ff6b81',hb*.08,hb*.05,.01);tg.position.set(0,-hb*.07,.03);m.add(tg)}
  else{const m=feature(mc,hb*.12,hb*.022,.02);onSurface(head,m,[0,my,1],.002)}
@@ -421,6 +487,9 @@ function buildHair(J_head,head,{ha,hb,hc}){
  else if(h==='bob'||h==='long'){cap(.92,.14,-.18,.85,1.13);
   part(J_head,{a:ha*.98,b:hb*.24,c:hc*.32,round:.7,col:C.hair,pos:[0,hb*.66,hc*.62],rot:[-.25,0,0],guides:false});
   if(h==='long')part(J_head,{a:ha*1.0,b:hb*.95*v,c:hc*.45,round:.75,tx:-.2,col:C.hair,pos:[0,-hb*.65,-hc*.62],guides:false})}
+ else if(h==='swirl'){cap(.86,.24,-.1,.9,1.1);part(J_head,{a:ha*.9,b:hb*.32,c:hc*.5,round:.8,col:C.hair,pos:[0,hb*.62,hc*.45],rot:[-.35,0,0],guides:false});
+  const pts=[];for(let i=0;i<=26;i++){const t=i/26,ang=Math.PI*.55+t*Math.PI*2.1,r=hb*(.5-.42*t);pts.push(new THREE.Vector3(ha*.5+Math.cos(ang)*r,hb*.42+Math.sin(ang)*r,hc*(.86+.18*(1-t))))}
+  J_head.add(taperTube(pts,hb*.2*v,hb*.05,C.hair))}
  else if(h==='mohawk'){part(J_head,{a:ha*.17,b:hb*.55*v,c:hc*.95,round:.6,col:C.hair,pos:[0,hb*.82,-hc*.05],guides:false})}
  else if(h==='bun'){cap(.8,.3,-.08,.9);part(J_head,{a:hb*.34*v,b:hb*.34*v,c:hb*.34*v,round:1,sphere:true,col:C.hair,pos:[0,hb*1.12,-hc*.35],guides:false})}
  else if(h==='cap'){cap(.66,.42,-.04,.9,1.1);const k=part(J_head,{a:ha*1.12,b:hb*.56,c:hc*1.12,round:.95,col:C.acc,pos:[0,hb*.5,-hc*.02],guides:false});
@@ -431,6 +500,9 @@ function buildHair(J_head,head,{ha,hb,hc}){
   part(J_head,{a:hb*.2,b:hb*.2,c:hb*.2,round:1,sphere:true,col:'#ffffff',pos:[0,hb*1.2,-hc*.1],guides:false})}
  // 小物（頭）
  const A=S.acc;
+ if(A.includes('halo')){const r=simple(new THREE.TorusGeometry(ha*.78,hb*.075,12,48),C.acc,true,'metal');r.rotation.x=Math.PI/2-.3;r.position.set(0,hb*1.55,-hc*.1);r.name='halo';J_head.add(r);
+  for(let i=0;i<4;i++){const g=new THREE.OctahedronGeometry(hb*.09,0),c=simple(g,C.glow,false,'glow'),a=i/4*Math.PI*2;c.position.set(Math.cos(a)*ha*.78,0,Math.sin(a)*ha*.78);r.add(c);c.rotation.x=-r.rotation.x}}
+ if(A.includes('hornBig'))for(const sd of[-1,1]){const P=(x,y,z)=>new THREE.Vector3(sd*x*ha,y*hb,z*hc);J_head.add(taperTube([P(.45,.55,0),P(.95,.85,-.05),P(1.3,1.35,.0),P(1.15,1.95,.3),P(.85,2.25,.55)],hb*.24,hb*.02,C.metal,'metal'))}
  if(A.includes('goggles')){const band=simple(new THREE.TorusGeometry(1,.06,8,40),C.bottom,false);band.scale.set(ha*1.04,hc*1.03,1);band.rotation.x=Math.PI/2;band.position.y=hb*.42;band.children[0].scale.set(1,1,hb*1.0);J_head.add(band);
   for(const sd of[-1,1]){const g=simple(new THREE.TorusGeometry(hb*.17,hb*.06,8,24),'#ffffff');const lens=part(new THREE.Group(),{a:hb*.17,b:hb*.17,c:.03,round:1,col:'#7fe8ff',guides:false,outline:false});g.add(lens);onSurface(head,g,[sd*.3,.5,1],.03)}}
  if(A.includes('horns'))for(const sd of[-1,1]){const h2=simple(new THREE.ConeGeometry(hb*.13,hb*.5,10),'#f3ead6');h2.position.set(sd*ha*.55,hb*.95,0);h2.rotation.z=-sd*.45;J_head.add(h2)}
@@ -462,6 +534,10 @@ function applyPose(t){if(!J.root)return;const sp=S.speed/100,T=t*sp,P=S.pose;
  else if(P==='attack'){bob=Math.sin(T*3)*.015;lean=.1;yawB=-.35;aL=[-1.4,0,.25];aR=[-1.25,0,-.15];lL=[-.35,0,.15];lR=[.3,0,-.15]}
  else if(P==='jump'){const c=(T*1.6)%1;jump=Math.max(0,Math.sin(c*Math.PI))*.55;const up=jump>.05;aL=[0,0,up?2.4:.3];aR=[0,0,up?-2.4:-.3];lL=[up?-.6:0,0,.05];lR=[up?.3:0,0,-.05];headX=up?-.15:.1}
  else if(P==='apose'){aL=[0,0,.55];aR=[0,0,-.55];lL=[0,0,.06];lR=[0,0,-.06]}
+ let sq=0;if(P==='idle')sq=Math.sin(T*2.4)*.025;else if(P==='jump'){const c=(T*1.6)%1;sq=c<.1?-.1*(1-c/.1):c>.92?-.1*((c-.92)/.08):.06*Math.sin(c*Math.PI)}else if(P==='run')sq=Math.cos(T*18)*.03;else if(P==='win')sq=Math.sin(T*6)*.03;
+ J.root.scale.set(1-sq*.5,1+sq,1-sq*.5);
+ for(const [w,sd] of [[J.wingL,-1],[J.wingR,1]])if(w)w.rotation.set(.1,sd*(Math.sin(T*(P==='jump'?7:2.6))*.3-.05),sd*Math.sin(T*(P==='jump'?7:2.6))*.12);
+ const halo=J.head.getObjectByName('halo');if(halo)halo.rotation.z=T*.8;
  J.root.position.y=bob+jump;J.hips.rotation.set(lean*.4,yawB,0);J.body.rotation.set(lean*.6,yawB*.5,0);J.head.rotation.set(headX,-yawB*.6,headZ);
  set(J.armL,...aL);set(J.armR,...aR);set(J.legL,...lL);set(J.legR,...lR);
  const sh=scene.getObjectByName('shadow');sh.scale.setScalar(1-jump*.6);
@@ -469,7 +545,7 @@ function applyPose(t){if(!J.root)return;const sp=S.speed/100,T=t*sp,P=S.pose;
 
 /* ---------------- カメラ ---------------- */
 let yaw=.6,pitch=.12,zoom=1,target=new THREE.Vector3(0,1,0),yawGoal=null,pitchGoal=null;
-function updateCamera(){const h=Math.max(H||2,1.6),fov=V.fov;cam.fov=fov;
+function updateCamera(){const h=Math.max(Hall||H||2,1.6),fov=V.fov;cam.fov=fov;
  const fit=(h*.62+.25)/Math.tan(THREE.MathUtils.degToRad(fov/2))/Math.min(1,cam.aspect*1.25);
  const d=fit/zoom;target.set(0,h*.5,0);
  cam.position.set(target.x+Math.sin(yaw)*Math.cos(pitch)*d,target.y+Math.sin(pitch)*d,target.z+Math.cos(yaw)*Math.cos(pitch)*d);
@@ -492,9 +568,9 @@ const clock=new THREE.Clock();
 function frame(){requestAnimationFrame(frame);const dt=Math.min(.05,clock.getDelta());
  if(playing)lastT+=dt;applyPose(lastT);
  if(yawGoal!=null){yaw+=(yawGoal-yaw)*.15;pitch+=(pitchGoal-pitch)*.15;if(Math.abs(yawGoal-yaw)<.001&&Math.abs(pitchGoal-pitch)<.001)yawGoal=pitchGoal=null}
- updateCamera();ground.visible=V.gGround;renderer.render(scene,cam);updateHeadsLabels();crTick()}
+ updateCamera();ground.visible=V.gGround;draw();updateHeadsLabels();crTick()}
 
-function resize(){const w=stage.clientWidth,h=stage.clientHeight;if(w<1||h<1)return;renderer.setSize(w,h,false);cam.aspect=w/h;updateCamera()}
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;if(w<1||h<1)return;renderer.setSize(w,h,false);composer.setPixelRatio(renderer.getPixelRatio());composer.setSize(w,h);cam.aspect=w/h;updateCamera()}
 new ResizeObserver(resize).observe(stage);
 
 /* ---------------- UI ---------------- */
@@ -527,21 +603,31 @@ $('#qGuide').onclick=()=>{const on=!(V.gSection||V.gCenter||V.gBox);V.gSection=V
 $('#qMove').onclick=()=>{playing=!playing;syncUI()};
 
 /* 色 */
-const COLOR_ROWS=[['skin','はだ',['#ffe0c7','#f6c7a0','#d99a6c','#9b6240','#6b3f2a','#b8e986','#9ad0ff','#c9a3ff']],['hair','かみ',['#ff7a2f','#ffd23f','#2a2340','#8a4b2a','#ffffff','#ff5fa2','#3fd0ff','#5cdb6d']],['top','うわぎ',['#3e7bff','#ff4d6d','#ffcf3f','#2fbf71','#8e5cff','#ffffff','#2c2f45','#ff8a3d']],['bottom','ズボン',['#2c2f45','#4a5d8a','#7a4b2a','#2f6b4f','#5b2f6b','#e9e1d0','#111111','#c23b52']],['shoe','くつ',['#ffffff','#ff4d6d','#2c2f45','#ffcf3f','#3e7bff','#8a4b2a']],['eye','ひとみ',['#2a2340','#2f6bff','#2fbf71','#c23b52','#8e5cff','#ff8a3d']],['acc','小物',['#ffcf3f','#ff4d6d','#3fd0ff','#2fbf71','#ffffff','#8e5cff','#2c2f45']]];
+const COLOR_ROWS=[['skin','はだ',['#ffe0c7','#f6c7a0','#d99a6c','#9b6240','#6b3f2a','#b8e986','#9ad0ff','#c9a3ff']],['hair','かみ',['#ff7a2f','#ffd23f','#2a2340','#8a4b2a','#ffffff','#ff5fa2','#3fd0ff','#5cdb6d']],['top','うわぎ',['#3e7bff','#ff4d6d','#ffcf3f','#2fbf71','#8e5cff','#ffffff','#2c2f45','#ff8a3d']],['bottom','ズボン',['#2c2f45','#4a5d8a','#7a4b2a','#2f6b4f','#5b2f6b','#e9e1d0','#111111','#c23b52']],['shoe','くつ',['#ffffff','#ff4d6d','#2c2f45','#ffcf3f','#3e7bff','#8a4b2a']],['eye','ひとみ',['#2a2340','#2f6bff','#2fbf71','#c23b52','#8e5cff','#ff8a3d']],['acc','小物',['#ffcf3f','#f2b632','#ff4d6d','#3fd0ff','#2fbf71','#ffffff','#8e5cff','#2c2f45']],['metal','アーマー',['#c9ced8','#f2b632','#2a8c7c','#8e5cff','#c23b52','#3a3f55','#ffffff']],['glow','発光',['#7fe8ff','#3dff9a','#ff4d6d','#ffcf3f','#c58cff','#ff8a3d','#ffffff']],['wing','翼',['#f1ece2','#1c3f45','#2a2340','#ffd6e8','#bfe7ff','#c23b52','#ffcf3f']]];
 function buildColors(){const box=$('#colorRows');box.innerHTML=COLOR_ROWS.map(([k,n,list])=>`<label>${n}</label><div class="sw" data-c="${k}">${list.map(c=>`<i data-v="${c}" style="background:${c}" class="${S.colors[k].toLowerCase()===c?'on':''}"></i>`).join('')}<input type="color" value="${S.colors[k]}"></div>`).join('')}
 $('#colorRows').addEventListener('click',e=>{const i=e.target.closest('i');if(!i)return;S.colors[i.parentNode.dataset.c]=i.dataset.v;buildColors();rebuild()});
 $('#colorRows').addEventListener('input',e=>{if(e.target.type!=='color')return;S.colors[e.target.parentNode.dataset.c]=e.target.value;rebuild()});
+
+/* テーマ：オリジナルの天使・悪魔（3色＋光る色） */
+const THEMES={
+ angel:{name:'セラフ',heads_:3.0,bodyShape:'hero',headSize:105,headRound:80,jaw:22,bodyW:85,bodyD:90,armLen:110,armT:90,hand:105,legLen:105,legT:85,foot:95,eyes:'glow',eyeSize:110,eyeGap:95,eyeY:0,brow:'none',mouth:'flat',nose:true,cheek:false,hair:'swirl',hairVol:115,acc:['wingA','halo','rings','crystals','belt'],
+  colors:{skin:'#f2d6bf',hair:'#efe8d8',top:'#f3eee4',bottom:'#e6dcc6',shoe:'#f3eee4',eye:'#2a2340',acc:'#f2b632',metal:'#f2b632',glow:'#6fd8ff',wing:'#ece4d2'},pose:'win'},
+ demon:{name:'ヴォイド',heads_:2.8,bodyShape:'hero',headSize:100,headRound:62,jaw:30,bodyW:135,bodyD:115,armLen:105,armT:140,hand:150,legLen:85,legT:130,foot:120,eyes:'glow',eyeSize:120,eyeGap:105,eyeY:5,brow:'angry',mouth:'shark',nose:false,cheek:false,hair:'none',hairVol:100,acc:['hornBig','wingD','pads','spikes','crystals','belt'],
+  colors:{skin:'#6a22b8',hair:'#1d5e57',top:'#244f55',bottom:'#3a2350',shoe:'#244f55',eye:'#2a2340',acc:'#2fb89a',metal:'#2a8c7c',glow:'#3dff9a',wing:'#1c3f45'},pose:'attack'},
+ street:{}};
+$('#themes').onclick=e=>{const b=e.target.closest('button');if(!b)return;S=merge(DEFAULT,{...structuredClone(DEFAULT),...structuredClone(THEMES[b.dataset.theme])});playing=true;lastT=0;syncUI();rebuild();
+ tip({angel:'<b>天使</b>：白×金×水色。翼と輪でシルエットを横と上に広げています。',demon:'<b>悪魔</b>：紫×青緑×発光グリーン。ツノ・トゲ・肩アーマーで外へ尖らせると悪そうに見えます。',street:'<b>ストリート</b>：基本の形。ここから装備を足してみよう。'}[b.dataset.theme])};
 
 /* おまかせ */
 const pick=a=>a[Math.floor(Math.random()*a.length)],rnd=(a,b)=>Math.round(a+Math.random()*(b-a));
 $('#random').onclick=()=>{const C=Object.fromEntries(COLOR_ROWS.map(([k,,l])=>[k,pick(l)]));
  Object.assign(S,{heads_:+(2+Math.random()*1.6).toFixed(1),bodyShape:pick(['barrel','box','hero','pear','egg']),headSize:rnd(85,125),headRound:rnd(30,95),jaw:rnd(-10,30),bodyW:rnd(75,140),bodyD:rnd(80,130),armLen:rnd(80,125),armT:rnd(75,150),hand:rnd(80,150),legLen:rnd(70,130),legT:rnd(75,150),foot:rnd(80,150),
   eyes:pick(['round','round','sharp','sleepy','dot','visor']),eyeSize:rnd(70,140),eyeGap:rnd(70,130),eyeY:rnd(-20,20),brow:pick(['none','thick','angry','worry']),mouth:pick(['smile','grin','open','fang','flat']),nose:Math.random()<.3,cheek:Math.random()<.5,
-  hair:pick(['spiky','bob','long','mohawk','bun','cap','beanie','none']),hairVol:rnd(80,135),acc:['goggles','scarf','horns','ears','phones','pack','belt','gloves'].filter(()=>Math.random()<.22),colors:C,name:pick(['ボルト','ミント','ガブ','ルル','ジャンゴ','ピコ','ドン','ネネ','ザック','モカ'])});
+  hair:pick(['spiky','bob','long','mohawk','bun','cap','beanie','none']),hairVol:rnd(80,135),acc:['goggles','scarf','horns','ears','phones','pack','belt','gloves','wingA','wingD','halo','hornBig','pads','spikes','crystals','rings'].filter(()=>Math.random()<.15),colors:C,name:pick(['ボルト','ミント','ガブ','ルル','ジャンゴ','ピコ','ドン','ネネ','ザック','モカ'])});
  syncUI();rebuild();tip('おまかせで作成！気に入らない所だけスライダーで直してみよう。')};
 
 /* 保存スロット */
-function thumb(){updateCamera();renderer.render(scene,cam);const c=document.createElement('canvas'),s=Math.min(canvas.width,canvas.height),k=128;c.width=c.height=k;c.getContext('2d').drawImage(canvas,(canvas.width-s)/2,(canvas.height-s)/2,s,s,0,0,k,k);return c.toDataURL('image/jpeg',.7)}
+function thumb(){updateCamera();draw();const c=document.createElement('canvas'),s=Math.min(canvas.width,canvas.height),k=128;c.width=c.height=k;c.getContext('2d').drawImage(canvas,(canvas.width-s)/2,(canvas.height-s)/2,s,s,0,0,k,k);return c.toDataURL('image/jpeg',.7)}
 function sheet(html){$('#sheetCard').innerHTML=html;$('#sheet').hidden=false}
 $('#sheet').onclick=e=>{if(e.target.id==='sheet')$('#sheet').hidden=true};
 $('#saveBtn').onclick=()=>{sheet(`<h2>キャラを保存</h2><input id="nameIn" maxlength="16" value="${esc(S.name)}" placeholder="なまえ"><div class="chips"><button id="doSave" class="on">新しく保存</button><button id="cancel">やめる</button></div>`);
@@ -557,7 +643,7 @@ function showSlots(){sheet(`<h2>マイキャラ</h2>${store.slots.length?store.s
  $('#impF').onchange=async e=>{try{const a=JSON.parse(await e.target.files[0].text());if(a.kind!=='chara-studio')throw 0;if(Array.isArray(a.slots))for(const s of a.slots)if(s&&s.data)store.slots.push({name:String(s.name||'').slice(0,16),data:merge(DEFAULT,s.data),img:typeof s.img==='string'&&s.img.startsWith('data:image/')?s.img:'',t:s.t||0});if(a.chara)S=merge(DEFAULT,a.chara);syncUI();rebuild();persist();showSlots()}catch(_){alert('読み込めないファイルです')}};
  $('#newC').onclick=()=>{S=structuredClone(DEFAULT);syncUI();rebuild();$('#sheet').hidden=true}}
 function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
-$('#shot').onclick=()=>{updateCamera();renderer.render(scene,cam);const c=document.createElement('canvas');c.width=canvas.width;c.height=canvas.height;const x=c.getContext('2d');
+$('#shot').onclick=()=>{updateCamera();draw();const c=document.createElement('canvas');c.width=canvas.width;c.height=canvas.height;const x=c.getContext('2d');
  const g=x.createRadialGradient(c.width/2,c.height*.4,0,c.width/2,c.height*.4,c.height*.8);g.addColorStop(0,'#3c4366');g.addColorStop(1,'#23273b');x.fillStyle=g;x.fillRect(0,0,c.width,c.height);x.drawImage(canvas,0,0);
  x.fillStyle='#ffcf3f';x.font=`900 ${Math.round(c.height*.045)}px system-ui,sans-serif`;x.fillText(S.name,c.height*.03,c.height*.07);
  c.toBlob(b=>b&&dl(b,`${S.name||'chara'}.png`))};
