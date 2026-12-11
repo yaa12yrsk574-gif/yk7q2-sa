@@ -169,8 +169,12 @@ h3:first-child{margin-top:0}
    <div class="chips" data-key="brow"><button data-v="none">なし</button><button data-v="thick">太まゆ</button><button data-v="angry">怒りまゆ</button><button data-v="worry">困りまゆ</button></div>
    <h3>口</h3>
    <div class="chips" data-key="mouth"><button data-v="smile">にっこり</button><button data-v="grin">ニカッ</button><button data-v="open">あんぐり</button><button data-v="fang">キバ</button><button data-v="flat">むっ</button><button data-v="shark">ギザ歯</button></div>
+   <h3>顔の造形（部位ごと）</h3>
+   <div class="chips" id="regions"></div>
+   <div id="regionPanel"></div>
+   <div class="tog" style="margin-top:6px"><label><input type="checkbox" id="showRegion" checked>効く範囲を色で表示</label></div>
    <h3>その他</h3>
-   <div class="tog"><label><input type="checkbox" id="nose">鼻</label><label><input type="checkbox" id="cheek">ほっぺ</label></div>
+   <div class="tog"><label><input type="checkbox" id="nose">鼻パーツ</label><label><input type="checkbox" id="cheek">ほっぺ</label></div>
   </section>
   <section data-panel="hair" hidden>
    <h3>髪型</h3>
@@ -252,11 +256,29 @@ const DEFAULT={name:'ポップ',heads_:2.6,bodyShape:'barrel',headSize:100,headR
  eyes:'round',eyeSize:100,eyeGap:100,eyeY:0,brow:'thick',mouth:'grin',nose:false,cheek:true,
  hair:'spiky',hairVol:100,acc:['goggles','scarf'],
  colors:{skin:'#f6c7a0',hair:'#ff7a2f',top:'#3e7bff',bottom:'#2c2f45',shoe:'#ffffff',eye:'#2a2340',acc:'#ffcf3f',metal:'#c9ced8',glow:'#7fe8ff',wing:'#f1ece2'},
- pose:'idle',speed:100,weapon:'none',gearScale:100,motif:'street',shapeLang:'round',hero:'head'};
-const VIEW={gSection:true,gCenter:true,gSide:false,gEye:true,gBox:false,gHeads:false,gXray:false,gGround:true,look:'toon',line:'thin',block:0,fov:32,rings:4,crSec:'60'};
+ pose:'idle',speed:100,weapon:'none',gearScale:100,motif:'street',shapeLang:'round',hero:'head',face:null};
+/* 顔の部位：p=造形パラメータ（ラベル,最小,最大,初期,操作）  操作 op: push=法線方向へ押す/引く, y=上下, z=前後, x=横へ張る, xs=横幅を縮める/広げる
+   dc=中心のずらし, rs=範囲の倍率, pw=鋭さ（大きいほど尖った山になる）  r=標準の範囲 */
+const FACE={
+ forehead:{n:'おでこ',r:.55,sym:0,tip:'<b>おでこ</b>：頭蓋骨の前面。丸く張ると幼く、平らだと大人っぽい。正面と上面の境目（髪の生え際）の位置が大事。',
+  p:{bulge:['ふくらみ',-100,100,0,{op:'push',k:.12}],height:['高さ',-100,100,0,{op:'y',k:.1}],brow:['眉骨',-60,100,0,{op:'push',k:.08,dc:[0,-.32],rs:.55,sy:.45}]}},
+ socket:{n:'眼窩',r:.24,sym:1,tip:'<b>眼窩</b>：目が入っている骨のくぼみ。くぼませると目の上に影が落ち、彫りが深く見える。目は「穴の中の球」。',
+  p:{depth:['くぼみ',0,100,20,{op:'push',k:-.13}],top:['上側の張り',-50,100,0,{op:'push',k:.07,dc:[0,.2],rs:.75,sy:.5}],side:['外側の張り',-50,100,0,{op:'push',k:.07,dc:[.18,0],rs:.6}]}},
+ eye:{n:'目',r:.2,sym:1,tip:'<b>目</b>：目は眼窩の中の球。傾きで性格が出る（上がる＝強気、下がる＝やさしい）。下まぶたのふくらみで若さが出る。',
+  p:{tilt:['傾き',-100,100,0,null],puffy:['目元のふくらみ',-50,100,0,{op:'push',k:.06,dc:[0,-.12],rs:.6,sy:.5}],ball:['目の出っぱり',-50,100,0,{op:'push',k:.07,rs:.7}]}},
+ cheek:{n:'頬',r:.34,sym:1,tip:'<b>頬</b>：頬骨は顔の正面と側面の境目。ここが張ると断面線が角ばり、ふくらむと丸顔になる。',
+  p:{bulge:['ふくらみ',-60,100,15,{op:'push',k:.12}],height:['高さ',-60,60,0,{op:'y',k:.08}],bone:['頬骨の張り',-50,100,0,{op:'x',k:.1,dc:[.12,.12],rs:.6}]}},
+ nose:{n:'鼻',r:.17,sym:0,tip:'<b>鼻</b>：顔の正中線上でいちばん前に出る所。鼻筋→鼻先の順に高くなる「くさび形」。高さを上げて横から見てみよう。',
+  p:{height:['高さ',0,100,15,{op:'push',k:.22,pw:2}],bridge:['鼻筋',0,100,10,{op:'push',k:.12,dc:[0,.16],rs:.8,sx:.45,sy:1.4,pw:1.5}],tip:['鼻先の上下',-60,60,0,{op:'y',k:.05,rs:.6}]}},
+ chin:{n:'あご',r:.42,sym:0,tip:'<b>あご</b>：顔の一番下の箱。前に出すと力強く、細くすると可愛く・シャープに。横から見たときの輪郭が決まる。',
+  p:{forward:['前に出す',-60,100,0,{op:'z',k:.16}],length:['長さ',-60,80,0,{op:'y',k:-.16}],width:['幅',-60,60,0,{op:'xs',k:.3}]}}};
+const RANGE={r:['範囲',40,220,100],sx:['横幅',40,220,100],sy:['縦幅',40,220,100],y:['上下の位置',-50,50,0],x:['左右の位置',-50,50,0]};
+function defaultFace(){const f={};for(const [k,R] of Object.entries(FACE)){f[k]={r:100,sx:100,sy:100,y:0,x:0};for(const [pk,p] of Object.entries(R.p))f[k][pk]=p[3]}return f}
+DEFAULT.face=defaultFace();
+const VIEW={gSection:true,gCenter:true,gSide:false,gEye:true,gBox:false,gHeads:false,gXray:false,gGround:true,look:'toon',line:'thin',showRegion:true,block:0,fov:32,rings:4,crSec:'60'};
 let S=structuredClone(DEFAULT),V={...VIEW},store={current:null,view:null,slots:[]};
 try{const a=JSON.parse(localStorage.getItem(KEY));if(a&&typeof a==='object'){store={...store,...a};if(a.current)S=merge(DEFAULT,a.current);if(a.view)V={...VIEW,...a.view};if(!Array.isArray(store.slots))store.slots=[]}}catch(e){}
-function merge(d,a){const o=structuredClone(d);if(!a||typeof a!=='object')return o;for(const k in d){if(!(k in a))continue;if(k==='colors')o.colors={...d.colors,...a.colors};else if(k==='acc')o.acc=Array.isArray(a.acc)?a.acc.filter(x=>typeof x==='string'):d.acc;else if(typeof a[k]===typeof d[k])o[k]=a[k]}return o}
+function merge(d,a){const o=structuredClone(d);if(!a||typeof a!=='object')return o;for(const k in d){if(!(k in a))continue;if(k==='colors')o.colors={...d.colors,...a.colors};else if(k==='face'){for(const r in d.face)if(a.face&&typeof a.face[r]==='object')for(const q in d.face[r])if(typeof a.face[r][q]==='number')o.face[r][q]=a.face[r][q]}else if(k==='acc')o.acc=Array.isArray(a.acc)?a.acc.filter(x=>typeof x==='string'):d.acc;else if(typeof a[k]===typeof d[k])o[k]=a[k]}return o}
 let saveT=0;function persist(){clearTimeout(saveT);saveT=setTimeout(()=>{try{store.current=S;store.view=V;localStorage.setItem(KEY,JSON.stringify(store))}catch(e){tip('端末への保存に失敗しました（容量不足かも）')}},250)}
 
 /* ---------------- three.js ---------------- */
@@ -325,6 +347,7 @@ const lineMats={};
 function lmat(kind,back){const k=kind+(back?'b':'');if(!lineMats[k])lineMats[k]=new THREE.LineBasicMaterial({color:LC[kind],transparent:true,opacity:back?.28:.95,depthTest:!back,depthWrite:false});return lineMats[k]}
 let guideList=[];
 function addLine(parent,pts,kind,loop=true){
+ const D=parent.userData.def;if(D)pts=pts.map(p=>{const q=p.clone().multiplyScalar(1/GROW);return D.f(q,gradN(D.s,q)).addScaledVector(gradN(D.s,q),.006)});
  const g=new THREE.BufferGeometry().setFromPoints(pts);const L=loop?THREE.LineLoop:THREE.Line;
  const l=new L(g,lmat(kind,false));l.renderOrder=5;l.userData.guide=kind;parent.add(l);guideList.push(l);
  if(V.gXray){const b=new L(g,lmat(kind,true));b.renderOrder=4;b.userData.guide=kind;parent.add(b);guideList.push(b)}}
@@ -341,20 +364,56 @@ function boxLines(s,parent){const c=[];for(const y of[-1,1])for(const x of[-1,1]
 
 /* part: スーパー楕円体のパーツを作り、構造線を同じ座標系に貼り付ける */
 function part(parent,o){
- const s=shapeOf(o),{g,o:og}=seGeometry(s),grp=new THREE.Group();
+ const s=shapeOf(o),grp=new THREE.Group();let g,og;
+ if(o.deform){const def=o.deform(s);grp.userData.deform=def;g=deformedGeo(s,def,o.showRegion);og=offsetGeo(g,lineW());
+  if(o.showRegion){const ov=new THREE.Mesh(g,regionMat);ov.renderOrder=3;grp.add(ov);grp.userData.shape=s;regionOutline(grp,o.showRegion)}}
+ else({g,o:og}=seGeometry(s));
  const m=new THREE.Mesh(g,mat(o.col,o.kind));grp.add(m);
  if(o.outline!==false&&showLine()){const ol=new THREE.Mesh(og,outlineMat);grp.add(ol)}
  if(o.pos)grp.position.set(...o.pos);if(o.rot)grp.rotation.set(...o.rot);if(o.scl)grp.scale.set(...o.scl);
  parent.add(grp);grp.userData.shape=s;
- if(o.guides!==false){const gg=new THREE.Group();gg.userData.gg=true;grp.add(gg);
+ if(o.guides!==false){const gg=new THREE.Group();gg.userData.gg=true;grp.add(gg);gg.userData.def=grp.userData.deform?{s,f:grp.userData.deform}:null;
   const R=V.rings;if(V.gSection)for(let i=1;i<=R;i++){const yn=-1+2*i/(R+1);if(o.eyeLine!=null&&Math.abs(yn-o.eyeLine)<.12)continue;addLine(gg,ringAt(s,yn),'section')}
   if(V.gCenter)addLine(gg,vertLoop(s,'x'),'center');
   if(V.gSide)addLine(gg,vertLoop(s,'z'),'side');
   if(V.gBox)boxLines(s,gg);
   if(o.eyeLine!=null&&V.gEye)addLine(gg,ringAt(s,o.eyeLine),'eye')}
  return grp}
+/* ---- 顔の造形：部位ごとの変形（中心・範囲・横幅・縦幅で効く場所を決める） ---- */
+function faceCenters(eyeLine){const gap=.32*S.eyeGap/100,ey=eyeLine,my=ey-.42*(S.heads_<2.4?.85:1);
+ return{forehead:[0,.55,.85],socket:[gap,ey,.95],eye:[gap,ey,.95],cheek:[.55,my+.14,.82],nose:[0,(ey+my)/2+.02,1],chin:[0,-.9,.5],gap,ey,my}}
+function gradN(s,p){const n=s.n,yn=clamp(p.y/s.b,-1,1),a=s.a*sx(s,yn),c=s.c*sz(s,yn),v=[p.x/a,p.y/s.b,p.z/c];
+ return new THREE.Vector3(...v.map((t,i)=>Math.sign(t)*Math.abs(t)**(n-1)/[a,s.b,c][i])).normalize()}
+function makeDeform(s,eyeLine){const F=S.face,C=faceCenters(eyeLine),hb=s.b,ops=[];
+ for(const [rk,R] of Object.entries(FACE)){const f=F[rk],c0=C[rk];
+  for(const [pk,p] of Object.entries(R.p)){const amt=f[pk]/100,op=p[4];if(!op||!amt)continue;
+   const dc=op.dc||[0,0];for(const side of R.sym?[1,-1]:[1]){const c=new THREE.Vector3((c0[0]+f.x/100*.35+dc[0])*side,c0[1]+f.y/100*.4+dc[1],c0[2]).normalize();
+    ops.push({rk,side,c,r:R.r*f.r/100*(op.rs||1),sx:f.sx/100*(op.sx||1),sy:f.sy/100*(op.sy||1),pw:op.pw||1,op:op.op,v:amt*op.k*hb})}}}
+ const q=new THREE.Vector3();
+ const weight=(o,p)=>{q.set(p.x/s.a,p.y/s.b,p.z/s.c).normalize();const dx=(q.x-o.c.x)/o.sx,dy=(q.y-o.c.y)/o.sy,dz=q.z-o.c.z,d=Math.sqrt(dx*dx+dy*dy+dz*dz)/o.r;return d<1?((1-d*d)**2)**o.pw:0};
+ const f=(p,n)=>{const out=p.clone();for(const o of ops){const w=weight(o,p);if(!w)continue;
+   if(o.op==='push')out.addScaledVector(n,w*o.v);else if(o.op==='y')out.y+=w*o.v;else if(o.op==='z')out.z+=w*o.v;else if(o.op==='x')out.x+=o.side*w*o.v;else if(o.op==='xs')out.x*=1+w*o.v/hb}
+  return out};
+ f.weightOf=(rk,p)=>{let m=0;const R=FACE[rk],fc=F[rk],c0=C[rk];for(const side of R.sym?[1,-1]:[1]){const c=new THREE.Vector3((c0[0]+fc.x/100*.35)*side,c0[1]+fc.y/100*.4,c0[2]).normalize();m=Math.max(m,weight({c,r:R.r*fc.r/100,sx:fc.sx/100,sy:fc.sy/100,pw:1},p))}return m};
+ f.centers=C;return f}
+const regionLineMat=new THREE.LineBasicMaterial({color:0xff6a1a});
+// 効く範囲の境界線（重みが0になる所）を顔の表面に描く
+function regionOutline(grp,rk){const s=grp.userData.shape,def=grp.userData.deform,R=FACE[rk],fc=S.face[rk],c0=def.centers[rk];
+ for(const side of R.sym?[1,-1]:[1]){const c=new THREE.Vector3((c0[0]+fc.x/100*.35)*side,c0[1]+fc.y/100*.4,c0[2]).normalize(),r=R.r*fc.r/100,pts=[];
+  for(let k=0;k<48;k++){const t=k/48*Math.PI*2,q=new THREE.Vector3(c.x+r*fc.sx/100*Math.cos(t),c.y+r*fc.sy/100*Math.sin(t),c.z).normalize().multiply(new THREE.Vector3(1,1,1)),d=[q.x,q.y,q.z],p0=sePoint(s,d),n0=seNormal(s,d);pts.push(def(p0,n0).addScaledVector(n0,.03))}
+  const l=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts),regionLineMat);l.renderOrder=6;grp.add(l)}}
+const hiCache=new Map();
+function deformedGeo(s,def,showRk){let g=new THREE.BoxGeometry(2,2,2,32,32,32);g.deleteAttribute('normal');g.deleteAttribute('uv');g=mergeVertices(g);
+ const p=g.attributes.position,v=[0,0,0],cols=showRk?new Float32Array(p.count*4):null;
+ for(let i=0;i<p.count;i++){v[0]=p.getX(i);v[1]=p.getY(i);v[2]=p.getZ(i);const p0=sePoint(s,v),n0=seNormal(s,v),p1=def(p0,n0);p.setXYZ(i,p1.x,p1.y,p1.z);
+  if(cols){const w=def.weightOf(showRk,p0);cols[i*4]=1;cols[i*4+1]=.25+.35*(1-w);cols[i*4+2]=.15;cols[i*4+3]=w>.02?.25+w*.6:0}}
+ g.computeVertexNormals();if(cols)g.setAttribute('color',new THREE.BufferAttribute(cols,4));return g}
+const regionMat=new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:1,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
 // 表面に小物を貼る（向きを法線に合わせる）
-function onSurface(host,obj,d,lift=0){const s=host.userData.shape,p=sePoint(s,d),nn=seNormal(s,d);
+function surfAt(host,d){const s=host.userData.shape,def=host.userData.deform,p=sePoint(s,d);if(!def)return{p,n:seNormal(s,d)};
+ const P=dd=>def(sePoint(s,dd),seNormal(s,dd)),e=.02,p0=P(d),pu=P([d[0]+e,d[1],d[2]]),pv=P([d[0],d[1]+e,d[2]]);
+ const n=new THREE.Vector3().crossVectors(pu.sub(p0),pv.sub(p0)).normalize();if(n.dot(seNormal(s,d))<0)n.negate();return{p:p0,n}}
+function onSurface(host,obj,d,lift=0){const {p,n:nn}=surfAt(host,d);
  obj.position.copy(p).addScaledVector(nn,lift);obj.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),nn);host.add(obj);return obj}
 function simple(geo,col,outline=true,kind=''){const g=new THREE.Group(),m=new THREE.Mesh(geo,mat(col,kind));g.add(m);
  if(outline&&showLine()){const o=new THREE.Mesh(offsetGeo(geo,lineW()),outlineMat);g.add(o)}return g}
@@ -392,7 +451,7 @@ function build(){
  // 首・頭
  J.head=new THREE.Group();J.head.position.y=bh+hb*.82;J.body.add(J.head);
  const eyeLine=-.05+S.eyeY/100*.6;
- const head=part(J.head,{a:ha,b:hb,c:hc,round:S.headRound/100,tx:S.jaw/100*.6,tz:S.jaw/100*.2,col:C.skin,eyeLine});
+ const head=part(J.head,{a:ha,b:hb,c:hc,round:S.headRound/100,tx:S.jaw/100*.6,tz:S.jaw/100*.2,col:C.skin,eyeLine,deform:sh=>makeDeform(sh,eyeLine),showRegion:(activeTab==='face'&&V.showRegion&&!busy)?curRegion:null});
  headTopY=0;// 後で world で測る
  buildFace(head,{ha,hb,hc,eyeLine});
  buildHair(J.head,head,{ha,hb,hc});
@@ -490,13 +549,13 @@ function buildFace(head,{ha,hb,hc,eyeLine}){
  const eyeR=hb*.2*es;
  if(S.eyes==='visor'){const v=part(new THREE.Group(),{a:ha*.78,b:eyeR*1.05,c:.05,round:.55,col:'#20263a',guides:false});onSurface(head,v,[0,ey,1],-.005);
   const gl=part(new THREE.Group(),{a:ha*.6,b:eyeR*.35,c:.03,round:.8,col:'#7fe8ff',guides:false,outline:false});gl.position.set(-ha*.08,eyeR*.25,.04);v.add(gl)}
- else if(S.eyes==='glow')for(const sd of[-1,1]){const e=part(new THREE.Group(),{a:eyeR*.95,b:eyeR*.5,c:.03,round:.75,tx:-.35,col:C.glow,kind:'glow',guides:false});onSurface(head,e,[sd*gap,ey,1],-.004);e.rotateZ(-sd*.28)}
+ else if(S.eyes==='glow')for(const sd of[-1,1]){const e=part(new THREE.Group(),{a:eyeR*.95,b:eyeR*.5,c:.03,round:.75,tx:-.35,col:C.glow,kind:'glow',guides:false});onSurface(head,e,[sd*gap,ey,1],-.004);e.rotateZ(-sd*.28+eyeTilt(sd))}
  else for(const sd of[-1,1]){
   const d=[sd*gap,ey,1];
-  if(S.eyes==='dot'){const e=feature(C.eye,eyeR*.42,eyeR*.55,.03);onSurface(head,e,d,-.004);continue}
+  if(S.eyes==='dot'){const e=feature(C.eye,eyeR*.42,eyeR*.55,.03);onSurface(head,e,d,-.004);e.rotateZ(eyeTilt(sd));continue}
   const sq=S.eyes==='sharp'?.72:S.eyes==='sleepy'?.9:1;
   const w=part(new THREE.Group(),{a:eyeR*.82,b:eyeR*sq,c:.035,round:1,col:'#ffffff',guides:false});onSurface(head,w,d,-.006);
-  if(S.eyes==='sharp')w.rotateZ(sd*.32);
+  if(S.eyes==='sharp')w.rotateZ(sd*.32);w.rotateZ(eyeTilt(sd));
   const p=feature(C.eye,eyeR*.5,eyeR*.62*sq,.02);p.position.set(sd*-eyeR*.1,-eyeR*.06,.03);w.add(p);
   const hl=feature('#ffffff',eyeR*.16,eyeR*.16,.01);hl.position.set(eyeR*.18,eyeR*.24*sq,.045);w.add(hl);
   if(S.eyes==='sleepy'){const lid=part(new THREE.Group(),{a:eyeR*.92,b:eyeR*.55,c:.04,round:.9,col:C.skin,guides:false});lid.position.set(0,eyeR*.5,.05);w.add(lid)}
@@ -518,6 +577,7 @@ function buildFace(head,{ha,hb,hc,eyeLine}){
  if(S.nose){const n=part(new THREE.Group(),{a:hb*.07,b:hb*.06,c:hb*.06,round:1,col:shade(C.skin,.9),guides:false,outline:false});onSurface(head,n,[0,(ey+my)/2,1],-.01)}
  if(S.cheek)for(const sd of[-1,1]){const c=feature('#ff8fa3',hb*.1,hb*.06,.01);c.children[0].material=new THREE.MeshBasicMaterial({color:'#ff8fa3',transparent:true,opacity:V.look==='toon'?.55:0});onSurface(head,c,[sd*gap*1.25,my+.06,1],.003)}
 }
+const eyeTilt=sd=>sd*S.face.eye.tilt/100*.5;
 function shade(hex,k){const c=new THREE.Color(hex);c.multiplyScalar(k);return '#'+c.getHexString()}
 function buildHair(J_head,head,{ha,hb,hc}){
  const C=S.colors,v=S.hairVol/100,h=S.hair;
@@ -633,7 +693,7 @@ function syncUI(){
  for(const id of ['nose','cheek'])$('#'+id).checked=S[id];
  for(const id of ['gSection','gCenter','gSide','gEye','gBox','gHeads','gXray','gGround'])$('#'+id).checked=V[id];
  $('#qGuide').classList.toggle('on',V.gSection||V.gCenter||V.gBox);$('#qMove').classList.toggle('on',playing);
- buildColors()}
+ buildColors();renderRegions();$('#showRegion').checked=V.showRegion}
 let rebuildT=0;function rebuild(now){cancelAnimationFrame(rebuildT);if(now)build();else rebuildT=requestAnimationFrame(build);persist()}
 for(const inp of $$('#panel input[type=range]'))inp.addEventListener('input',()=>{const k=inp.id,v=+inp.value;(viewKeys.includes(k)?V:S)[k]=v;inp.nextElementSibling.textContent=(fmt[k]||(x=>x))(v);
  const t=inp.closest('[data-tip]');if(t&&!inp._tipped){tip(t.dataset.tip);inp._tipped=1;setTimeout(()=>inp._tipped=0,4000)}
@@ -645,11 +705,22 @@ $('#panel').addEventListener('click',e=>{const b=e.target.closest('.chips button
 for(const id of ['nose','cheek'])$('#'+id).onchange=e=>{S[id]=e.target.checked;rebuild()};
 const GT={gSection:'<b>断面線</b>：パーツを輪切りにした線。線のカーブで「面がどっちに回り込んでいるか」が分かります。',gCenter:'<b>正中線</b>：体の真ん中を通る線。顔や胴の向きを決める一番大事な線です。',gSide:'<b>側面線</b>：横から見た輪郭の真ん中。正面と側面の境目の目安になります。',gEye:'<b>目のライン</b>：目の高さの断面線。正中線との十字で顔の向きが決まります。',gBox:'<b>箱ガイド</b>：パーツを包む箱。まず箱で描いて、角を削るように丸めると形が狂いにくい。',gHeads:'<b>頭身ガイド</b>：頭の高さで体を区切った線。描く前にこの比率を決めておくと崩れません。',gXray:'<b>透視</b>：裏側の線も薄く表示。見えない側の楕円もつなげて描くと立体感が出ます。',gGround:'<b>地面</b>：床のグリッドはパースの手がかり。'};
 for(const id of Object.keys(GT))$('#'+id).onchange=e=>{V[id]=e.target.checked;if(e.target.checked)tip(GT[id]);syncUI();rebuild()};
-$$('#tabs button').forEach(b=>b.onclick=()=>{$$('#tabs button').forEach(x=>x.classList.toggle('on',x===b));$$('#panel section').forEach(s=>s.hidden=s.dataset.panel!==b.dataset.tab);$('#panel').scrollTop=0;
+let activeTab='body',curRegion='nose';
+$$('#tabs button').forEach(b=>b.onclick=()=>{activeTab=b.dataset.tab;rebuild();$$('#tabs button').forEach(x=>x.classList.toggle('on',x===b));$$('#panel section').forEach(s=>s.hidden=s.dataset.panel!==b.dataset.tab);$('#panel').scrollTop=0;
  const T={study:'線の種類を切り替えて、自分のキャラがどんな立体の組み合わせか観察しよう。',face:'顔のパーツは頭の<b>表面</b>に貼り付いています。回すと目のラインに沿って動くのが分かります。',pose:'ポーズを変えて回すと、腕・脚の断面の見え方が変わります。'}[b.dataset.tab];if(T)tip(T)});
 $$('#views button').forEach(b=>b.onclick=()=>goView(b.dataset.view));
 $('#qGuide').onclick=()=>{const on=!(V.gSection||V.gCenter||V.gBox);V.gSection=V.gCenter=on;V.gEye=on;if(!on){V.gBox=V.gSide=false}syncUI();rebuild()};
 $('#qMove').onclick=()=>{playing=!playing;syncUI()};
+
+/* 顔の造形 UI */
+function renderRegions(){$('#regions').innerHTML=Object.entries(FACE).map(([k,R])=>`<button data-r="${k}" class="${k===curRegion?'on':''}">${R.n}</button>`).join('');
+ const R=FACE[curRegion],f=S.face[curRegion],row=(key,[n,a,b])=>`<div class="g"><label>${n}</label><input type="range" data-fk="${key}" min="${a}" max="${b}" value="${f[key]}"><output>${f[key]}</output></div>`;
+ $('#regionPanel').innerHTML=`<div class="note" style="margin:6px 0">${R.tip}</div>`+Object.entries(R.p).map(([k,p])=>row(k,p)).join('')+
+  `<h3>適応範囲（どこまで効くか）</h3>`+Object.entries(RANGE).filter(([k])=>k!=='x'||R.sym).map(([k,p])=>row(k,p)).join('')+`<div class="chips"><button id="regionReset">${R.n}をリセット</button></div>`}
+$('#regions').onclick=e=>{const b=e.target.closest('button');if(!b)return;curRegion=b.dataset.r;renderRegions();tip(FACE[curRegion].tip);rebuild()};
+$('#regionPanel').addEventListener('input',e=>{const k=e.target.dataset.fk;if(!k)return;S.face[curRegion][k]=+e.target.value;e.target.nextElementSibling.textContent=e.target.value;rebuild()});
+$('#regionPanel').addEventListener('click',e=>{if(e.target.id!=='regionReset')return;S.face[curRegion]=defaultFace()[curRegion];renderRegions();rebuild()});
+$('#showRegion').onchange=e=>{V.showRegion=e.target.checked;rebuild()};
 
 /* 色 */
 const COLOR_ROWS=[['skin','はだ',['#ffe0c7','#f6c7a0','#d99a6c','#9b6240','#6b3f2a','#b8e986','#9ad0ff','#c9a3ff']],['hair','かみ',['#ff7a2f','#ffd23f','#2a2340','#8a4b2a','#ffffff','#ff5fa2','#3fd0ff','#5cdb6d']],['top','うわぎ',['#3e7bff','#ff4d6d','#ffcf3f','#2fbf71','#8e5cff','#ffffff','#2c2f45','#ff8a3d']],['bottom','ズボン',['#2c2f45','#4a5d8a','#7a4b2a','#2f6b4f','#5b2f6b','#e9e1d0','#111111','#c23b52']],['shoe','くつ',['#ffffff','#ff4d6d','#2c2f45','#ffcf3f','#3e7bff','#8a4b2a']],['eye','ひとみ',['#2a2340','#2f6bff','#2fbf71','#c23b52','#8e5cff','#ff8a3d']],['acc','小物',['#ffcf3f','#f2b632','#ff4d6d','#3fd0ff','#2fbf71','#ffffff','#8e5cff','#2c2f45']],['metal','アーマー',['#c9ced8','#f2b632','#2a8c7c','#8e5cff','#c23b52','#3a3f55','#ffffff']],['glow','発光',['#7fe8ff','#3dff9a','#ff4d6d','#ffcf3f','#c58cff','#ff8a3d','#ffffff']],['wing','翼・マント',['#f1ece2','#1c3f45','#2a2340','#ffd6e8','#bfe7ff','#c23b52','#ffcf3f']]];
@@ -711,6 +782,8 @@ function generate(mk){const m=MOTIFS[mk]||MOTIFS.street,shape=wpick(m.shape),her
  d.brow=m.brow?wpick(m.brow):wpick(shape==='tri'?{angry:4,thick:1}:{thick:3,none:2,worry:1});
  d.eyeSize=rnd(85,130);d.eyeGap=rnd(80,120);d.eyeY=rnd(-12,12);d.nose=Math.random()<.25;d.cheek=shape==='round'&&Math.random()<.6;
  d.hair=wpick(m.hair);d.hairVol=rnd(90,130);
+ d.face=defaultFace();const F=d.face,j=(a,b)=>rnd(a,b);
+ F.nose.height=j(5,shape==='tri'?60:30);F.cheek.bulge=shape==='round'?j(20,60):j(-10,25);F.socket.depth=j(10,shape==='tri'?60:35);F.chin.forward=shape==='square'?j(10,50):j(-20,25);F.chin.width=shape==='tri'?j(-50,-10):shape==='square'?j(0,40):j(-15,15);F.eye.tilt=shape==='tri'?j(15,60):shape==='round'?j(-30,10):j(-15,20);F.forehead.bulge=shape==='round'?j(10,50):j(-20,20);F.cheek.bone=shape==='tri'?j(10,60):0;F.forehead.brow=shape==='tri'?j(20,70):j(0,25);
  // 装備の予算：大0〜1・中1〜2・小1〜2
  const acc=[],used=new Set(),take=(size,n)=>{for(let i=0;i<n;i++){const w={};for(const [k,v] of Object.entries(m.parts)){const [sz,slot]=PARTS[k];if(sz===size&&!used.has(slot)&&!acc.includes(k))w[k]=v}
    if((d.hair==='cap'||d.hair==='beanie'))delete w.crown,delete w.helmet;const k=wpick(w);if(!k)return;acc.push(k);used.add(PARTS[k][1])}};
@@ -722,6 +795,7 @@ function mutate(b){const d=structuredClone(b),m=MOTIFS[b.motif]||MOTIFS.street;
  for(const k of['headSize','bodyW','bodyD','armLen','armT','hand','legLen','legT','foot','eyeSize','eyeGap','headRound'])d[k]=clamp(Math.round(d[k]*rf(.88,1.12)),k==='headRound'?0:50,k==='headRound'?100:180);
  if(Math.random()<.45){const c=palette(m,rf(...m.hue));for(const k of Object.keys(c))if(Math.random()<.5)d.colors[k]=c[k]}
  if(Math.random()<.35&&d.acc.length){d.acc.splice(Math.floor(Math.random()*d.acc.length),1);const g=generate(b.motif);const add=g.acc.find(k=>!d.acc.includes(k)&&!d.acc.some(x=>PARTS[x][1]===PARTS[k][1]));if(add)d.acc.push(add)}
+ for(const r in d.face)for(const q of Object.keys(FACE[r].p))d.face[r][q]=clamp(Math.round(d.face[r][q]+rf(-12,12)),FACE[r].p[q][1],FACE[r].p[q][2]);
  if(Math.random()<.25)d.eyes=generate(b.motif).eyes;if(Math.random()<.25)d.mouth=generate(b.motif).mouth;if(Math.random()<.2)d.weapon=wpick(m.weapon);if(Math.random()<.2)d.hair=wpick(m.hair);
  d.name=pick(m.syl)+pick(m.syl);return d}
 
@@ -821,7 +895,7 @@ $('#crReveal').onclick=reveal;$('#crNext').onclick=()=>{const s=cr.saved;cr=null
 /* 起動 */
 syncUI();build();resize();$('#err').hidden=true;frame();
 setTimeout(()=>tip('ドラッグで回転・2本指で拡大。<b>オレンジ</b>＝断面線、<b>青</b>＝正中線。キャラを変えると線も一緒に変わります。'),300);
-window.__chara={S,V,build,get H(){return H}};
+window.__chara={get S(){return S},V,build,scene,get tab(){return activeTab},regionMat};
 </script>
 </body>
 </html>
