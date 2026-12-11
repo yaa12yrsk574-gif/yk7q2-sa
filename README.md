@@ -15,6 +15,7 @@ GitHub main が正本。`index.html` を入口に、工房と狩り場を毎回�
 | 工房のモード操作・表示・作品管理 UI | `workshop/app.js`, `workshop.html`, `workshop/style.css` |
 | 狩り場の操作・戦闘・相棒 | `hunting/app.js`, `hunting.html`, `hunting/style.css` |
 | 既存の Three.js（変更せず抽出） | `vendor/three.min.js` |
+| キャラ工房（キャラクリ＋構造線の学習） | `chara-studio/index.html` |
 
 工房と狩り場は同じ共有ファイルを読む。骨計算の状態は各画面ごとに渡すので、狩り場の敵・相棒・工房の編集中データを混ぜない。iframe は同一オリジンの別 HTML。保存キーと JSON 形式は既存のまま。
 
