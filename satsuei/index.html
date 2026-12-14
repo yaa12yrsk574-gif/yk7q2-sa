@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>撮影台 v18.1</title>
+<title>撮影台 v18.2</title>
 <meta name="claude:search" content="深海の抽象生命体ゲームの試作。4つのエリア（海溝・沈没船・冷たい淵・光る森）ごとに描き方・住んでる子の形・地形・曲と音色が丸ごと変わる。触った生き物の音が拍に乗って重なって曲になり、たまに通るヌシがカギで、触るとその音が次のエリアの曲の頭になって世界ごと入れ替わる。触れるものには拍で脈打つ輪が付く。">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
@@ -106,7 +106,7 @@ const DEF={count:3,gap:.55,gapK:3,fade:.55,ageBlur:.6,grow:.15,
  tiA:.72,tiN:.17,tiV:.27,tiB:.63,tiG:1,tiM:1,tiDur:.375,tiTc:'#e6f4ff',tiGc:'#96d2ff',tiWob:.25,tiPs:.3,tiPv:0,tiRound:0,tiPc:'#f0faff',tiPg:0,tiTurn:.33,tiOut:0,tiFl:.6,tiFs:.17,tiMd:.5,tiMs:.5,tiMw:.5,tiTr:.5,tiMz:.5,dBlur:.6,dSat:.5,dHaze:.5,dSmooth:.7,dSlow:.3,rimWarp:.5,drop:.5,
  auto:.5,auBpm:.4,auPulse:.55,auPulseN:2,auPulseLow:.5,auDub:.5,auPulseVis:.3,auQuant:1,auReps:4,auFade:.35,auMax:16,auVoice:.6,auDecay:.5,auBright:.5,auPitch:.5,auPad:.45,auPadCut:.4,auPadDet:.4,auPadTide:.5,auVol:.8,auRev:.45,auEcho:.3,auEchoFb:.35,
  seCre:3,seDark:.85,seFade:.5,seWaveSp:.45,seWaveW:.5,seWaveGlow:.5,seRedLen:.55,seRedAng:.4,seRed:.7,seRedGlow:.4,seMantis:.9,seBands:.6,seMSpd:.25,seMark:.55,seWaveN:3,seWaveVar:.5,seWaveGap:.4,seRedLook:.45,brkN:3,
- sHold:0,sGata:0,sInv:0,sTrail:0,sSpeed:.5,sSnap:0,sNuru:0,crTint:.3,keyRate:.5,keyGlow:.7,keyC:'#ffd76a',auScale:0,auSwing:0,auClick:0,auAuto:.35,tiPull:.6,orgSwim:.7,orgCall:.6,orgChord:.6,orgDist:.5};
+ sHold:0,sGata:0,sInv:0,sTrail:0,sSpeed:.5,sSnap:0,sNuru:0,crTint:.3,keyRate:.5,keyGlow:.7,keyC:'#ffd76a',auScale:0,auSwing:0,auClick:0,auAuto:.35,tiPull:.6,seVisit:.45,seStay:.45,orgSwim:.7,orgCall:.6,orgChord:.6,orgDist:.5};
 const UI=[['残像',[['count','枚数','i',0,8],['gapK','何コマ前','i',1,12],['fade','薄くなり方'],['ageBlur','古いほどぼかす'],['grow','古いほど広がる']]],
  ['発光',[['glow','にじみ'],['glowWide','にじみの広さ'],['head','先頭の明るさ'],['env','周りを照らす'],['glowC','光の色','c']]],
  ['筆',[['width','太さ'],['kasure','かすれ'],['tsubu','粒っぽさ'],['boil','線のゆらぎ'],['soft','柔らかさ']]],
@@ -136,7 +136,7 @@ const UI=[['残像',[['count','枚数','i',0,8],['gapK','何コマ前','i',1,12]
  ['音色',[['auVoice','生き物の音'],['auDecay','余韻'],['auBright','明るさ'],['auPitch','高さ']]],
  ['海の音',[['auPad','大きさ'],['auPadCut','明るさ'],['auPadDet','ゆらぎ'],['auPadTide','潮で明るくなる']]],
  ['響き',[['auVol','全体の大きさ'],['auRev','残響'],['auEcho','やまびこ'],['auEchoFb','やまびこの続き']]],
- ['感覚',[['seMark','触れる印の濃さ'],['seCre','感覚の生き物','i',0,3],['seDark','暗さ'],['seFade','切り替わりの速さ']]],
+ ['感覚',[['seMark','触れる印の濃さ'],['seCre','感覚の子が同時に来る数','i',0,3],['seVisit','感覚の子が来る間隔'],['seStay','感覚の子がいる長さ'],['seDark','暗さ'],['seFade','切り替わりの速さ']]],
  ['波',[['seWaveN','波の本数','i',1,4],['seWaveVar','強弱'],['seWaveGap','波の間隔'],['seWaveSp','波の速さ'],['seWaveW','見えてる時間'],['seWaveGlow','波の線']]],
  ['赤いライト',[['seRedLook','見渡す速さ'],['seRedLen','届く距離'],['seRedAng','広さ'],['seRed','赤さ'],['seRedGlow','光のにじみ']]],
  ['シャコ',[['seMantis','強さ'],['seBands','縞の数'],['seMSpd','縞の流れ']]],
@@ -625,7 +625,7 @@ const APRE=[
   auBpm:.75,auPulse:.4,auPulseN:2,auPulseLow:.45,auDub:.4,auPad:.45,auPadCut:.65,auPadDet:.55,auRev:.6,auEcho:.4,auEchoFb:.4,auVoice:.6,auDecay:.55,auBright:.7,auPitch:.6,auScale:3,auSwing:.12,auClick:0,auAuto:.5}];
 const AR={au:0,pend:null,vis:null,charge:null,rv:null,snap:mk(SW,SH)};
 /* 保存：エリアごとの値は V.areas に。前の版の作業データ（タイトル・つなぎ・ヌシなど）はそのまま */
-{const base={};for(const k of AKEYS)base[k]=V[k];if(!Array.isArray(V.areas)||V.areas.length!==4)V.areas=APRE.map(p=>({...base,...p}));else V.areas=V.areas.map((o,i)=>({...base,...APRE[i],...o}));if((V.areaVer|0)<18){V.areas.forEach((o,i)=>{o.preyN=Math.max(o.preyN|0,APRE[i].preyN)})}if((V.areaVer|0)<17){V.auReps=4;V.auFade=.5}if((V.areaVer|0)<16){V.auReps=Math.max(V.auReps|0,8);V.auFade=Math.min(V.auFade,.22);V.auMax=Math.max(V.auMax|0,64)}if((V.areaVer|0)<15){Object.assign(V.areas[1],{sHold:0,sGata:0,koma:1});V.areaVer=15}V.areaVer=18;for(const k of AKEYS)V[k]=V.areas[0][k]}
+{const base={};for(const k of AKEYS)base[k]=V[k];if(!Array.isArray(V.areas)||V.areas.length!==4)V.areas=APRE.map(p=>({...base,...p}));else V.areas=V.areas.map((o,i)=>({...base,...APRE[i],...o}));if((V.areaVer|0)<19){V.seCre=1}if((V.areaVer|0)<18){V.areas.forEach((o,i)=>{o.preyN=Math.max(o.preyN|0,APRE[i].preyN)})}if((V.areaVer|0)<17){V.auReps=4;V.auFade=.5}if((V.areaVer|0)<16){V.auReps=Math.max(V.auReps|0,8);V.auFade=Math.min(V.auFade,.22);V.auMax=Math.max(V.auMax|0,64)}if((V.areaVer|0)<15){Object.assign(V.areas[1],{sHold:0,sGata:0,koma:1});V.areaVer=15}V.areaVer=19;for(const k of AKEYS)V[k]=V.areas[0][k]}
 const areaSet=(k,v)=>{if(AKEYS.has(k))V.areas[WD.area|0][k]=v};
 function applyArea(a,keys){const o=V.areas[a];for(const k of keys)if(k in o)V[k]=o[k]}
 /* 音の切り替え：拍の頭（t）で。カギの音がそのまま次の曲の頭になって何周か残る */
@@ -643,11 +643,14 @@ function areaReveal(dt){const r=AR.rv;if(!r)return;r.t+=dt;const u=clamp(r.t/.95
   sc.globalCompositeOperation=V.sInv>.5?'multiply':'lighter';sc.strokeStyle=r.col;sc.globalAlpha=(1-u)*.95;sc.lineWidth=2+12*(1-u);sc.beginPath();sc.arc(r.x,r.y,Math.max(1,R),0,Math.PI*2);sc.stroke();sc.globalAlpha=1;sc.globalCompositeOperation='source-over'}else AR.rv=null}
 const HOLD={acc:0,gx:0,gy:0,gr:0};const trC=mk(SW,SH),trx=trC.getContext('2d');
 /* ===== 感覚の生き物（触ると見え方と曲調が変わる） ===== */
-function stepSC(dt,s0){const want=V.seCre|0;while(SC.length<want){const used=SC.map(s=>s.k),ks=[1,2,3].filter(k=>!used.includes(k));if(!ks.length)break;SC.push({k:ks[Math.random()*ks.length|0],x:SW*(.15+Math.random()*.7),y:SH*(.15+Math.random()*.7),ang:Math.random()*6.28,w:0,ph:Math.random()*6,fl:0})}if(SC.length>want)SC.length=want;
+const SCV={t:6,last:0};
+function stepSC(dt,s0){const want=V.seCre|0;SCV.t-=dt;const live=SC.filter(s=>!s.leave).length;if(live<want&&SCV.t<=0){const used=SC.map(s=>s.k),ks=[1,2,3].filter(k=>!used.includes(k)&&k!==SCV.last);const pool=ks.length?ks:[1,2,3].filter(k=>!used.includes(k)),k=pool[Math.random()*pool.length|0];if(k){SC.push({k,x:SW+60,y:SH*(.2+Math.random()*.6),ang:Math.PI+(Math.random()-.5)*.6,w:0,ph:Math.random()*6,fl:0,life:lerp(8,40,V.seStay)});SCV.last=k}SCV.t=lerp(10,90,V.seVisit)*(.7+Math.random()*.6)}
+ for(const s of SC){if(s.life!=null&&SE.target!==s.k){s.life-=dt;if(s.life<=0)s.leave=1}if(SE.target===s.k)s.leave=0}
+ for(let i=SC.length-1;i>=0;i--){const s=SC[i];if(s.leave&&s.x<-60)SC.splice(i,1)}while(SC.filter(s=>!s.leave).length>Math.max(want,SC.filter(s=>SE.target===s.k).length)){const j=SC.findIndex(s=>!s.leave&&SE.target!==s.k);if(j<0)break;SC[j].leave=1}
  const C=WD.phase==='shell'?shC():null;
  for(const s of SC){s.ph+=dt;s.w+=(Math.random()-.5)*dt*2;s.w*=.98;s.ang+=s.w*dt;let sp=s.k===3?(Math.sin(s.ph*2.3)>.7?70:14):s.k===2?16:22;const dx=s.x-ME.x,dy=s.y-ME.y,d=Math.hypot(dx,dy);if(d<s0*2.4){s.ang=Math.atan2(dy,dx);sp*=2}s.x+=Math.cos(s.ang)*sp*dt;s.y+=Math.sin(s.ang)*sp*dt+(s.k===1?Math.sin(s.ph*1.4)*10*dt:0);
   if(C){const ex=s.x-C.x,ey=s.y-C.y,e=Math.hypot(ex,ey)||1,m=C.r*1.05+s0*.6;if(e<m){s.x=C.x+ex/e*m;s.y=C.y+ey/e*m;s.ang=Math.atan2(ey,ex)}}
-  const m=70;if(s.x<-m)s.x=SW+m;if(s.x>SW+m)s.x=-m;if(s.y<SH*.06)s.ang=Math.abs(s.ang);if(s.y>SH*.94)s.ang=-Math.abs(s.ang);s.fl=Math.max(0,s.fl-dt*1.5)}}
+  if(s.leave){s.ang=Math.PI;s.x-=40*dt}const m=70;if(!s.leave&&s.x<-m)s.x=SW+m;if(s.x>SW+m&&!s.life)s.x=-m;if(s.life!=null&&!s.leave&&s.x>SW*.9)s.ang=Math.PI+(Math.random()-.5)*.4;if(s.y<SH*.06)s.ang=Math.abs(s.ang);if(s.y>SH*.94)s.ang=-Math.abs(s.ang);s.fl=Math.max(0,s.fl-dt*1.5)}}
 function seDrawCre(g,t,s0){g.globalCompositeOperation='lighter';for(const s of SC){const R=s0*.55*(1+.35*s.fl),on=SE.target===s.k,x=s.x,y=s.y;
  if(on||s.fl>0){const hg=g.createRadialGradient(x,y,0,x,y,R*3.2);hg.addColorStop(0,SE_COL[s.k]+'55');hg.addColorStop(1,SE_COL[s.k]+'00');g.fillStyle=hg;g.fillRect(x-R*3.2,y-R*3.2,R*6.4,R*6.4)}
  if(s.k===1){/* 波：輪を出し続ける子 */const cg=g.createRadialGradient(x,y,0,x,y,R*.45);cg.addColorStop(0,'#ffffff');cg.addColorStop(1,'rgba(159,243,255,0)');g.fillStyle=cg;g.fillRect(x-R,y-R,R*2,R*2);g.strokeStyle='#9ff3ff';for(let i=0;i<3;i++){const k=((t*.6+i/3)%1);g.globalAlpha=(1-k)*.8;g.lineWidth=1.6;g.beginPath();g.arc(x,y,R*(.35+k*1.3),0,Math.PI*2);g.stroke()}g.globalAlpha=1}
