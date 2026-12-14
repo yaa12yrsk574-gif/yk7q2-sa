@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>撮影台 v16</title>
+<title>撮影台 v17</title>
 <meta name="claude:search" content="深海の抽象生命体ゲームの試作。4つのエリア（海溝・沈没船・冷たい淵・光る森）ごとに描き方・住んでる子の形・地形・曲と音色が丸ごと変わる。触った生き物の音が拍に乗って重なって曲になり、たまに通るヌシがカギで、触るとその音が次のエリアの曲の頭になって世界ごと入れ替わる。触れるものには拍で脈打つ輪が付く。">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
@@ -573,30 +573,29 @@ function chime(t,k){const mu=curMu();[0,2,4,7].forEach((d,i)=>voice(k===2?'puru'
 function click(t,a){const c=AU.ctx,nb=c.createBuffer(1,c.sampleRate*.03|0,c.sampleRate),nd=nb.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=(Math.random()*2-1)*Math.pow(1-i/nd.length,3);const ns=c.createBufferSource(),bp=c.createBiquadFilter(),g=c.createGain();ns.buffer=nb;bp.type='bandpass';bp.frequency.value=[5200,1500,7200,3800][AR.au|0];bp.Q.value=3;g.gain.value=V.auClick*.55*a;ns.connect(bp);bp.connect(g);g.connect(AU.master);g.connect(AU.revIn);ns.start(t)}
 function auStep(s,t){const bs=s%16;
  if(V.auClick>.01){if(bs%4===0)click(t,1);else if(bs%2===0)click(t,.35)}
- if(bs%4===0&&V.auAuto>.01&&Math.random()<V.auAuto*.4){const L=PR.filter(p=>p.dead<=0&&p.x>0&&p.x<SW&&p.y>0&&p.y<SH);if(L.length){const p=L[Math.random()*L.length|0],mu=curMu();voice(p.type,mu.root+12*spOct(p.type)+sNote(Math.round(clamp(1-p.y/SH,0,1)*7),mu.sc),t,.42);AU.ev.push({t,kind:'note',p,type:p.type})}}
+ if(bs%4===0&&V.auAuto>.01&&Math.random()<V.auAuto*(AU.loop.some(L=>L.p&&L.p!==ME)?.06:.4)){const L=PR.filter(p=>p.dead<=0&&p.x>0&&p.x<SW&&p.y>0&&p.y<SH);if(L.length){const p=L[Math.random()*L.length|0],mu=curMu();voice(p.type,mu.root+12*spOct(p.type)+sNote(Math.round(clamp(1-p.y/SH,0,1)*7),mu.sc),t,.42);AU.ev.push({t,kind:'note',p,type:p.type})}}
  if(bs===0)auPadChord(t);
  const N=V.auPulseN|0||1,iv=16/N;if(bs%iv===0){pulse(t,1);AU.ev.push({t,kind:'pulse'});if(SE.target===1)ping(t)}
  if(V.auDub>.01&&(bs-2)%iv===0&&bs>=2)pulse(t,V.auDub*.6);
- for(let i=AU.loop.length-1;i>=0;i--){const L=AU.loop[i];if(L.step!==s)continue;if(L.skip&&t<L.skip){continue}const mu=curMu();VH=(L.len||0)*spb()*.9;voice(L.type,mu.root+12*spOct(L.type)+sNote(L.deg,mu.sc),t,L.vel);AU.ev.push({t,kind:'note',p:L.p,type:L.type});L.vel*=lerp(.95,.45,V.auFade);if(--L.left<=0||L.vel<.04)AU.loop.splice(i,1)}}
+ for(let i=AU.loop.length-1;i>=0;i--){const L=AU.loop[i];if(L.step!==s)continue;if(L.skip&&t<L.skip){continue}const mu=curMu();voice(L.type,mu.root+12*spOct(L.type)+sNote(L.deg,mu.sc),t,L.vel);AU.ev.push({t,kind:'note',p:L.p,type:L.type});L.vel*=lerp(.95,.45,V.auFade);if(--L.left<=0||L.vel<.04)AU.loop.splice(i,1)}}
 function auTick(){const c=AU.ctx;if(!c)return;if(!playing){if(c.state==='running')c.suspend();return}if(c.state==='suspended')c.resume();
  if(AU.next<c.currentTime-.25)AU.next=c.currentTime+.05;auParams(false);while(AU.next<c.currentTime+.14){const t=AU.next;if(AR.pend){if(AR.pend.n<=0)areaAudio(AR.pend,t);else AR.pend.n--}auStep(AU.step,t+(AU.step%2?V.auSwing*spb()*.5:0));AU.next+=spb();AU.step=(AU.step+1)%32}}
 setInterval(auTick,30);
-/* 弾く（v16）：触ってる間その子が楽器。押す＝鳴る、押しっぱなし＝伸びる、上下に滑らす＝音程が変わる、連打＝そのリズム。
-   全部16分に寄せてループし、ゆっくり海に溶けていく。同じ子に重ねて弾くとフレーズが足される */
+/* タップで弾く（v17）：できるのはタップだけ。
+   ・叩いたタイミングがそのままリズムになり、16分に寄せて1小節でループする（周回ごとにゆっくり溶ける）
+   ・音の高さは和音の音だけ（外れない）。その子が上にいるほど高く、同じ子を続けて叩くと和音を上がっていく
+   ・自分で弾いてる間は、生き物が勝手に鳴くのは控える（自分のループが聴こえるように） */
 const PLAY=new Map();
-const degY=y=>Math.round(clamp(1-y/SH,0,1)*10);
 function auNow(){const c=AU.ctx,sp=spb();if(!c)return{step:AU.step,f:0,t:0};const now=c.currentTime,back=Math.ceil((AU.next-now)/sp-1e-6),cur=((AU.step-back)%32+32)%32,tc=AU.next-back*sp;return{step:cur,f:(now-tc)/sp,t:now}}
-function playNote(st,deg){const c=AU.ctx;if(!c)return;const q=[1,1,2,4][V.auQuant|0]||1,N=auNow();let k=N.step+(N.f>=.5?1:0);k=Math.round(k/q)*q;k=((k%32)+32)%32;
- const mu=curMu();voice(st.type,mu.root+12*spOct(st.type)+sNote(deg,mu.sc),c.currentTime+.005,1);st.p.fl=1;AU.rings.push({p:st.p,k:0,col:spCol(st.type),big:.5});
- const old=AU.loop.find(L=>L.p===st.p&&L.step===k&&L.fresh);if(old){old.deg=deg;old.vel=1;st.L=old;st.k0=performance.now();return}
- const L={step:k,type:st.type,deg,vel:1,left:V.auReps|0||1,p:st.p,len:0,skip:c.currentTime+spb()*1.5,fresh:1};AU.loop.push(L);while(AU.loop.length>(V.auMax|0))AU.loop.shift();st.L=L;st.k0=performance.now()}
-function holdLen(st){if(!st.L)return;const n=Math.floor((performance.now()-st.k0)/1000/spb());st.L.len=Math.min(15,Math.max(0,n-1))}
-function playStart(id,p,P){auInit();const st={p,type:p.type,deg:degY(P.y)};PLAY.set(id,st);p.ang+=(Math.random()-.5)*1.2;p.kick=.6;playNote(st,st.deg)}
-function playMove(id,P){const st=PLAY.get(id);if(!st)return;const d=degY(P.y);holdLen(st);if(d!==st.deg){if(st.L)st.L.fresh=0;st.deg=d;playNote(st,d)}}
-function playEnd(id){const st=PLAY.get(id);if(!st)return;holdLen(st);for(const L of AU.loop)L.fresh=0;PLAY.delete(id)}
-document.addEventListener('pointermove',e=>{if(PLAY.has(e.pointerId))playMove(e.pointerId,toScene(e.clientX,e.clientY))},{capture:true});
-document.addEventListener('pointerup',e=>playEnd(e.pointerId),{capture:true});document.addEventListener('pointercancel',e=>playEnd(e.pointerId),{capture:true});
-setInterval(()=>{for(const st of PLAY.values())holdLen(st)},60);
+function chordDeg(i,n){if(n<7)return i;const o=Math.floor(i/3),r=((i%3)+3)%3;return o*n+[0,2,4][r]}
+function tapNote(p){const c=AU.ctx;if(!c)return;const q=[1,1,2,4][V.auQuant|0]||1,N=auNow();let k=N.step+(N.f>=.5?1:0);k=Math.round(k/q)*q;k=((k%16)+16)%16;
+ const now=performance.now(),bar=spb()*16*1000;if(!p.wk||now-p.wk>bar){p.wi=0}p.wk=now;
+ const mu=curMu(),n=mu.sc.length,base=Math.round(clamp(1-p.y/SH,0,1)*4),walk=[0,1,2,3,2,1][(p.wi||0)%6],deg=chordDeg(base+walk,n);p.wi=(p.wi||0)+1;
+ voice(p.type,mu.root+12*spOct(p.type)+sNote(deg,mu.sc),c.currentTime+.005,1);p.fl=1;AU.rings.push({p,k:0,col:spCol(p.type),big:.5});
+ for(const st of[k,k+16]){const old=AU.loop.find(L=>L.p===p&&L.step===st);if(old){old.deg=deg;old.vel=1;old.left=V.auReps|0||1;old.skip=c.currentTime+spb()*1.5;continue}
+  AU.loop.push({step:st,type:p.type,deg,vel:1,left:V.auReps|0||1,p,skip:c.currentTime+spb()*1.5})}
+ while(AU.loop.length>(V.auMax|0))AU.loop.shift()}
+function playStart(id,p,P){auInit();p.ang+=(Math.random()-.5)*1.2;p.kick=.6;tapNote(p)}
 /* 触ったら：次の拍に吸いついて鳴り、何周か重なって残る（v13〜15。v16からは弾く形） */
 function auTouch(p,type,y){const q=[1,1,2,4][V.auQuant|0]||1;let k=AU.step;while(k%q)k++;const deg=Math.round(clamp(1-y/SH,0,1)*7);
  AU.loop.push({step:k%32,type,deg,vel:1,left:V.auReps|0||1,p});while(AU.loop.length>(V.auMax|0))AU.loop.shift();p.fl=1;AU.rings.push({p,k:0,col:spCol(type),big:.6})}
@@ -688,9 +687,9 @@ function tapMarks(t){if(WD.phase!=='shell'&&WD.phase!=='out')return;const s0=SW*
  const base=inv?'rgb(18,26,34)':'rgb(205,240,255)';if(!inv)sc.globalCompositeOperation='lighter';
  if(A>.01){for(const p of PR)if(p.dead<=0)ring(p.x,p.y,s0*.82,MANT>.3?MPAL[((p.seed%8)+8)%8]:base,1);for(const s of SC)ring(s.x,s.y,s0*.95,base,1)}
  /* その子のループ：輪の上の点＝弾いた音（明るさ＝残り具合）、動く点＝いまの位置 */const LP=new Map();for(const L of AU.loop){if(!L.p||L.p===ME)continue;if(!LP.has(L.p))LP.set(L.p,[]);LP.get(L.p).push(L)}
- if(LP.size){const N=auNow(),ph=(N.step+clamp(N.f,0,1))/32;if(!inv)sc.globalCompositeOperation='lighter';for(const[p,Ls]of LP){if(p.dead>0)continue;const R=s0*1.12,c0=MANT>.3?MPAL[((p.seed%8)+8)%8]:spCol(p.type),cr=inv?'rgb(18,26,34)':c0;
+ if(LP.size){const N=auNow(),ph=((N.step%16)+clamp(N.f,0,1))/16;if(!inv)sc.globalCompositeOperation='lighter';for(const[p,Ls]of LP){if(p.dead>0)continue;const R=s0*1.12,c0=MANT>.3?MPAL[((p.seed%8)+8)%8]:spCol(p.type),cr=inv?'rgb(18,26,34)':c0;
   sc.globalAlpha=.25;sc.strokeStyle=cr;sc.lineWidth=1;sc.beginPath();sc.arc(p.x,p.y,R,0,Math.PI*2);sc.stroke();
-  for(const L of Ls){const a=L.step/32*Math.PI*2-Math.PI/2,a2=a+Math.max(.06,(L.len||0)/32*Math.PI*2);sc.globalAlpha=clamp(L.vel,.15,1);sc.lineWidth=3.5;sc.lineCap='round';sc.beginPath();sc.arc(p.x,p.y,R,a,a2);sc.stroke()}
+  for(const L of Ls){if(L.step>=16)continue;const a=L.step/16*Math.PI*2-Math.PI/2,a2=a+.12;sc.globalAlpha=clamp(L.vel,.15,1);sc.lineWidth=3.5;sc.lineCap='round';sc.beginPath();sc.arc(p.x,p.y,R,a,a2);sc.stroke()}
   const ah=ph*Math.PI*2-Math.PI/2;sc.globalAlpha=.9;sc.fillStyle=cr;sc.beginPath();sc.arc(p.x+Math.cos(ah)*R,p.y+Math.sin(ah)*R,2.6,0,Math.PI*2);sc.fill()}}
  sc.globalCompositeOperation='source-over';keyMarks(t,s0,beat,A);sc.globalAlpha=1}
 function keyMarks(t,s0,beat,A){const N=nushiPt();if(!N)return;const inv=V.sInv>.5,R=N.R*.55;sc.globalCompositeOperation=inv?'source-over':'lighter';
