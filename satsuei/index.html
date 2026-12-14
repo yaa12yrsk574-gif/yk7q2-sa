@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>撮影台 v18</title>
+<title>撮影台 v18.1</title>
 <meta name="claude:search" content="深海の抽象生命体ゲームの試作。4つのエリア（海溝・沈没船・冷たい淵・光る森）ごとに描き方・住んでる子の形・地形・曲と音色が丸ごと変わる。触った生き物の音が拍に乗って重なって曲になり、たまに通るヌシがカギで、触るとその音が次のエリアの曲の頭になって世界ごと入れ替わる。触れるものには拍で脈打つ輪が付く。">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
@@ -121,7 +121,7 @@ const UI=[['残像',[['count','枚数','i',0,8],['gapK','何コマ前','i',1,12]
  ['突進',[['dashPow','勢い'],['dashTime','長さ'],['recoil','噛んだ反動']]],
  ['キバ',[['fangN','キバの数','i',1,9],['fangLen','長さ'],['fangSharp','鋭さ'],['fangCurve','反り'],['fangRange','生える範囲'],['fangDir','向き（外↔前）']]],
  ['もち',[['mSoft','柔らかさ'],['mJiggle','ぷるぷる'],['mVolume','体積を保つ']]],
- ['生き物',[['preyN','数','i',0,10],['eatR','噛める距離']]],
+ ['生き物',[['preyN','音を持ってる生き物の数','i',0,16],['eatR','噛める距離']]],
  ['殻',[['shR','大きさ'],['shSoft','膜の柔らかさ'],['shTough','破れにくさ'],['shLine','膜の濃さ'],['flow','流れの速さ'],['shWander','漂う広さ'],['shWspd','漂う速さ'],['shJig','ぷるぷる'],['inSoft','中のやわらかさ'],['brkN','破るまでのタップ','i',1,6]]],
  ['景色',[['scLen','場所の長さ'],['tideSp','明暗の移ろい'],['tideAmt','明暗の幅'],['swarmN','群れの数'],['sqAmt','海溝の狭さ'],['fogAmt','冷たい曇り'],['kelpC','森の光','c']]],
  ['ヌシ共通',[['prdGap','来る間隔'],['bumpPow','小突く強さ']]],
@@ -144,7 +144,7 @@ const UI=[['残像',[['count','枚数','i',0,8],['gapK','何コマ前','i',1,12]
  ['撮影',[['sInv','白黒反転'],['sHold','撮影のコマ打ち','i',0,4],['sGata','ガタつき'],['sTrail','生き物の残像'],['sNuru','ぬるっと']]],
  ['曲',[['auScale','曲調','i',0,5],['auSwing','ハネ'],['auClick','拍のカチカチ'],['auAuto','生き物が勝手に鳴く']]],
  ['生き物と音',[['orgSwim','泳ぐと音程が動く'],['orgCall','近づくと答える'],['orgChord','集まると和音'],['orgDist','近いと感じる距離']]],
- ['住人',[['sSnap','カチッと止まる'],['sSpeed','生き物の速さ'],['crTint','生き物の色の差'],['preyN','生き物の数','i',0,12]]]];
+ ['住人',[['sSnap','カチッと止まる'],['sSpeed','生き物の速さ'],['crTint','生き物の色の差'],['preyN','音を持ってる生き物の数','i',0,16]]]];
 const INAME={auScale:['暗い','渋い','妖しい','浮遊','明るい','切ない'],sHold:['なし','1コマ','2コマ','3コマ','4コマ']};const INM=(k,v)=>INAME[k]?INAME[k][v|0]:v;
 const GRP=[['見た目',[0,1,2,3,4,5,6,20]],['動き',[7,8,9,10,11,12,13,14]],['世界',[15,16,17,18]],['タイトル',[19,21,22,23]],['音',[35,36,24,25,26,27,28]],['感覚',[29,30,31,32]],['エリア',[33,34,37]]];let grp=1;
 const KEY='satsuei';let V={...DEF},FRAMES=null,RECENT=[];
@@ -615,17 +615,17 @@ const AVK=['count','gapK','fade','ageBlur','grow','glow','glowWide','head','env'
 const AAK=['auBpm','auPulse','auPulseN','auPulseLow','auDub','auPad','auPadCut','auPadDet','auRev','auEcho','auEchoFb','auVoice','auDecay','auBright','auPitch','auScale','auSwing','auClick','auAuto'];
 const AKEYS=new Set([...AVK,...AAK]);
 const APRE=[
- /* 海溝：細い光の線・長い残像・ぬるっと */{count:7,gapK:2,fade:.3,ageBlur:.45,grow:.04,glow:.75,glowWide:.55,head:.75,env:.35,glowC:'#bfe9f2',width:.06,kasure:.04,tsubu:.06,boil:.04,soft:.7,pCount:.22,pSize:.18,pSpeed:.18,pSpread:.7,pBlur:.5,grain:.3,speck:.08,vig:.65,bgA:'#123a52',bgB:'#020a14',cnAmt:.3,cnSize:.6,cnFlow:.25,cnC1:'#2f8f9c',cnC2:'#1d3f8a',cnC3:'#26306e',koma:1,dupN:1,dupBlur:.6,dupSpread:.3,dupAmt:.3,dupAfter:.7,tideAmt:.5,swarmN:.4,kelpC:'#7fe6d2',sHold:0,sGata:0,sInv:0,sTrail:.9,sSpeed:.35,sSnap:0,sNuru:.85,crTint:.25,preyN:6,
+ /* 海溝：細い光の線・長い残像・ぬるっと */{count:7,gapK:2,fade:.3,ageBlur:.45,grow:.04,glow:.75,glowWide:.55,head:.75,env:.35,glowC:'#bfe9f2',width:.06,kasure:.04,tsubu:.06,boil:.04,soft:.7,pCount:.22,pSize:.18,pSpeed:.18,pSpread:.7,pBlur:.5,grain:.3,speck:.08,vig:.65,bgA:'#123a52',bgB:'#020a14',cnAmt:.3,cnSize:.6,cnFlow:.25,cnC1:'#2f8f9c',cnC2:'#1d3f8a',cnC3:'#26306e',koma:1,dupN:1,dupBlur:.6,dupSpread:.3,dupAmt:.3,dupAfter:.7,tideAmt:.5,swarmN:.4,kelpC:'#7fe6d2',sHold:0,sGata:0,sInv:0,sTrail:.9,sSpeed:.35,sSnap:0,sNuru:.85,crTint:.25,preyN:10,
   auBpm:.25,auPulse:.5,auPulseN:2,auPulseLow:.7,auDub:.5,auPad:.55,auPadCut:.28,auPadDet:.4,auRev:.7,auEcho:.45,auEchoFb:.45,auVoice:.6,auDecay:.8,auBright:.35,auPitch:.45,auScale:0,auSwing:0,auClick:0,auAuto:.3},
- /* 沈没船：炭のかすれ筆・コマ打ち・ガタつく・錫の橙 */{count:2,gapK:4,fade:.6,ageBlur:.15,grow:.1,glow:.28,glowWide:.25,head:.55,env:.25,glowC:'#e2985a',width:.6,kasure:.6,tsubu:.7,boil:.75,soft:.12,pCount:.35,pSize:.5,pSpeed:.25,pSpread:.7,pBlur:.05,grain:.8,speck:.75,vig:.75,bgA:'#2b2219',bgB:'#0b0805',cnAmt:.45,cnSize:.5,cnFlow:.15,cnC1:'#7a4a24',cnC2:'#3a2a1c',cnC3:'#56645f',koma:1,dupN:0,dupBlur:.4,dupSpread:.3,dupAmt:.3,dupAfter:.3,tideAmt:.4,swarmN:.25,kelpC:'#c89a6a',sHold:0,sGata:0,sInv:0,sTrail:0,sSpeed:.5,sSnap:.15,sNuru:0,crTint:.3,preyN:6,
+ /* 沈没船：炭のかすれ筆・コマ打ち・ガタつく・錫の橙 */{count:2,gapK:4,fade:.6,ageBlur:.15,grow:.1,glow:.28,glowWide:.25,head:.55,env:.25,glowC:'#e2985a',width:.6,kasure:.6,tsubu:.7,boil:.75,soft:.12,pCount:.35,pSize:.5,pSpeed:.25,pSpread:.7,pBlur:.05,grain:.8,speck:.75,vig:.75,bgA:'#2b2219',bgB:'#0b0805',cnAmt:.45,cnSize:.5,cnFlow:.15,cnC1:'#7a4a24',cnC2:'#3a2a1c',cnC3:'#56645f',koma:1,dupN:0,dupBlur:.4,dupSpread:.3,dupAmt:.3,dupAfter:.3,tideAmt:.4,swarmN:.25,kelpC:'#c89a6a',sHold:0,sGata:0,sInv:0,sTrail:0,sSpeed:.5,sSnap:.15,sNuru:0,crTint:.3,preyN:10,
   auBpm:.5,auPulse:.45,auPulseN:4,auPulseLow:.35,auDub:.15,auPad:.28,auPadCut:.35,auPadDet:.75,auRev:.35,auEcho:.22,auEchoFb:.3,auVoice:.65,auDecay:.3,auBright:.5,auPitch:.5,auScale:1,auSwing:.55,auClick:.45,auAuto:.45},
- /* 冷たい淵：白地に黒の鋭い線・結晶・カチッと止まる */{count:0,gapK:3,fade:.9,ageBlur:0,grow:0,glow:.1,glowWide:.08,head:1,env:0,glowC:'#f2f6ff',width:.12,kasure:0,tsubu:0,boil:0,soft:0,pCount:.15,pSize:.25,pSpeed:.15,pSpread:.7,pBlur:0,grain:.22,speck:0,vig:.35,bgA:'#0c0e12',bgB:'#000000',cnAmt:.12,cnSize:.5,cnFlow:.1,cnC1:'#8a6a50',cnC2:'#6a5a4a',cnC3:'#40342a',koma:1,dupN:0,dupBlur:.3,dupSpread:.2,dupAmt:.2,dupAfter:0,tideAmt:.15,swarmN:.2,kelpC:'#dfeaff',sHold:0,sGata:0,sInv:1,sTrail:0,sSpeed:.55,sSnap:1,sNuru:0,crTint:0,preyN:6,
+ /* 冷たい淵：白地に黒の鋭い線・結晶・カチッと止まる */{count:0,gapK:3,fade:.9,ageBlur:0,grow:0,glow:.1,glowWide:.08,head:1,env:0,glowC:'#f2f6ff',width:.12,kasure:0,tsubu:0,boil:0,soft:0,pCount:.15,pSize:.25,pSpeed:.15,pSpread:.7,pBlur:0,grain:.22,speck:0,vig:.35,bgA:'#0c0e12',bgB:'#000000',cnAmt:.12,cnSize:.5,cnFlow:.1,cnC1:'#8a6a50',cnC2:'#6a5a4a',cnC3:'#40342a',koma:1,dupN:0,dupBlur:.3,dupSpread:.2,dupAmt:.2,dupAfter:0,tideAmt:.15,swarmN:.2,kelpC:'#dfeaff',sHold:0,sGata:0,sInv:1,sTrail:0,sSpeed:.55,sSnap:1,sNuru:0,crTint:0,preyN:10,
   auBpm:.6,auPulse:.22,auPulseN:1,auPulseLow:.15,auDub:0,auPad:.18,auPadCut:.75,auPadDet:.1,auRev:.55,auEcho:.55,auEchoFb:.3,auVoice:.55,auDecay:.2,auBright:.85,auPitch:.75,auScale:5,auSwing:0,auClick:.7,auAuto:.3},
- /* 光る森：粒の塊・強いにじみ・ふわふわ速い（緑寄り、紫少し） */{count:3,gapK:2,fade:.5,ageBlur:.7,grow:.2,glow:1,glowWide:1,head:.8,env:.85,glowC:'#aaffb4',width:.45,kasure:.45,tsubu:.95,boil:.45,soft:.92,pCount:.8,pSize:.5,pSpeed:.7,pSpread:.9,pBlur:.75,grain:.3,speck:.08,vig:.45,bgA:'#0e3b2a',bgB:'#07161a',cnAmt:.6,cnSize:.45,cnFlow:.55,cnC1:'#2fa86a',cnC2:'#1d6a4a',cnC3:'#7a3a9a',koma:1,dupN:2,dupBlur:.7,dupSpread:.4,dupAmt:.45,dupAfter:.5,tideAmt:.35,swarmN:.8,kelpC:'#9cff8a',sHold:0,sGata:0,sInv:0,sTrail:.3,sSpeed:1,sSnap:0,sNuru:.3,crTint:.55,preyN:8,
+ /* 光る森：粒の塊・強いにじみ・ふわふわ速い（緑寄り、紫少し） */{count:3,gapK:2,fade:.5,ageBlur:.7,grow:.2,glow:1,glowWide:1,head:.8,env:.85,glowC:'#aaffb4',width:.45,kasure:.45,tsubu:.95,boil:.45,soft:.92,pCount:.8,pSize:.5,pSpeed:.7,pSpread:.9,pBlur:.75,grain:.3,speck:.08,vig:.45,bgA:'#0e3b2a',bgB:'#07161a',cnAmt:.6,cnSize:.45,cnFlow:.55,cnC1:'#2fa86a',cnC2:'#1d6a4a',cnC3:'#7a3a9a',koma:1,dupN:2,dupBlur:.7,dupSpread:.4,dupAmt:.45,dupAfter:.5,tideAmt:.35,swarmN:.8,kelpC:'#9cff8a',sHold:0,sGata:0,sInv:0,sTrail:.3,sSpeed:1,sSnap:0,sNuru:.3,crTint:.55,preyN:12,
   auBpm:.75,auPulse:.4,auPulseN:2,auPulseLow:.45,auDub:.4,auPad:.45,auPadCut:.65,auPadDet:.55,auRev:.6,auEcho:.4,auEchoFb:.4,auVoice:.6,auDecay:.55,auBright:.7,auPitch:.6,auScale:3,auSwing:.12,auClick:0,auAuto:.5}];
 const AR={au:0,pend:null,vis:null,charge:null,rv:null,snap:mk(SW,SH)};
 /* 保存：エリアごとの値は V.areas に。前の版の作業データ（タイトル・つなぎ・ヌシなど）はそのまま */
-{const base={};for(const k of AKEYS)base[k]=V[k];if(!Array.isArray(V.areas)||V.areas.length!==4)V.areas=APRE.map(p=>({...base,...p}));else V.areas=V.areas.map((o,i)=>({...base,...APRE[i],...o}));if((V.areaVer|0)<17){V.auReps=4;V.auFade=.5}if((V.areaVer|0)<16){V.auReps=Math.max(V.auReps|0,8);V.auFade=Math.min(V.auFade,.22);V.auMax=Math.max(V.auMax|0,64)}if((V.areaVer|0)<15){Object.assign(V.areas[1],{sHold:0,sGata:0,koma:1});V.areaVer=15}V.areaVer=17;for(const k of AKEYS)V[k]=V.areas[0][k]}
+{const base={};for(const k of AKEYS)base[k]=V[k];if(!Array.isArray(V.areas)||V.areas.length!==4)V.areas=APRE.map(p=>({...base,...p}));else V.areas=V.areas.map((o,i)=>({...base,...APRE[i],...o}));if((V.areaVer|0)<18){V.areas.forEach((o,i)=>{o.preyN=Math.max(o.preyN|0,APRE[i].preyN)})}if((V.areaVer|0)<17){V.auReps=4;V.auFade=.5}if((V.areaVer|0)<16){V.auReps=Math.max(V.auReps|0,8);V.auFade=Math.min(V.auFade,.22);V.auMax=Math.max(V.auMax|0,64)}if((V.areaVer|0)<15){Object.assign(V.areas[1],{sHold:0,sGata:0,koma:1});V.areaVer=15}V.areaVer=18;for(const k of AKEYS)V[k]=V.areas[0][k]}
 const areaSet=(k,v)=>{if(AKEYS.has(k))V.areas[WD.area|0][k]=v};
 function applyArea(a,keys){const o=V.areas[a];for(const k of keys)if(k in o)V[k]=o[k]}
 /* 音の切り替え：拍の頭（t）で。カギの音がそのまま次の曲の頭になって何周か残る */
