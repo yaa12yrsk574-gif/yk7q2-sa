@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>撮影台 v17</title>
+<title>撮影台 v17.1</title>
 <meta name="claude:search" content="深海の抽象生命体ゲームの試作。4つのエリア（海溝・沈没船・冷たい淵・光る森）ごとに描き方・住んでる子の形・地形・曲と音色が丸ごと変わる。触った生き物の音が拍に乗って重なって曲になり、たまに通るヌシがカギで、触るとその音が次のエリアの曲の頭になって世界ごと入れ替わる。触れるものには拍で脈打つ輪が付く。">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
@@ -577,7 +577,7 @@ function auStep(s,t){const bs=s%16;
  if(bs===0)auPadChord(t);
  const N=V.auPulseN|0||1,iv=16/N;if(bs%iv===0){pulse(t,1);AU.ev.push({t,kind:'pulse'});if(SE.target===1)ping(t)}
  if(V.auDub>.01&&(bs-2)%iv===0&&bs>=2)pulse(t,V.auDub*.6);
- for(let i=AU.loop.length-1;i>=0;i--){const L=AU.loop[i];if(L.step!==s)continue;if(L.skip&&t<L.skip){continue}const mu=curMu();voice(L.type,mu.root+12*spOct(L.type)+sNote(L.deg,mu.sc),t,L.vel);AU.ev.push({t,kind:'note',p:L.p,type:L.type});L.vel*=lerp(.95,.45,V.auFade);if(--L.left<=0||L.vel<.04)AU.loop.splice(i,1)}}
+ for(let i=AU.loop.length-1;i>=0;i--){const L=AU.loop[i];if(L.b16?L.step!==s%16:L.step!==s)continue;if(L.skip&&t<L.skip){continue}const mu=curMu();voice(L.type,mu.root+12*spOct(L.type)+sNote(L.deg,mu.sc),t,L.vel);AU.ev.push({t,kind:'note',p:L.p,type:L.type});L.vel*=lerp(.95,.45,V.auFade);if(--L.left<=0||L.vel<.04)AU.loop.splice(i,1)}}
 function auTick(){const c=AU.ctx;if(!c)return;if(!playing){if(c.state==='running')c.suspend();return}if(c.state==='suspended')c.resume();
  if(AU.next<c.currentTime-.25)AU.next=c.currentTime+.05;auParams(false);while(AU.next<c.currentTime+.14){const t=AU.next;if(AR.pend){if(AR.pend.n<=0)areaAudio(AR.pend,t);else AR.pend.n--}auStep(AU.step,t+(AU.step%2?V.auSwing*spb()*.5:0));AU.next+=spb();AU.step=(AU.step+1)%32}}
 setInterval(auTick,30);
@@ -592,8 +592,7 @@ function tapNote(p){const c=AU.ctx;if(!c)return;const q=[1,1,2,4][V.auQuant|0]||
  const now=performance.now(),bar=spb()*16*1000;if(!p.wk||now-p.wk>bar){p.wi=0}p.wk=now;
  const mu=curMu(),n=mu.sc.length,base=Math.round(clamp(1-p.y/SH,0,1)*4),walk=[0,1,2,3,2,1][(p.wi||0)%6],deg=chordDeg(base+walk,n);p.wi=(p.wi||0)+1;
  voice(p.type,mu.root+12*spOct(p.type)+sNote(deg,mu.sc),c.currentTime+.005,1);p.fl=1;AU.rings.push({p,k:0,col:spCol(p.type),big:.5});
- for(const st of[k,k+16]){const old=AU.loop.find(L=>L.p===p&&L.step===st);if(old){old.deg=deg;old.vel=1;old.left=V.auReps|0||1;old.skip=c.currentTime+spb()*1.5;continue}
-  AU.loop.push({step:st,type:p.type,deg,vel:1,left:V.auReps|0||1,p,skip:c.currentTime+spb()*1.5})}
+ {const old=AU.loop.find(L=>L.p===p&&L.b16&&L.step===k);if(old){old.deg=deg;old.vel=1;old.left=V.auReps|0||1;old.skip=c.currentTime+spb()*1.5}else AU.loop.push({step:k,b16:1,type:p.type,deg,vel:1,left:V.auReps|0||1,p,skip:c.currentTime+spb()*1.5})}
  while(AU.loop.length>(V.auMax|0))AU.loop.shift()}
 function playStart(id,p,P){auInit();p.ang+=(Math.random()-.5)*1.2;p.kick=.6;tapNote(p)}
 /* 触ったら：次の拍に吸いついて鳴り、何周か重なって残る（v13〜15。v16からは弾く形） */
@@ -616,7 +615,7 @@ const APRE=[
   auBpm:.75,auPulse:.4,auPulseN:2,auPulseLow:.45,auDub:.4,auPad:.45,auPadCut:.65,auPadDet:.55,auRev:.6,auEcho:.4,auEchoFb:.4,auVoice:.6,auDecay:.55,auBright:.7,auPitch:.6,auScale:3,auSwing:.12,auClick:0,auAuto:.5}];
 const AR={au:0,pend:null,vis:null,charge:null,rv:null,snap:mk(SW,SH)};
 /* 保存：エリアごとの値は V.areas に。前の版の作業データ（タイトル・つなぎ・ヌシなど）はそのまま */
-{const base={};for(const k of AKEYS)base[k]=V[k];if(!Array.isArray(V.areas)||V.areas.length!==4)V.areas=APRE.map(p=>({...base,...p}));else V.areas=V.areas.map((o,i)=>({...base,...APRE[i],...o}));if((V.areaVer|0)<16){V.auReps=Math.max(V.auReps|0,8);V.auFade=Math.min(V.auFade,.22);V.auMax=Math.max(V.auMax|0,64)}if((V.areaVer|0)<15){Object.assign(V.areas[1],{sHold:0,sGata:0,koma:1});V.areaVer=15}V.areaVer=16;for(const k of AKEYS)V[k]=V.areas[0][k]}
+{const base={};for(const k of AKEYS)base[k]=V[k];if(!Array.isArray(V.areas)||V.areas.length!==4)V.areas=APRE.map(p=>({...base,...p}));else V.areas=V.areas.map((o,i)=>({...base,...APRE[i],...o}));if((V.areaVer|0)<17){V.auReps=4;V.auFade=.5}if((V.areaVer|0)<16){V.auReps=Math.max(V.auReps|0,8);V.auFade=Math.min(V.auFade,.22);V.auMax=Math.max(V.auMax|0,64)}if((V.areaVer|0)<15){Object.assign(V.areas[1],{sHold:0,sGata:0,koma:1});V.areaVer=15}V.areaVer=17;for(const k of AKEYS)V[k]=V.areas[0][k]}
 const areaSet=(k,v)=>{if(AKEYS.has(k))V.areas[WD.area|0][k]=v};
 function applyArea(a,keys){const o=V.areas[a];for(const k of keys)if(k in o)V[k]=o[k]}
 /* 音の切り替え：拍の頭（t）で。カギの音がそのまま次の曲の頭になって何周か残る */
