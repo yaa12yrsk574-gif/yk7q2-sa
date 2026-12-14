@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>撮影台 v17.1</title>
+<title>撮影台 v18</title>
 <meta name="claude:search" content="深海の抽象生命体ゲームの試作。4つのエリア（海溝・沈没船・冷たい淵・光る森）ごとに描き方・住んでる子の形・地形・曲と音色が丸ごと変わる。触った生き物の音が拍に乗って重なって曲になり、たまに通るヌシがカギで、触るとその音が次のエリアの曲の頭になって世界ごと入れ替わる。触れるものには拍で脈打つ輪が付く。">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
@@ -106,7 +106,7 @@ const DEF={count:3,gap:.55,gapK:3,fade:.55,ageBlur:.6,grow:.15,
  tiA:.72,tiN:.17,tiV:.27,tiB:.63,tiG:1,tiM:1,tiDur:.375,tiTc:'#e6f4ff',tiGc:'#96d2ff',tiWob:.25,tiPs:.3,tiPv:0,tiRound:0,tiPc:'#f0faff',tiPg:0,tiTurn:.33,tiOut:0,tiFl:.6,tiFs:.17,tiMd:.5,tiMs:.5,tiMw:.5,tiTr:.5,tiMz:.5,dBlur:.6,dSat:.5,dHaze:.5,dSmooth:.7,dSlow:.3,rimWarp:.5,drop:.5,
  auto:.5,auBpm:.4,auPulse:.55,auPulseN:2,auPulseLow:.5,auDub:.5,auPulseVis:.3,auQuant:1,auReps:4,auFade:.35,auMax:16,auVoice:.6,auDecay:.5,auBright:.5,auPitch:.5,auPad:.45,auPadCut:.4,auPadDet:.4,auPadTide:.5,auVol:.8,auRev:.45,auEcho:.3,auEchoFb:.35,
  seCre:3,seDark:.85,seFade:.5,seWaveSp:.45,seWaveW:.5,seWaveGlow:.5,seRedLen:.55,seRedAng:.4,seRed:.7,seRedGlow:.4,seMantis:.9,seBands:.6,seMSpd:.25,seMark:.55,seWaveN:3,seWaveVar:.5,seWaveGap:.4,seRedLook:.45,brkN:3,
- sHold:0,sGata:0,sInv:0,sTrail:0,sSpeed:.5,sSnap:0,sNuru:0,crTint:.3,keyRate:.5,keyGlow:.7,keyC:'#ffd76a',auScale:0,auSwing:0,auClick:0,auAuto:.35,tiPull:.6};
+ sHold:0,sGata:0,sInv:0,sTrail:0,sSpeed:.5,sSnap:0,sNuru:0,crTint:.3,keyRate:.5,keyGlow:.7,keyC:'#ffd76a',auScale:0,auSwing:0,auClick:0,auAuto:.35,tiPull:.6,orgSwim:.7,orgCall:.6,orgChord:.6,orgDist:.5};
 const UI=[['残像',[['count','枚数','i',0,8],['gapK','何コマ前','i',1,12],['fade','薄くなり方'],['ageBlur','古いほどぼかす'],['grow','古いほど広がる']]],
  ['発光',[['glow','にじみ'],['glowWide','にじみの広さ'],['head','先頭の明るさ'],['env','周りを照らす'],['glowC','光の色','c']]],
  ['筆',[['width','太さ'],['kasure','かすれ'],['tsubu','粒っぽさ'],['boil','線のゆらぎ'],['soft','柔らかさ']]],
@@ -143,9 +143,10 @@ const UI=[['残像',[['count','枚数','i',0,8],['gapK','何コマ前','i',1,12]
  ['エリア',[['seMark','触れる印の濃さ'],['keyC','ヌシ（カギ）の輪の色','c']]],
  ['撮影',[['sInv','白黒反転'],['sHold','撮影のコマ打ち','i',0,4],['sGata','ガタつき'],['sTrail','生き物の残像'],['sNuru','ぬるっと']]],
  ['曲',[['auScale','曲調','i',0,5],['auSwing','ハネ'],['auClick','拍のカチカチ'],['auAuto','生き物が勝手に鳴く']]],
+ ['生き物と音',[['orgSwim','泳ぐと音程が動く'],['orgCall','近づくと答える'],['orgChord','集まると和音'],['orgDist','近いと感じる距離']]],
  ['住人',[['sSnap','カチッと止まる'],['sSpeed','生き物の速さ'],['crTint','生き物の色の差'],['preyN','生き物の数','i',0,12]]]];
 const INAME={auScale:['暗い','渋い','妖しい','浮遊','明るい','切ない'],sHold:['なし','1コマ','2コマ','3コマ','4コマ']};const INM=(k,v)=>INAME[k]?INAME[k][v|0]:v;
-const GRP=[['見た目',[0,1,2,3,4,5,6,20]],['動き',[7,8,9,10,11,12,13,14]],['世界',[15,16,17,18]],['タイトル',[19,21,22,23]],['音',[35,24,25,26,27,28]],['感覚',[29,30,31,32]],['エリア',[33,34,36]]];let grp=1;
+const GRP=[['見た目',[0,1,2,3,4,5,6,20]],['動き',[7,8,9,10,11,12,13,14]],['世界',[15,16,17,18]],['タイトル',[19,21,22,23]],['音',[35,36,24,25,26,27,28]],['感覚',[29,30,31,32]],['エリア',[33,34,37]]];let grp=1;
 const KEY='satsuei';let V={...DEF},FRAMES=null,RECENT=[];
 const hsl2hex=(h,s,l)=>{const c=document.createElement('canvas').getContext('2d');c.fillStyle=`hsl(${h*360},${s}%,${l}%)`;return c.fillStyle};
 try{let s=JSON.parse(localStorage.getItem(KEY)||'null');if(!s)for(const k of['satsuei-1d','satsuei-1c','satsuei-1b','satsuei-1']){const o=JSON.parse(localStorage.getItem(k)||'null');if(o){s=o;break}}
@@ -577,7 +578,7 @@ function auStep(s,t){const bs=s%16;
  if(bs===0)auPadChord(t);
  const N=V.auPulseN|0||1,iv=16/N;if(bs%iv===0){pulse(t,1);AU.ev.push({t,kind:'pulse'});if(SE.target===1)ping(t)}
  if(V.auDub>.01&&(bs-2)%iv===0&&bs>=2)pulse(t,V.auDub*.6);
- for(let i=AU.loop.length-1;i>=0;i--){const L=AU.loop[i];if(L.b16?L.step!==s%16:L.step!==s)continue;if(L.skip&&t<L.skip){continue}const mu=curMu();voice(L.type,mu.root+12*spOct(L.type)+sNote(L.deg,mu.sc),t,L.vel);AU.ev.push({t,kind:'note',p:L.p,type:L.type});L.vel*=lerp(.95,.45,V.auFade);if(--L.left<=0||L.vel<.04)AU.loop.splice(i,1)}}
+ for(let i=AU.loop.length-1;i>=0;i--){const L=AU.loop[i];if(L.b16?L.step!==s%16:L.step!==s)continue;if(L.skip&&t<L.skip){continue}const mu=curMu();if(L.b0!=null&&L.p&&L.p!==ME)L.deg=orgDeg(L,mu);voice(L.type,mu.root+12*spOct(L.type)+sNote(L.deg,mu.sc),t,L.vel);if(L.b0!=null&&L.p&&L.p!==ME)organic(L,t,mu);AU.ev.push({t,kind:'note',p:L.p,type:L.type});L.vel*=lerp(.95,.45,V.auFade);if(--L.left<=0||L.vel<.04)AU.loop.splice(i,1)}}
 function auTick(){const c=AU.ctx;if(!c)return;if(!playing){if(c.state==='running')c.suspend();return}if(c.state==='suspended')c.resume();
  if(AU.next<c.currentTime-.25)AU.next=c.currentTime+.05;auParams(false);while(AU.next<c.currentTime+.14){const t=AU.next;if(AR.pend){if(AR.pend.n<=0)areaAudio(AR.pend,t);else AR.pend.n--}auStep(AU.step,t+(AU.step%2?V.auSwing*spb()*.5:0));AU.next+=spb();AU.step=(AU.step+1)%32}}
 setInterval(auTick,30);
@@ -590,10 +591,19 @@ function auNow(){const c=AU.ctx,sp=spb();if(!c)return{step:AU.step,f:0,t:0};cons
 function chordDeg(i,n){if(n<7)return i;const o=Math.floor(i/3),r=((i%3)+3)%3;return o*n+[0,2,4][r]}
 function tapNote(p){const c=AU.ctx;if(!c)return;const q=[1,1,2,4][V.auQuant|0]||1,N=auNow();let k=N.step+(N.f>=.5?1:0);k=Math.round(k/q)*q;k=((k%16)+16)%16;
  const now=performance.now(),bar=spb()*16*1000;if(!p.wk||now-p.wk>bar){p.wi=0}p.wk=now;
- const mu=curMu(),n=mu.sc.length,base=Math.round(clamp(1-p.y/SH,0,1)*4),walk=[0,1,2,3,2,1][(p.wi||0)%6],deg=chordDeg(base+walk,n);p.wi=(p.wi||0)+1;
+ const mu=curMu(),n=mu.sc.length,base=Math.round(clamp(1-p.y/SH,0,1)*4),walk=[0,1,2,3,2,1][(p.wi||0)%6],deg=chordDeg(base+walk,n);p.wi=(p.wi||0)+1;const meta={b0:base,w:walk};
  voice(p.type,mu.root+12*spOct(p.type)+sNote(deg,mu.sc),c.currentTime+.005,1);p.fl=1;AU.rings.push({p,k:0,col:spCol(p.type),big:.5});
- {const old=AU.loop.find(L=>L.p===p&&L.b16&&L.step===k);if(old){old.deg=deg;old.vel=1;old.left=V.auReps|0||1;old.skip=c.currentTime+spb()*1.5}else AU.loop.push({step:k,b16:1,type:p.type,deg,vel:1,left:V.auReps|0||1,p,skip:c.currentTime+spb()*1.5})}
+ {const old=AU.loop.find(L=>L.p===p&&L.b16&&L.step===k);if(old){Object.assign(old,meta,{deg,vel:1,left:V.auReps|0||1,skip:c.currentTime+spb()*1.5})}else AU.loop.push({step:k,b16:1,type:p.type,deg,vel:1,left:V.auReps|0||1,p,skip:c.currentTime+spb()*1.5,...meta})}
  while(AU.loop.length>(V.auMax|0))AU.loop.shift()}
+/* 有機的サウンド（v18）：リズムは叩いた人のもの。生き物が変えるのは音の高さと重なりだけ
+   B 泳ぐと音程が動く：ループした子が上に泳げば高く、下なら低く（同じリズムのまま旋律が動く）
+   A 近づくと答える：鳴った子のそばにいる子が、半拍あとに自分の声で和音の音を返す（記録はしない、その時だけ）
+   C 集まると和音：鳴った子のまわりに仲間が集まってたら、和音の音を重ねて厚くなる */
+function orgDeg(L,mu){const n=mu.sc.length,live=clamp(1-L.p.y/SH,0,1)*4,b=Math.round(lerp(L.b0,live,V.orgSwim));return chordDeg(b+L.w,n)}
+function organic(L,t,mu){const p=L.p,R=SW*lerp(.08,.3,V.orgDist),n=mu.sc.length,near=[];for(const q of PR){if(q===p||q.dead>0)continue;const d=Math.hypot(q.x-p.x,q.y-p.y);if(d<R)near.push([d,q])}
+ if(!near.length)return;near.sort((a,b)=>a[0]-b[0]);const sp=spb(),b=Math.round(lerp(L.b0,clamp(1-p.y/SH,0,1)*4,V.orgSwim))+L.w;
+ if(V.orgCall>.01){const q=near[0][1],dq=chordDeg(Math.round(clamp(1-q.y/SH,0,1)*4)+((L.w+1)%3),n),tq=t+sp*2;voice(q.type,mu.root+12*spOct(q.type)+sNote(dq,mu.sc),tq,L.vel*.55*V.orgCall);AU.ev.push({t:tq,kind:'note',p:q,type:q.type})}
+ if(V.orgChord>.01&&near.length>=2){for(const k of[1,2]){voice(L.type,mu.root+12*spOct(L.type)+sNote(chordDeg(b+k,n),mu.sc),t,L.vel*.32*V.orgChord)}}}
 function playStart(id,p,P){auInit();p.ang+=(Math.random()-.5)*1.2;p.kick=.6;tapNote(p)}
 /* 触ったら：次の拍に吸いついて鳴り、何周か重なって残る（v13〜15。v16からは弾く形） */
 function auTouch(p,type,y){const q=[1,1,2,4][V.auQuant|0]||1;let k=AU.step;while(k%q)k++;const deg=Math.round(clamp(1-y/SH,0,1)*7);
