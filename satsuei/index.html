@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>撮影台 v15</title>
+<title>撮影台 v15.1</title>
 <meta name="claude:search" content="深海の抽象生命体ゲームの試作。4つのエリア（海溝・沈没船・冷たい淵・光る森）ごとに描き方・住んでる子の形・地形・曲と音色が丸ごと変わる。触った生き物の音が拍に乗って重なって曲になり、たまに通るヌシがカギで、触るとその音が次のエリアの曲の頭になって世界ごと入れ替わる。触れるものには拍で脈打つ輪が付く。">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
@@ -401,7 +401,7 @@ const NGT={shade:[],angler:[['lureL','提灯の長さ',0,0,0,0],['lureG','提灯
 const getC=k=>k.startsWith('n:')?V.nushi[NSEL][k.slice(2)]:V[k],setC=(k,v)=>{if(k.startsWith('n:'))V.nushi[NSEL][k.slice(2)]=v;else{V[k]=v;areaSet(k,v)}};
 const odC={};function orbDot(c){if(odC[c])return odC[c];const q=mk(32,32),g=q.getContext('2d'),gr=g.createRadialGradient(16,16,0,16,16,16),rgb=hexRGB(c);gr.addColorStop(0,`rgba(${mixW(c,.85)},1)`);gr.addColorStop(.25,`rgba(${mixW(c,.35)},.9)`);gr.addColorStop(1,`rgba(${rgb},0)`);g.fillStyle=gr;g.fillRect(0,0,32,32);return odC[c]=q}
 function spawnNushi(force){const L=V.nushi;let idx=0;if(force!=null&&L[force])idx=force;else{let tot=0;for(const n of L)tot+=n.freq+.001;let r=Math.random()*tot;for(let i=0;i<L.length;i++){r-=L[i].freq+.001;if(r<=0){idx=i;break}}}
- const n=L[idx],R=SH*lerp(.15,.7,n.size),dir=Math.random()<.5?1:-1,len=R*(n.type==='angler'?lerp(1,2,n.len):n.type==='squid'?lerp(2,4.5,n.len):n.type==='lobster'?lerp(2,4,n.len):lerp(1.5,4.5,n.len));const bump=WD.phase==='shell'&&(WD.forceBump||Math.random()<n.bump);WD.forceBump=false;
+ const n=L[idx],R=SH*lerp(.15,.7,n.size),dir=WD.phase==='out'?-1:Math.random()<.5?1:-1,len=R*(n.type==='angler'?lerp(1,2,n.len):n.type==='squid'?lerp(2,4.5,n.len):n.type==='lobster'?lerp(2,4,n.len):lerp(1.5,4.5,n.len));const bump=WD.phase==='shell'&&(WD.forceBump||Math.random()<n.bump);WD.forceBump=false;
  const y=n.type==='lobster'?SH*.84:n.type==='angler'&&!bump?SH*(.55+Math.random()*.15):bump?shC().y:SH*(.3+Math.random()*.3);WD.pr={n,dir,R,len,x:dir>0?-R*2.8:SW+R*2.8,y,t:0,bump,hit:0,eo:0,snapA:0}}
 const SQA=1.0;/* イカの体の傾き */
 function sqPt(F,u,w){return[F.hx+F.ax*F.ML*u+F.nx*w*F.R*.45*(1-u*.7),F.hy+F.ay*F.ML*u+F.ny*w*F.R*.45*(1-u*.7)]}
@@ -463,7 +463,7 @@ function worldStep(dt,s0){const dtw=dt*(1-LOOK.d*V.dSlow*.5);WD.tide+=dt*lerp(.0
   if(P.bump&&!P.hit&&WD.phase==='shell'){const C2=shC();if(Math.hypot(mx-C2.x,F.my-C2.y)<P.R*.35+C2.r){P.hit=1;P.snapT=0;const pw=lerp(.3,1.2,V.bumpPow);WD.kvx+=P.dir*SW*pw*.7;WD.kvy+=(Math.random()-.5)*SH*pw*.6;WD.dA=Math.atan2(F.my-C2.y,mx-C2.x);WD.dentV-=lerp(3,9,V.bumpPow);WD.jig=1;CR.kvx-=P.dir*SW*pw*.3;CR.kvy+=(Math.random()-.5)*SH*pw*.3;WD.shake=Math.min(1,.45+pw*.5)}}
   if(n.type==='squid'&&!P.inked&&P.eo>.85&&Math.random()<n.ink*dt*4){P.inked=1;for(let k=0;k<22;k++)WD.ink.push({x:ex-P.dir*P.R*.3,y:ey+P.R*.3,vx:-P.dir*SW*(.04+.14*Math.random()),vy:(Math.random()-.5)*SH*.15,life:0,max:1.6+Math.random()*1.8,s:P.R*(.12+.3*Math.random()),c:n.lightC})}
   for(const w of WD.sw)if(Math.hypot(w.x-mx,w.y-F.my)<P.R*.6){WD.fl.push({x:w.x,y:w.y,k:0});w.x=P.dir>0?SW*1.05+Math.random()*SW*.2:-SW*.1-Math.random()*SW*.2}
-  if((P.dir>0&&P.x-P.len>SW+P.R*3)||(P.dir<0&&P.x+P.len<-P.R*3)){WD.pr=null;WD.pt=lerp(5,50,V.prdGap)*(.7+Math.random()*.6)}}
+  const offL=P.x+P.len<-P.R*3,offR=P.x-P.len>SW+P.R*3;if((P.dir>0&&offR)||(P.dir<0&&offL)||(P.t>45&&(offL||offR))){WD.pr=null;WD.pt=lerp(5,50,V.prdGap)*(.7+Math.random()*.6)}}
  for(let k=WD.ink.length-1;k>=0;k--){const b=WD.ink[k];b.life+=dt;b.vx*=Math.exp(-dt*1.2);b.vy*=Math.exp(-dt*1.2);b.x+=b.vx*dt;b.y+=b.vy*dt;if(b.life>b.max)WD.ink.splice(k,1)}}
 function drawWorldBack(t){const P=WD.J+WD.camX,L=scL(),ty=ptype,bt0=V.boil<.03?0:Math.floor(t*lerp(2,24,V.boil));sc.globalCompositeOperation='source-over';sc.globalAlpha=1;if(MANT>.01){sc.fillStyle=`rgba(3,6,18,${.8*MANT})`;sc.fillRect(0,0,SW,SH)}
  /* 遠くの岩 */sc.fillStyle='rgba(0,5,10,.35)';sc.beginPath();sc.moveTo(0,SH);for(let x=0;x<=SW+24;x+=24){const xw=x+P*.35;sc.lineTo(x,SH*(.84-.14*n1(xw/260,5)-.06*n1(xw/90,6)))}sc.lineTo(SW,SH);sc.fill();mFill(t,.45);
