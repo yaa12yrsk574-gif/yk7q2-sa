@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>撮影台 v15.1</title>
+<title>撮影台 v16</title>
 <meta name="claude:search" content="深海の抽象生命体ゲームの試作。4つのエリア（海溝・沈没船・冷たい淵・光る森）ごとに描き方・住んでる子の形・地形・曲と音色が丸ごと変わる。触った生き物の音が拍に乗って重なって曲になり、たまに通るヌシがカギで、触るとその音が次のエリアの曲の頭になって世界ごと入れ替わる。触れるものには拍で脈打つ輪が付く。">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
@@ -132,7 +132,7 @@ const UI=[['残像',[['count','枚数','i',0,8],['gapK','何コマ前','i',1,12]
  ['粒の動き',[['tiV','速さ'],['tiTurn','曲がりやすさ'],['tiOut','文字からはみ出す'],['tiFl','ちらつき'],['tiFs','ちらつきの速さ']]],
  ['ほどける',[['tiM','濃さ'],['tiMd','速さ'],['tiMs','散らばり'],['tiMw','ふらつき'],['tiTr','軌跡の長さ'],['tiMz','大きさ']]],
  ['拍',[['auBpm','テンポ'],['auPulse','鼓動の大きさ'],['auPulseN','鼓動の数（1小節）','i',1,4],['auPulseLow','鼓動の低さ'],['auDub','ドクンの2つ目'],['auPulseVis','鼓動で光る']]],
- ['重なり',[['auQuant','拍への吸いつき','i',1,3],['auReps','残る長さ','i',1,8],['auFade','重なりの減り方'],['auMax','重なる数','i',4,32]]],
+ ['重なり',[['auQuant','拍への吸いつき','i',1,3],['auReps','残る長さ（溶けるまで）','i',1,16],['auFade','重なりの減り方'],['auMax','重なる数','i',8,96]]],
  ['音色',[['auVoice','生き物の音'],['auDecay','余韻'],['auBright','明るさ'],['auPitch','高さ']]],
  ['海の音',[['auPad','大きさ'],['auPadCut','明るさ'],['auPadDet','ゆらぎ'],['auPadTide','潮で明るくなる']]],
  ['響き',[['auVol','全体の大きさ'],['auRev','残響'],['auEcho','やまびこ'],['auEchoFb','やまびこの続き']]],
@@ -542,7 +542,8 @@ function auPadChord(t){const c=AU.ctx,mu=curMu(),key=mu.root+'|'+mu.sc.join(',')
  for(const v of AU.pad){v.g.gain.cancelScheduledValues(t);v.g.gain.setValueAtTime(v.g.gain.value,t);v.g.gain.linearRampToValueAtTime(0,t+2.5);v.o.forEach(o=>o.stop(t+2.6))}AU.pad=[];
  const degs=SE.target===2?[0,4]:SE.target===3?[0,2,4,6,8]:[0,2,4,7];const det=lerp(2,22,V.auPadDet)*(SE.target===3?1.6:1);
  for(const d of degs){const f=m2f(mu.root-12+((AR.au|0)===2?12:0)+sNote(d,mu.sc)),g=c.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.05/Math.sqrt(degs.length/3),t+2.5);g.connect(AU.padF);const o=[-1,1].map(s=>{const x=c.createOscillator();x.type=SE.target===1?'triangle':['sawtooth','triangle','sine','sawtooth'][AR.au|0];x.frequency.value=f;x.detune.value=s*det+(Math.random()-.5)*4;x.connect(g);x.start(t);return x});AU.pad.push({g,o})}}
-function env(g,t,a,peak,dec){peak=Math.max(peak,1e-4);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(peak,t+a);g.gain.exponentialRampToValueAtTime(.0008,t+a+dec)}
+let VH=0;/* 押しっぱなしで伸ばす長さ（秒） */
+function env(g,t,a,peak,dec){peak=Math.max(peak,1e-4);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(peak,t+a);if(VH>.05){g.gain.setValueAtTime(peak,t+a);g.gain.linearRampToValueAtTime(peak*.7,t+a+VH)}g.gain.exponentialRampToValueAtTime(.0008,t+a+VH+dec)}
 function voice(type,midi,t,vel){const c=AU.ctx;if(!c)return;const vo=(SP[type]||{}).vo||type,f=m2f(midi),g=c.createGain(),v=V.auVoice*vel,D=lerp(.35,2.2,V.auDecay),stop=[];g.connect(AU.bus);
  const osc=(tp,fr,gain,dst)=>{const o=c.createOscillator();o.type=tp;o.frequency.value=fr;const to=dst||g;if(gain!=null){const gg=c.createGain();gg.gain.value=gain;o.connect(gg);gg.connect(to)}else o.connect(to);o.start(t);stop.push(o);return o};
  const noise=(len,dst,gain)=>{const nb=c.createBuffer(1,c.sampleRate*len|0,c.sampleRate),nd=nb.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=(Math.random()*2-1)*(1-i/nd.length);const ns=c.createBufferSource(),ng=c.createGain();ns.buffer=nb;ng.gain.value=gain;ns.connect(ng);ng.connect(dst);ns.start(t);stop.push(ns);return ns};
@@ -565,7 +566,7 @@ function voice(type,midi,t,vel){const c=AU.ctx;if(!c)return;const vo=(SP[type]||
  else if(vo==='chirp'){env(g,t,.005,.22*v,D*.3);const o=osc('sine',f);o.frequency.setValueAtTime(f*.7,t);o.frequency.exponentialRampToValueAtTime(f*1.25,t+.12)}
  else if(vo==='pluckSoft'){const lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(f*6,t);lp.frequency.exponentialRampToValueAtTime(f*1.2,t+.3);lp.connect(g);env(g,t,.004,.3*v,D*.6);osc('triangle',f,1,lp);osc('triangle',f*2.01,.2,lp)}
  else{env(g,t,.07,.22*v,D*1.1);osc('sine',f);osc('triangle',f*2,.12);const bp=c.createBiquadFilter();bp.type='bandpass';bp.frequency.value=f*2;bp.Q.value=4;bp.connect(g);noise(.4,bp,.5)}
- const end=t+D*2.6+.4;stop.forEach(o=>o.stop(end))}
+ const end=t+D*2.6+.4+VH;stop.forEach(o=>o.stop(end));VH=0}
 function pulse(t,acc){const c=AU.ctx,o=c.createOscillator(),g=c.createGain(),f0=lerp(75,38,V.auPulseLow);o.type='sine';o.frequency.setValueAtTime(f0*1.6,t);o.frequency.exponentialRampToValueAtTime(f0,t+.09);o.connect(g);g.connect(AU.master);const k=SE.target===2?1.3:1;env(g,t,.004,V.auPulse*.9*acc*k,.42);o.start(t);o.stop(t+.6)}
 function ping(t){const c=AU.ctx,mu=curMu(),o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=m2f(mu.root+24+sNote(4,mu.sc));o.connect(g);g.connect(AU.bus);env(g,t,.004,.09*V.auVoice,.9);o.start(t);o.stop(t+1.2)}
 function chime(t,k){const mu=curMu();[0,2,4,7].forEach((d,i)=>voice(k===2?'puru':k===3?'toge':'kurage',mu.root+12+sNote(d,mu.sc),t+i*spb(),.7))}
@@ -576,11 +577,27 @@ function auStep(s,t){const bs=s%16;
  if(bs===0)auPadChord(t);
  const N=V.auPulseN|0||1,iv=16/N;if(bs%iv===0){pulse(t,1);AU.ev.push({t,kind:'pulse'});if(SE.target===1)ping(t)}
  if(V.auDub>.01&&(bs-2)%iv===0&&bs>=2)pulse(t,V.auDub*.6);
- for(let i=AU.loop.length-1;i>=0;i--){const L=AU.loop[i];if(L.step!==s)continue;const mu=curMu();voice(L.type,mu.root+12*spOct(L.type)+sNote(L.deg,mu.sc),t,L.vel);AU.ev.push({t,kind:'note',p:L.p,type:L.type});L.vel*=lerp(.95,.45,V.auFade);if(--L.left<=0||L.vel<.04)AU.loop.splice(i,1)}}
+ for(let i=AU.loop.length-1;i>=0;i--){const L=AU.loop[i];if(L.step!==s)continue;if(L.skip&&t<L.skip){continue}const mu=curMu();VH=(L.len||0)*spb()*.9;voice(L.type,mu.root+12*spOct(L.type)+sNote(L.deg,mu.sc),t,L.vel);AU.ev.push({t,kind:'note',p:L.p,type:L.type});L.vel*=lerp(.95,.45,V.auFade);if(--L.left<=0||L.vel<.04)AU.loop.splice(i,1)}}
 function auTick(){const c=AU.ctx;if(!c)return;if(!playing){if(c.state==='running')c.suspend();return}if(c.state==='suspended')c.resume();
  if(AU.next<c.currentTime-.25)AU.next=c.currentTime+.05;auParams(false);while(AU.next<c.currentTime+.14){const t=AU.next;if(AR.pend){if(AR.pend.n<=0)areaAudio(AR.pend,t);else AR.pend.n--}auStep(AU.step,t+(AU.step%2?V.auSwing*spb()*.5:0));AU.next+=spb();AU.step=(AU.step+1)%32}}
 setInterval(auTick,30);
-/* 触ったら：次の拍に吸いついて鳴り、何周か重なって残る */
+/* 弾く（v16）：触ってる間その子が楽器。押す＝鳴る、押しっぱなし＝伸びる、上下に滑らす＝音程が変わる、連打＝そのリズム。
+   全部16分に寄せてループし、ゆっくり海に溶けていく。同じ子に重ねて弾くとフレーズが足される */
+const PLAY=new Map();
+const degY=y=>Math.round(clamp(1-y/SH,0,1)*10);
+function auNow(){const c=AU.ctx,sp=spb();if(!c)return{step:AU.step,f:0,t:0};const now=c.currentTime,back=Math.ceil((AU.next-now)/sp-1e-6),cur=((AU.step-back)%32+32)%32,tc=AU.next-back*sp;return{step:cur,f:(now-tc)/sp,t:now}}
+function playNote(st,deg){const c=AU.ctx;if(!c)return;const q=[1,1,2,4][V.auQuant|0]||1,N=auNow();let k=N.step+(N.f>=.5?1:0);k=Math.round(k/q)*q;k=((k%32)+32)%32;
+ const mu=curMu();voice(st.type,mu.root+12*spOct(st.type)+sNote(deg,mu.sc),c.currentTime+.005,1);st.p.fl=1;AU.rings.push({p:st.p,k:0,col:spCol(st.type),big:.5});
+ const old=AU.loop.find(L=>L.p===st.p&&L.step===k&&L.fresh);if(old){old.deg=deg;old.vel=1;st.L=old;st.k0=performance.now();return}
+ const L={step:k,type:st.type,deg,vel:1,left:V.auReps|0||1,p:st.p,len:0,skip:c.currentTime+spb()*1.5,fresh:1};AU.loop.push(L);while(AU.loop.length>(V.auMax|0))AU.loop.shift();st.L=L;st.k0=performance.now()}
+function holdLen(st){if(!st.L)return;const n=Math.floor((performance.now()-st.k0)/1000/spb());st.L.len=Math.min(15,Math.max(0,n-1))}
+function playStart(id,p,P){auInit();const st={p,type:p.type,deg:degY(P.y)};PLAY.set(id,st);p.ang+=(Math.random()-.5)*1.2;p.kick=.6;playNote(st,st.deg)}
+function playMove(id,P){const st=PLAY.get(id);if(!st)return;const d=degY(P.y);holdLen(st);if(d!==st.deg){if(st.L)st.L.fresh=0;st.deg=d;playNote(st,d)}}
+function playEnd(id){const st=PLAY.get(id);if(!st)return;holdLen(st);for(const L of AU.loop)L.fresh=0;PLAY.delete(id)}
+document.addEventListener('pointermove',e=>{if(PLAY.has(e.pointerId))playMove(e.pointerId,toScene(e.clientX,e.clientY))},{capture:true});
+document.addEventListener('pointerup',e=>playEnd(e.pointerId),{capture:true});document.addEventListener('pointercancel',e=>playEnd(e.pointerId),{capture:true});
+setInterval(()=>{for(const st of PLAY.values())holdLen(st)},60);
+/* 触ったら：次の拍に吸いついて鳴り、何周か重なって残る（v13〜15。v16からは弾く形） */
 function auTouch(p,type,y){const q=[1,1,2,4][V.auQuant|0]||1;let k=AU.step;while(k%q)k++;const deg=Math.round(clamp(1-y/SH,0,1)*7);
  AU.loop.push({step:k%32,type,deg,vel:1,left:V.auReps|0||1,p});while(AU.loop.length>(V.auMax|0))AU.loop.shift();p.fl=1;AU.rings.push({p,k:0,col:spCol(type),big:.6})}
 /* ===== エリア（v14）：4つの場所。撮影のセット・住んでる子・地形・曲と音色を丸ごと入れ替える。
@@ -600,7 +617,7 @@ const APRE=[
   auBpm:.75,auPulse:.4,auPulseN:2,auPulseLow:.45,auDub:.4,auPad:.45,auPadCut:.65,auPadDet:.55,auRev:.6,auEcho:.4,auEchoFb:.4,auVoice:.6,auDecay:.55,auBright:.7,auPitch:.6,auScale:3,auSwing:.12,auClick:0,auAuto:.5}];
 const AR={au:0,pend:null,vis:null,charge:null,rv:null,snap:mk(SW,SH)};
 /* 保存：エリアごとの値は V.areas に。前の版の作業データ（タイトル・つなぎ・ヌシなど）はそのまま */
-{const base={};for(const k of AKEYS)base[k]=V[k];if(!Array.isArray(V.areas)||V.areas.length!==4)V.areas=APRE.map(p=>({...base,...p}));else V.areas=V.areas.map((o,i)=>({...base,...APRE[i],...o}));if((V.areaVer|0)<15){Object.assign(V.areas[1],{sHold:0,sGata:0,koma:1});V.areaVer=15}for(const k of AKEYS)V[k]=V.areas[0][k]}
+{const base={};for(const k of AKEYS)base[k]=V[k];if(!Array.isArray(V.areas)||V.areas.length!==4)V.areas=APRE.map(p=>({...base,...p}));else V.areas=V.areas.map((o,i)=>({...base,...APRE[i],...o}));if((V.areaVer|0)<16){V.auReps=Math.max(V.auReps|0,8);V.auFade=Math.min(V.auFade,.22);V.auMax=Math.max(V.auMax|0,64)}if((V.areaVer|0)<15){Object.assign(V.areas[1],{sHold:0,sGata:0,koma:1});V.areaVer=15}V.areaVer=16;for(const k of AKEYS)V[k]=V.areas[0][k]}
 const areaSet=(k,v)=>{if(AKEYS.has(k))V.areas[WD.area|0][k]=v};
 function applyArea(a,keys){const o=V.areas[a];for(const k of keys)if(k in o)V[k]=o[k]}
 /* 音の切り替え：拍の頭（t）で。カギの音がそのまま次の曲の頭になって何周か残る */
@@ -670,6 +687,11 @@ function tapMarks(t){if(WD.phase!=='shell'&&WD.phase!=='out')return;const s0=SW*
  const ring=(x,y,R,col,k)=>{if(x<-R||x>SW+R||y<-R||y>SH+R)return;sc.globalAlpha=clamp(A*k*(.5+.5*beat),0,1);sc.strokeStyle=col;sc.lineWidth=1.6+1.6*beat;sc.beginPath();sc.arc(x,y,R*(1+.14*beat),0,Math.PI*2);sc.stroke()};
  const base=inv?'rgb(18,26,34)':'rgb(205,240,255)';if(!inv)sc.globalCompositeOperation='lighter';
  if(A>.01){for(const p of PR)if(p.dead<=0)ring(p.x,p.y,s0*.82,MANT>.3?MPAL[((p.seed%8)+8)%8]:base,1);for(const s of SC)ring(s.x,s.y,s0*.95,base,1)}
+ /* その子のループ：輪の上の点＝弾いた音（明るさ＝残り具合）、動く点＝いまの位置 */const LP=new Map();for(const L of AU.loop){if(!L.p||L.p===ME)continue;if(!LP.has(L.p))LP.set(L.p,[]);LP.get(L.p).push(L)}
+ if(LP.size){const N=auNow(),ph=(N.step+clamp(N.f,0,1))/32;if(!inv)sc.globalCompositeOperation='lighter';for(const[p,Ls]of LP){if(p.dead>0)continue;const R=s0*1.12,c0=MANT>.3?MPAL[((p.seed%8)+8)%8]:spCol(p.type),cr=inv?'rgb(18,26,34)':c0;
+  sc.globalAlpha=.25;sc.strokeStyle=cr;sc.lineWidth=1;sc.beginPath();sc.arc(p.x,p.y,R,0,Math.PI*2);sc.stroke();
+  for(const L of Ls){const a=L.step/32*Math.PI*2-Math.PI/2,a2=a+Math.max(.06,(L.len||0)/32*Math.PI*2);sc.globalAlpha=clamp(L.vel,.15,1);sc.lineWidth=3.5;sc.lineCap='round';sc.beginPath();sc.arc(p.x,p.y,R,a,a2);sc.stroke()}
+  const ah=ph*Math.PI*2-Math.PI/2;sc.globalAlpha=.9;sc.fillStyle=cr;sc.beginPath();sc.arc(p.x+Math.cos(ah)*R,p.y+Math.sin(ah)*R,2.6,0,Math.PI*2);sc.fill()}}
  sc.globalCompositeOperation='source-over';keyMarks(t,s0,beat,A);sc.globalAlpha=1}
 function keyMarks(t,s0,beat,A){const N=nushiPt();if(!N)return;const inv=V.sInv>.5,R=N.R*.55;sc.globalCompositeOperation=inv?'source-over':'lighter';
  /* ヌシ（カギ）：金色の輪が拍で脈打つ */const k=Math.max(A,.5);sc.globalAlpha=clamp(k*(.55+.45*beat),0,1);sc.strokeStyle=inv?mixHex(V.keyC,'#000000',.35):V.keyC;sc.lineWidth=2+2.5*beat;sc.beginPath();sc.arc(N.x,N.y,R*(1+.12*beat),0,Math.PI*2);sc.stroke();
@@ -682,7 +704,7 @@ function shellTap(P){const C=shC(),dx=P.x-C.x,dy=P.y-C.y,e=Math.hypot(dx/(C.r*sq
 /* 触った所に生き物がいたら鳴らす（パッドより先に見る） */
 function hitCre(x,y,s0){let best=null,bd=1e9;const R0=Math.max(36,s0*1.5);for(const s of SC){const d=Math.hypot(s.x-x,s.y-y);if(d<R0*1.3&&d<bd){bd=d;best={sc:s}}}for(const p of PR){if(p.dead>0)continue;const d=Math.hypot(p.x-x,p.y-y);if(d<R0&&d<bd){bd=d;best={p}}}return best}
 document.addEventListener('pointerdown',e=>{auInit();if(e.target!==cv)return;if(WD.phase!=='shell'&&WD.phase!=='out')return;e.stopPropagation();const P=toScene(e.clientX,e.clientY),s0=SW*lerp(.03,.12,V.size),h=hitCre(P.x,P.y,s0),N0=WD.phase==='out'?nushiPt():null;if(N0&&(Math.hypot(P.x-N0.x,P.y-N0.y)<N0.R*.6||(!h&&hitNushi(P.x,P.y)))){keyTap();return}if(!h){if(WD.phase==='shell'&&shellTap(P))return;if(WD.phase==='shell'&&WD.pr)WD.pr.look=2.5;tapWater(P);return}
- if(h.sc){const s=h.sc;s.fl=1;setSense(SE.target===s.k?0:s.k);AU.rings.push({p:s,k:0,col:SE_COL[s.k],big:1})}else{const p=h.p;auTouch(p,p.type,p.y);p.ang+=(Math.random()-.5)*2;p.kick=1}},{capture:true});
+ if(h.sc){const s=h.sc;s.fl=1;setSense(SE.target===s.k?0:s.k);AU.rings.push({p:s,k:0,col:SE_COL[s.k],big:1})}else{const p=h.p;playStart(e.pointerId,p,P)}},{capture:true});
 
 /* ---------- 1コマ描く ---------- */
 function render(t,dt){makeDot();MANT=SE.mode===3?SE.mix*V.seMantis:0;const FR=FRAMES||[DEFS];const live=WD.phase==='shell'||WD.phase==='out';if(dt>0&&!live)titleStep(dt);lookStep(dt);SHA=WD.phase==='shell'?1:WD.phase==='morph'?TI.memb:0;const meA=WD.phase==='title'?0:WD.phase==='morph'?TI.meA:1;if(!live){const C0=shC();ME.x=C0.x;ME.y=C0.y;ME.vx=ME.vy=ME.sp=0;ME.fvx=ME.fvy=0;CR.kvx=CR.kvy=0}const sf=(dt>0&&live)?stepMe(dt):Math.min(1.5,SIG.speed);const s0b=SW*lerp(.03,.12,V.size),s0=s0b*Math.max(.3,1+(TG.size||0)*.4);if(dt>0){worldStep(dt,s0b);stepPrey(dt*(1-LOOK.d*V.dSlow*.5),s0b);eatCheck(s0);if(WD.phase==='shell'||WD.phase==='out')stepSC(dt*(1-LOOK.d*V.dSlow*.5),s0b);seStep(dt)}const bob=V.bob*SH*.02*Math.sin(t*1.6)*(1-Math.min(1,sf));const H={x:ME.x,y:ME.y+bob,ang:ME.ang+(TG.rot||0)*.6,s:s0,sx:s0,sy:s0,t};const S=creature(t,sf);H.S=S;const boilT=V.boil<.03?0:Math.floor(t*lerp(2,24,V.boil));
