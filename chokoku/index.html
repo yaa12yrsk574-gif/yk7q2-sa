@@ -57,6 +57,30 @@ input[type=range]{width:100%;accent-color:var(--acc);height:28px}
   <div class="shelf" id="shelf"></div>
 </div>
 
+<style>
+#tools{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:6px;padding:6px;border-radius:32px;background:var(--panel);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 4px 18px rgba(0,0,0,.35)}
+#tools button{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;position:relative}
+#tools button.on{background:var(--acc)}
+#tools button.on svg{stroke:#222}
+#penDot{position:absolute;right:6px;bottom:6px;width:10px;height:10px;border-radius:50%;border:1.5px solid #fff}
+#penPop{left:50%;transform:translateX(-50%);width:264px}
+#penPop canvas{display:block;width:100%;border-radius:8px;touch-action:none}
+#hue{margin-top:8px;height:20px}
+.recent{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin:10px 0 4px}
+.recent button{aspect-ratio:1;border-radius:50%;border:1.5px solid rgba(255,255,255,.35)}
+</style>
+<div id="tools">
+  <button id="tKnife" class="on" aria-label="ナイフ"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#eef0f2" stroke-width="2" stroke-linejoin="round"><path d="M4 20 L15 9 L19 5 L20 8 L9 19 Z"/><path d="M4 20 L7 17"/></svg></button>
+  <button id="tPen" aria-label="下書きペン"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#eef0f2" stroke-width="2" stroke-linejoin="round"><path d="M4 20 L5 15 L16 4 L20 8 L9 19 Z"/><path d="M14 6 L18 10"/></svg><span id="penDot"></span></button>
+  <button id="tUndo" aria-label="下書きを1つ戻す" style="display:none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#eef0f2" stroke-width="2" stroke-linecap="round"><path d="M9 7 L4 12 L9 17"/><path d="M4 12 H14 a6 6 0 0 1 0 12 H12" transform="translate(0 -6)"/></svg></button>
+</div>
+<div class="pop" id="penPop">
+  <canvas id="sv" width="480" height="240"></canvas>
+  <canvas id="hue" width="480" height="40"></canvas>
+  <div class="recent" id="recent"></div>
+  <label class="row"><span>太さ</span><input id="penW" type="range" min="0.002" max="0.03" step="0.001"><b id="penWv"></b></label>
+</div>
+
 <button class="fab" id="gearBtn" aria-label="調整"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#eef0f2" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button>
 <div class="pop" id="settings">
   <div id="sliders"></div>
@@ -74,7 +98,7 @@ const MATS = [
 ];
 const lsGet = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
-const S = Object.assign({ depth: 1, grain: 0.5, chip: 0.5, melt: 0.3, res: 96 }, lsGet('chokoku_set') || {});
+const S = Object.assign({ depth: 1, grain: 0.5, chip: 0.5, melt: 0.3, res: 96, penC: '#3a2a1e', penHSV: [25, 0.48, 0.23], penW: 0.008, recent: ['#3a2a1e', '#1f4fa8', '#c0392b', '#ffffff'] }, lsGet('chokoku_set') || {});
 
 /* ---------- three ---------- */
 const gl = $('#gl'), ov = $('#ov'), oc = ov.getContext('2d');
@@ -235,6 +259,15 @@ function march(o, d) {
 
 /* ---------- slits ---------- */
 function inSlit(sl, x, y, z) {
+  if (sl.kind === 2) {
+    const rx = x - sl.M[0], ry = y - sl.M[1], rz = z - sl.M[2];
+    const s = rx * sl.u[0] + ry * sl.u[1] + rz * sl.u[2];
+    if (s < sl.s0 - h || s > sl.s1 + h) return false;
+    const k = Math.max(0, Math.min(47, Math.round((s - sl.e0) / (sl.e1 - sl.e0) * 47)));
+    const e = sl.ae[k];
+    if (!isFinite(e)) return false;
+    return rx * sl.dn[0] + ry * sl.dn[1] + rz * sl.dn[2] <= e + sl.L * sl.jag[k];
+  }
   const e = sl.pv;
   const w = e[3] * x + e[7] * y + e[11] * z + e[15];
   if (w <= 0) return false;
@@ -245,11 +278,12 @@ function inSlit(sl, x, y, z) {
   const k = Math.max(0, Math.min(47, Math.round(t * 47)));
   return Math.hypot(x - sl.C[0], y - sl.C[1], z - sl.C[2]) <= sl.ent[k] + sl.L * sl.jag[k];
 }
-function markSlit(sl) {
+function markSlit(sl, rec) {
   if (!bb) return;
   const [nx, ny, nz] = sl.n, d = sl.d, id = sl.id;
   const x0 = Math.max(0, bb[0] - 1), x1 = Math.min(NX - 2, bb[1] + 1), y0 = Math.max(0, bb[2] - 1), y1 = Math.min(NY - 2, bb[3] + 1), z0 = Math.max(0, bb[4] - 1), z1 = Math.min(NZ - 2, bb[5] + 1);
   const lim = h * 1.75;
+  const set = (A, i) => { if (rec) rec.push(A, i, A[i]); A[i] = id; };
   for (let z = z0; z <= z1; z++) { const Z = pz(z);
     for (let y = y0; y <= y1; y++) { const Y = py(y); let i = x0 + y * SY + z * SZ;
       for (let x = x0; x <= x1; x++, i++) {
@@ -257,11 +291,11 @@ function markSlit(sl) {
         if (s0 > lim || s0 < -lim) continue;
         const n0 = s0 <= 0;
         let s1 = s0 + nx * h;
-        if (n0 !== (s1 <= 0)) { const t = s0 / (s0 - s1); if (inSlit(sl, X + t * h, Y, Z)) BX[i] = id; }
+        if (n0 !== (s1 <= 0)) { const t = s0 / (s0 - s1); if (inSlit(sl, X + t * h, Y, Z)) set(BX, i); }
         s1 = s0 + ny * h;
-        if (n0 !== (s1 <= 0)) { const t = s0 / (s0 - s1); if (inSlit(sl, X, Y + t * h, Z)) BY[i] = id; }
+        if (n0 !== (s1 <= 0)) { const t = s0 / (s0 - s1); if (inSlit(sl, X, Y + t * h, Z)) set(BY, i); }
         s1 = s0 + nz * h;
-        if (n0 !== (s1 <= 0)) { const t = s0 / (s0 - s1); if (inSlit(sl, X, Y, Z + t * h)) BZ[i] = id; }
+        if (n0 !== (s1 <= 0)) { const t = s0 / (s0 - s1); if (inSlit(sl, X, Y, Z + t * h)) set(BZ, i); }
       }
     }
   }
@@ -276,8 +310,8 @@ const plDist = (i, sl) => { const x = i % NX, y = ((i / NX) | 0) % NY, z = (i / 
 const NB = () => [1, -1, SY, -SY, SZ, -SZ];
 
 /* ---------- separation (what falls) ---------- */
-function separate(silent) {
-  if (!bb) return { removed: 0, cand: [] };
+function label() {
+  if (!bb) return null;
   const x0 = Math.max(0, bb[0] - 1), x1 = Math.min(NX - 1, bb[1] + 1), y0 = Math.max(0, bb[2] - 1), y1 = Math.min(NY - 1, bb[3] + 1), z0 = Math.max(0, bb[4] - 1), z1 = Math.min(NZ - 1, bb[5] + 1);
   for (let z = z0; z <= z1; z++) for (let y = y0; y <= y1; y++) LAB.fill(0, x0 + y * SY + z * SZ, x1 + 1 + y * SY + z * SZ);
   const comps = [];
@@ -302,7 +336,7 @@ function separate(silent) {
       comps.push({ L, size: tail, base });
     }
   }
-  if (comps.length <= 1) return { removed: 0, cand: [] };
+  if (comps.length <= 1) return null;
   let keep = null;
   for (const c of comps) if (c.base && (!keep || c.size > keep.size)) keep = c;
   if (!keep) for (const c of comps) if (!keep || c.size > keep.size) keep = c;
@@ -313,16 +347,20 @@ function separate(silent) {
     let i = bb[0] + y * SY + z * SZ;
     for (let x = bb[0]; x <= bb[1]; x++, i++) { const l = LAB[i]; if (l && l !== K) lists.get(l).push(i); }
   }
-  // kept center (for push direction)
-  let kc = [0, 0];
-  { const sx = (bb[0] + bb[1]) / 2, sz = (bb[4] + bb[5]) / 2; kc = [px(sx), pz(sz)]; }
-  let removed = 0, big = 0;
+  return { K, lists };
+}
+function separate(silent) {
+  const R0 = label();
+  if (!R0) return { removed: 0, cand: [] };
+  const { K, lists } = R0;
+  const kc = [px((bb[0] + bb[1]) / 2), pz((bb[4] + bb[5]) / 2)];
+  const sk = splitStrokes(lists);
+  let removed = 0;
   for (const [l, pts] of lists) {
     removed += pts.length;
-    if (!silent && pts.length >= 12) { spawnChunk(l, pts, kc); big = Math.max(big, pts.length); }
+    if (!silent && pts.length >= 12) spawnChunk(l, pts, kc, sk.get(l));
     else dustAt(pts[0], 6);
   }
-  // field update
   const EPS = h * 1e-3, far = 2 * h, nb = NB(), cand = [];
   for (const pts of lists.values()) for (const q of pts) F[q] = far;
   for (const pts of lists.values()) for (const q of pts) for (const o of nb) {
@@ -336,7 +374,35 @@ function separate(silent) {
     cand.push(j);
   }
   computeBB();
-  return { removed, cand, big };
+  return { removed, cand };
+}
+function strokeLab(P, Nn, i) {
+  const gx = Math.round((P[i * 3] - Nn[i * 3] * h * 0.9 - OX) / h), gy = Math.round((P[i * 3 + 1] - Nn[i * 3 + 1] * h * 0.9 - OY) / h), gz = Math.round((P[i * 3 + 2] - Nn[i * 3 + 2] * h * 0.9 - OZ) / h);
+  if (gx < 0 || gy < 0 || gz < 0 || gx >= NX || gy >= NY || gz >= NZ) return 0;
+  return LAB[gx + gy * SY + gz * SZ];
+}
+function splitStrokes(lists) {
+  const out = new Map();
+  if (!strokes.length) return out;
+  const keep = [];
+  for (const st of strokes) {
+    let run = null, runL = -2;
+    const flush = () => {
+      if (run && run.pts.length >= 6) { if (runL === -1) keep.push(run); else { if (!out.has(runL)) out.set(runL, []); out.get(runL).push(run); } }
+      run = null;
+    };
+    const n = st.pts.length / 3;
+    for (let i = 0; i < n; i++) {
+      const l = strokeLab(st.pts, st.nrm, i), L2 = lists.has(l) ? l : -1;
+      if (!run || L2 !== runL) { flush(); run = { c: st.c, pts: [], nrm: [], wd: [] }; runL = L2; }
+      run.pts.push(st.pts[i * 3], st.pts[i * 3 + 1], st.pts[i * 3 + 2]); run.nrm.push(st.nrm[i * 3], st.nrm[i * 3 + 1], st.nrm[i * 3 + 2]); run.wd.push(st.wd[i]);
+    }
+    flush();
+    disposeStroke(st);
+  }
+  strokes.length = 0;
+  for (const r of keep) { strokes.push(r); showStroke(r); }
+  return out;
 }
 
 /* ---------- surface nets ---------- */
@@ -463,7 +529,7 @@ function remesh() {
 
 /* ---------- falling chunks + dust ---------- */
 const chunks = [];
-function spawnChunk(l, pts, kc) {
+function buildChunkGeo(l, pts) {
   let mx = 1e9, Mx = -1, my = 1e9, My = -1, mz = 1e9, Mz = -1, sx = 0, sy = 0, sz = 0;
   for (const q of pts) {
     const x = q % NX, y = ((q / NX) | 0) % NY, z = (q / SZ) | 0;
@@ -490,14 +556,21 @@ function spawnChunk(l, pts, kc) {
     lf[b] = Math.min(lf[b], Math.max(plDist(j, sl), EPS));
   }
   const geo = surfaceNets(lf, lx, ly, lz, [0, lx - 1, 0, ly - 1, 0, lz - 1], px(mx), py(my), pz(mz), h, (i, ax, t) => slitN((i % lx + mx) + ((((i / lx) | 0) % ly) + my) * SY + (((i / (lx * ly)) | 0) + mz) * SZ, ax, t));
-  if (!geo || !geo.index || geo.index.count === 0) return;
-  const n = pts.length, com = new THREE.Vector3(px(sx / n), py(sy / n), pz(sz / n));
-  geo.translate(-com.x, -com.y, -com.z);
+  if (!geo || !geo.index || geo.index.count === 0) return null;
+  const n = pts.length;
   geo.computeVertexNormals();
   geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 3).fill(1), 3));
+  return { geo, com: new THREE.Vector3(px(sx / n), py(sy / n), pz(sz / n)), n };
+}
+function spawnChunk(l, pts, kc, sks) {
+  const r = buildChunkGeo(l, pts);
+  if (!r) return;
+  const { geo, com, n } = r;
+  geo.translate(-com.x, -com.y, -com.z);
   geo.computeBoundingSphere();
   const m = new THREE.Mesh(geo, makeMat(mat, com));
   m.castShadow = true; m.position.copy(com);
+  if (sks) for (const st of sks) { const sm = strokeMesh(st, com); if (sm) m.add(sm); }
   scene.add(m);
   let ax = com.x - kc[0], az = com.z - kc[1], al = Math.hypot(ax, az) || 1;
   if (al < 1e-3) { const a = Math.random() * 6.28; ax = Math.cos(a); az = Math.sin(a); al = 1; }
@@ -563,66 +636,165 @@ const SND = {
   chip() { nz(0.035, 'highpass', 3500, 3000, 1, 0.16); },
 };
 
-/* ---------- cutting ---------- */
+/* ---------- cutting: line -> handle ---------- */
 const flashes = [];
-let lastBusy = 0;
-function rayAt(sx, sy, W, H) { return new THREE.Vector3(sx / W * 2 - 1, -(sy / H) * 2 + 1, 0.5).unproject(cam).sub(cam.position).normalize(); }
-function buildSlit(p0, p1) {
-  const W = innerWidth, H = innerHeight;
-  cam.updateMatrixWorld();
-  const pv = new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).elements.slice();
-  const C = cam.position.clone();
-  const ent = new Float32Array(48);
-  let any = false;
-  for (let k = 0; k < 48; k++) {
-    const t = k / 47, d = rayAt(p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t, W, H);
-    ent[k] = march(C, d); if (isFinite(ent[k])) any = true;
-  }
-  if (!any) return null;
-  for (let k = 0; k < 48; k++) if (!isFinite(ent[k])) {
-    let best = Infinity, bd = 99;
-    for (let j = 0; j < 48; j++) if (isFinite(ent[j]) && Math.abs(j - k) < bd) { bd = Math.abs(j - k); best = ent[j]; }
-    ent[k] = best;
-  }
-  const d0 = rayAt(p0[0], p0[1], W, H), d1 = rayAt(p1[0], p1[1], W, H);
-  const n = d0.clone().cross(d1).normalize();
-  const len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
-  let hits = [...ent].sort((a, b) => a - b), mid = hits[24];
-  const wpp = 2 * mid * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) / H;
-  let L = len * wpp * S.depth;
-  let anchor = C.clone();
-  if (mat === 'wood' && S.grain > 0) {
-    const dm = rayAt((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, W, H);
-    anchor = C.clone().addScaledVector(dm, ent[24]);
-    n.y *= 1 - 0.65 * S.grain; n.normalize();
-    if (Math.abs(n.y) < 0.3) L *= 1 + 0.6 * S.grain;
-  }
-  const jag = new Float32Array(48).fill(1);
-  if (mat === 'stone' && S.chip > 0) {
-    const a = Math.random() * 6, b = Math.random() * 6;
-    for (let k = 0; k < 48; k++) jag[k] = 1 + S.chip * 0.3 * (Math.sin(k * 0.55 + a) * 0.6 + Math.sin(k * 1.7 + b) * 0.4);
-  }
-  return { id: slits.length + 1, n: [n.x, n.y, n.z], d: n.dot(anchor), C: [C.x, C.y, C.z], pv, W, H, p0: [...p0], u: [(p1[0] - p0[0]) / len, (p1[1] - p0[1]) / len], len, ent, L, jag };
+function rayAt(sx, sy) { return new THREE.Vector3(sx / innerWidth * 2 - 1, -(sy / innerHeight) * 2 + 1, 0.5).unproject(cam).sub(cam.position).normalize(); }
+function hitAt(sx, sy) { cam.updateMatrixWorld(); const d = rayAt(sx, sy), t = march(cam.position, d); return isFinite(t) ? cam.position.clone().addScaledVector(d, t) : null; }
+function gradAt(p) {
+  const e = h;
+  const g = new THREE.Vector3(sample(p.x + e, p.y, p.z) - sample(p.x - e, p.y, p.z), sample(p.x, p.y + e, p.z) - sample(p.x, p.y - e, p.z), sample(p.x, p.y, p.z + e) - sample(p.x, p.y, p.z - e));
+  return g.lengthSq() > 0 ? g.normalize() : new THREE.Vector3(0, 0, 1);
 }
-function performCut(p0, p1) {
-  audio();
-  const len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
-  SND.swish(len);
-  flashes.push({ p0, p1, t: 0 });
-  if (!bb || slits.length >= 65000) return;
-  const sl = buildSlit(p0, p1);
+let pend = null, blade = null, prevDirty = false, prevT = 0, prevMeshes = [];
+const bladeMat = new THREE.MeshBasicMaterial({ color: 0xff5a4a, transparent: true, opacity: 0.32, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
+const prevMat = new THREE.MeshBasicMaterial({ color: 0xff4a3a, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 });
+function makePending(p0, p1) {
+  cam.updateMatrixWorld();
+  const C = cam.position.clone(), hits = [];
+  for (let k = 0; k < 48; k++) {
+    const t = k / 47, d = rayAt(p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t), dist = march(C, d);
+    hits.push(isFinite(dist) ? C.clone().addScaledVector(d, dist) : null);
+  }
+  const idx = []; hits.forEach((v, i) => { if (v) idx.push(i); });
+  if (idx.length < 2) return null;
+  const A = hits[idx[0]], B = hits[idx[idx.length - 1]];
+  if (A.distanceTo(B) < h * 2) return null;
+  const M = hits[idx[idx.length >> 1]].clone();
+  const nrm = gradAt(M);
+  const onT = q => { const d = rayAt(q[0], q[1]), dd = d.dot(nrm); if (Math.abs(dd) < 0.05) return null; return C.clone().addScaledVector(d, M.clone().sub(C).dot(nrm) / dd); };
+  const T0 = onT(p0), T1 = onT(p1);
+  const u = T0 && T1 ? T1.sub(T0) : B.clone().sub(A);
+  u.addScaledVector(nrm, -u.dot(nrm));
+  if (u.lengthSq() < 1e-10) return null;
+  u.normalize();
+  const D0 = nrm.clone().negate();
+  const w = new THREE.Vector3().crossVectors(u, D0).normalize();
+  let s0 = Infinity, s1 = -Infinity;
+  for (const i of idx) { const v = hits[i].clone().sub(M).dot(u); if (v < s0) s0 = v; if (v > s1) s1 = v; }
+  s0 -= 2 * h; s1 += 2 * h;
+  // a line that starts or ends close to the block's edge counts as running off the edge
+  const ll = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), ex = [(p1[0] - p0[0]) / ll * 30, (p1[1] - p0[1]) / ll * 30];
+  if (!hits[0] || !isFinite(march(C, rayAt(p0[0] - ex[0], p0[1] - ex[1])))) s0 -= 3;
+  if (!hits[47] || !isFinite(march(C, rayAt(p1[0] + ex[0], p1[1] + ex[1])))) s1 += 3;
+  return { A, B, M, u, D0, w, s0, s1, hs: null, sl: null, r1: Math.random() * 6, r2: Math.random() * 6 };
+}
+function slitFrom(pd) {
+  if (!pd.hs) return null;
+  const M = pd.M, u = pd.u, Ms = toScreen(M.x, M.y, M.z);
+  const hx = pd.hs[0] - Ms[0], hy = pd.hs[1] - Ms[1], hl = Math.hypot(hx, hy);
+  if (hl < 12) return null;
+  const pr = v => { const q = toScreen(M.x + v.x * 0.1, M.y + v.y * 0.1, M.z + v.z * 0.1); return [(q[0] - Ms[0]) / 0.1, (q[1] - Ms[1]) / 0.1]; };
+  const sd = pr(pd.D0), sw = pr(pd.w);
+  const ns = Math.hypot(sd[0], sd[1]), nw = Math.hypot(sw[0], sw[1]) || 1, det = sd[0] * sw[1] - sd[1] * sw[0];
+  let a, b;
+  if (ns > 0.3 * nw && Math.abs(det) > 0.3 * ns * nw) { a = (hx * sw[1] - hy * sw[0]) / det; b = (sd[0] * hy - sd[1] * hx) / det; }
+  else { const tot = hl / nw; b = (hx * sw[0] + hy * sw[1]) / (nw * nw); a = Math.sqrt(Math.max(tot * tot - b * b, 0.0625 * tot * tot)); }
+  if (a < Math.abs(b) * 0.27) a = Math.abs(b) * 0.27;
+  const dn = pd.D0.clone().multiplyScalar(a).addScaledVector(pd.w, b);
+  let L = dn.length() * S.depth;
+  dn.normalize();
+  let lo = Infinity, hi = -Infinity;
+  for (let c = 0; c < 8; c++) { const v = (px(bb[c & 1 ? 1 : 0] + (c & 1 ? 1 : -1)) - M.x) * u.x + (py(bb[c & 2 ? 3 : 2] + (c & 2 ? 1 : -1)) - M.y) * u.y + (pz(bb[c & 4 ? 5 : 4] + (c & 4 ? 1 : -1)) - M.z) * u.z; lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  const e0 = Math.max(pd.s0, lo), e1 = Math.min(pd.s1, hi), ae = new Float32Array(48);
+  if (e1 <= e0) return null;
+  for (let k = 0; k < 48; k++) {
+    const P = M.clone().addScaledVector(u, e0 + (e1 - e0) * k / 47).addScaledVector(dn, -3), t = march(P, dn);
+    ae[k] = isFinite(t) ? t - 3 : Infinity;
+  }
+  if (mat === 'wood' && S.grain > 0) {
+    // the blade gets pulled toward the grain (vertical), and runs deeper along it
+    const gy = dn.y >= 0 ? 1 : -1, side = new THREE.Vector3().crossVectors(u, dn);
+    const pull = new THREE.Vector3(0, gy, 0); pull.addScaledVector(u, -pull.dot(u));
+    if (pull.lengthSq() > 1e-6) { pull.normalize(); dn.lerp(pull, 0.35 * S.grain * (1 - Math.abs(dn.y))).normalize(); }
+    if (Math.abs(dn.y) > 0.7) L *= 1 + 0.6 * S.grain;
+  }
+  const N = new THREE.Vector3().crossVectors(u, dn).normalize();
+  const jag = new Float32Array(48).fill(1);
+  if (mat === 'stone' && S.chip > 0) for (let k = 0; k < 48; k++) jag[k] = 1 + S.chip * 0.3 * (Math.sin(k * 0.55 + pd.r1) * 0.6 + Math.sin(k * 1.7 + pd.r2) * 0.4);
+  return { kind: 2, id: slits.length + 1, n: [N.x, N.y, N.z], d: N.dot(M), M: [M.x, M.y, M.z], u: [u.x, u.y, u.z], dn: [dn.x, dn.y, dn.z], s0: pd.s0, s1: pd.s1, e0, e1, ae, L, jag };
+}
+function updateBlade(sl) {
+  if (blade) { scene.remove(blade); blade.geometry.dispose(); blade = null; }
   if (!sl) return;
-  slits.push(sl);
-  markSlit(sl);
+  const pos = [];
+  const pt = (k, ex) => { const s = sl.e0 + (sl.e1 - sl.e0) * k / 47, e = sl.ae[k] + ex; return [sl.M[0] + sl.u[0] * s + sl.dn[0] * e, sl.M[1] + sl.u[1] * s + sl.dn[1] * e, sl.M[2] + sl.u[2] * s + sl.dn[2] * e]; };
+  for (let k = 0; k < 47; k++) {
+    if (!isFinite(sl.ae[k]) || !isFinite(sl.ae[k + 1])) continue;
+    const a0 = pt(k, 0), a1 = pt(k + 1, 0), b0 = pt(k, sl.L * sl.jag[k]), b1 = pt(k + 1, sl.L * sl.jag[k + 1]);
+    pos.push(...a0, ...a1, ...b1, ...a0, ...b1, ...b0);
+  }
+  if (!pos.length) return;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  blade = new THREE.Mesh(geo, bladeMat); blade.renderOrder = 10; scene.add(blade);
+}
+function clearPreview() { for (const m of prevMeshes) { scene.remove(m); m.geometry.dispose(); } prevMeshes = []; }
+function runPreview() {
+  clearPreview();
+  const sl = pend && pend.sl;
+  if (!sl || !bb) return;
+  const rec = [];
+  sl.id = slits.length + 1; slits.push(sl); markSlit(sl, rec);
+  const R0 = label();
+  if (R0) for (const [l, pts] of R0.lists) {
+    if (pts.length < 12) continue;
+    const r = buildChunkGeo(l, pts);
+    if (r) { const m = new THREE.Mesh(r.geo, prevMat); m.renderOrder = 5; scene.add(m); prevMeshes.push(m); }
+  }
+  for (let i = rec.length - 3; i >= 0; i -= 3) rec[i][rec[i + 1]] = rec[i + 2];
+  slits.pop();
+}
+function refreshPend() { pend.sl = slitFrom(pend); updateBlade(pend.sl); prevDirty = true; if (!pend.sl) clearPreview(); }
+function endPending() { pend = null; updateBlade(null); clearPreview(); prevDirty = false; }
+function commitCut(sl) {
+  audio();
+  if (!bb || slits.length >= 65000) return;
+  sl.id = slits.length + 1; slits.push(sl); markSlit(sl);
   cuts++;
   SND.cut();
   const res = separate(false);
-  if (res.removed) {
-    if (mat === 'stone' && S.chip > 0 && res.cand.length) chipStone(res.cand);
-    if (mat === 'stone') separate(true);
-  }
+  if (res.removed && mat === 'stone') { if (S.chip > 0 && res.cand.length) chipStone(res.cand); separate(true); }
   remesh();
   saveSoon();
+}
+
+/* ---------- sketch pen (lines stick to the surface) ---------- */
+const strokes = [];
+let curStroke = null, strokeDirty = false;
+function strokeMesh(st, off) {
+  const P = st.pts, Nn = st.nrm, Wd = st.wd, n = P.length / 3;
+  if (n < 2) return null;
+  const ox = off ? off.x : 0, oy = off ? off.y : 0, oz = off ? off.z : 0;
+  const pos = new Float32Array(n * 6), idx = [];
+  for (let i = 0; i < n; i++) {
+    const i0 = Math.max(0, i - 1), i1 = Math.min(n - 1, i + 1);
+    const dx = P[i1 * 3] - P[i0 * 3], dy = P[i1 * 3 + 1] - P[i0 * 3 + 1], dz = P[i1 * 3 + 2] - P[i0 * 3 + 2];
+    const nx = Nn[i * 3], ny = Nn[i * 3 + 1], nz = Nn[i * 3 + 2];
+    let sx = ny * dz - nz * dy, sy = nz * dx - nx * dz, sz = nx * dy - ny * dx;
+    const k = Wd[i] / 2 / (Math.hypot(sx, sy, sz) || 1); sx *= k; sy *= k; sz *= k;
+    const bx = P[i * 3] + nx * 0.0025 - ox, by = P[i * 3 + 1] + ny * 0.0025 - oy, bz = P[i * 3 + 2] + nz * 0.0025 - oz;
+    pos.set([bx + sx, by + sy, bz + sz, bx - sx, by - sy, bz - sz], i * 6);
+    if (i < n - 1) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setIndex(idx);
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: st.c, side: THREE.DoubleSide, transparent: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }));
+  m.renderOrder = 3;
+  return m;
+}
+function disposeStroke(st) { if (st.mesh) { scene.remove(st.mesh); st.mesh.geometry.dispose(); st.mesh.material.dispose(); st.mesh = null; } }
+function showStroke(st) { disposeStroke(st); st.mesh = strokeMesh(st); if (st.mesh) scene.add(st.mesh); }
+function clearStrokes() { for (const st of strokes) disposeStroke(st); strokes.length = 0; curStroke = null; }
+function penPoint(sx, sy, pr) {
+  const p = hitAt(sx, sy);
+  if (!p) { curStroke = null; return; }
+  if (!curStroke) { curStroke = { c: S.penC, pts: [], nrm: [], wd: [] }; strokes.push(curStroke); }
+  const P = curStroke.pts, n = P.length / 3;
+  if (n && Math.hypot(p.x - P[n * 3 - 3], p.y - P[n * 3 - 2], p.z - P[n * 3 - 1]) < 0.0035) return;
+  const g = gradAt(p);
+  P.push(p.x, p.y, p.z); curStroke.nrm.push(g.x, g.y, g.z);
+  curStroke.wd.push(S.penW * (pr >= 0 ? 0.35 + pr * 1.3 : 1));
+  strokeDirty = true;
 }
 function chipStone(cand) {
   const edge = cand.filter(j => NB().some(o => F[j + o] >= 0 && LAB[j + o] === 0));
@@ -701,14 +873,16 @@ function serialize() {
       if (BZ[i] && (a || F[i + SZ] < 0)) { bi.push(i * 3 + 2); bv.push(BZ[i]); }
     }
   }
-  return { id: workId, v: 1, mat, res: S.res, resNow: NY - 8, q, bi: new Int32Array(bi), bv: new Uint16Array(bv), slits: slits.map(s => ({ ...s, ent: Array.from(s.ent), jag: Array.from(s.jag) })), cuts, created, updated: Date.now(), thumb: thumb(), orb: { th: orb.th, ph: orb.ph } };
+  return { id: workId, v: 1, mat, res: S.res, resNow: NY - 8, q, bi: new Int32Array(bi), bv: new Uint16Array(bv), slits: slits.map(s => ({ ...s, ent: s.ent ? Array.from(s.ent) : undefined, ae: s.ae ? Array.from(s.ae) : undefined, jag: Array.from(s.jag) })), strokes: strokes.map(t => ({ c: t.c, pts: t.pts.slice(), nrm: t.nrm.slice(), wd: t.wd.slice() })), cuts, created, updated: Date.now(), thumb: thumb(), orb: { th: orb.th, ph: orb.ph } };
 }
 function restore(w) {
   initGrid(w.resNow);
   const k = h / 20;
   for (let i = 0; i < NN; i++) F[i] = w.q[i] * k;
   for (let n = 0; n < w.bi.length; n++) { const e = w.bi[n], i = (e / 3) | 0, a = e % 3; (a === 0 ? BX : a === 1 ? BY : BZ)[i] = w.bv[n]; }
-  slits = w.slits.map(s => ({ ...s, ent: Float32Array.from(s.ent), jag: Float32Array.from(s.jag) }));
+  slits = w.slits.map(s => ({ ...s, ent: s.ent ? Float32Array.from(s.ent) : undefined, ae: s.ae ? Float32Array.from(s.ae) : undefined, jag: Float32Array.from(s.jag) }));
+  clearStrokes(); endPending();
+  for (const t of w.strokes || []) { const st = { c: t.c, pts: t.pts, nrm: t.nrm, wd: t.wd }; strokes.push(st); showStroke(st); }
   mat = w.mat; workId = w.id; cuts = w.cuts || 0; created = w.created || Date.now();
   if (w.orb) Object.assign(orb, w.orb);
   bb = null; computeBB(); setMaterial(); dustColor(); remesh();
@@ -723,35 +897,62 @@ async function saveNow() {
 function newBlock(m) {
   initGrid(S.res);
   mat = m; slits = []; cuts = 0; created = Date.now(); workId = 'w' + created.toString(36);
+  clearStrokes(); endPending();
   fillBlock(); bb = null; computeBB();
   setMaterial(); dustColor(); remesh();
   lsSet('chokoku_cur', workId);
 }
 
 /* ---------- input ---------- */
+// phone: 1 finger on the block = tool, off the block = rotate, 2 fingers = rotate + zoom
+// iPad (once a pencil is seen): fingers = rotate/zoom, pencil = tool
 const ptr = new Map();
-let mode = null, cutA = null, cutB = null, two = null, rotated = !!lsGet('chokoku_rot');
+let mode = null, two = null, rotated = !!lsGet('chokoku_rot'), penSeen = false, tool = 'knife', lineA = null, lineB = null;
 gl.addEventListener('contextmenu', e => e.preventDefault());
+function touchList() { return [...ptr.values()].filter(p => p.t === 'touch'); }
+function twoState() { const [a, b] = touchList(); return { mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) }; }
+function cancelGesture() {
+  if (mode === 'line') lineA = null;
+  if (mode === 'pen' && curStroke) { if (curStroke.pts.length < 6) { disposeStroke(curStroke); strokes.splice(strokes.indexOf(curStroke), 1); } curStroke = null; }
+  if (mode === 'handle' && pend) { pend.hs = null; refreshPend(); }
+}
+function handleScreen() { return mode === 'handle' && pend.hs ? pend.hs : toScreen(pend.M.x, pend.M.y, pend.M.z); }
 gl.addEventListener('pointerdown', e => {
   closePops();
-  gl.setPointerCapture(e.pointerId);
-  ptr.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  try { gl.setPointerCapture(e.pointerId); } catch (err) {}
+  ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, t: e.pointerType });
+  if (e.pointerType === 'pen') penSeen = true;
   if (e.pointerType === 'mouse' && e.button !== 0) { mode = 'orbit'; return; }
-  if (ptr.size === 1) { mode = 'cut'; cutA = [e.clientX, e.clientY]; cutB = [...cutA]; }
-  else if (ptr.size === 2) { mode = 'two'; cutA = null; two = twoState(); }
+  if (e.pointerType === 'touch' && touchList().length >= 2) { cancelGesture(); mode = 'two'; two = twoState(); return; }
+  if (e.pointerType === 'touch' && penSeen) { if (!mode) mode = 'orbit'; return; }
+  if (mode) return;
+  const x = e.clientX, y = e.clientY;
+  if (pend && tool === 'knife') {
+    const hs = handleScreen();
+    if (Math.hypot(x - hs[0], y - hs[1]) < 38) { mode = 'handle'; pend.hs = [x, y]; refreshPend(); return; }
+  }
+  if (!hitAt(x, y)) { mode = 'orbit'; return; }
+  audio();
+  if (tool === 'pen') { mode = 'pen'; curStroke = null; penPoint(x, y, e.pointerType === 'pen' ? e.pressure : -1); }
+  else { endPending(); mode = 'line'; lineA = [x, y]; lineB = [x, y]; }
 });
-function twoState() { const [a, b] = [...ptr.values()]; return { mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) }; }
 gl.addEventListener('pointermove', e => {
   const p = ptr.get(e.pointerId); if (!p) return;
   const dx = e.clientX - p.x, dy = e.clientY - p.y;
   p.x = e.clientX; p.y = e.clientY;
-  if (mode === 'cut') cutB = [e.clientX, e.clientY];
-  else if (mode === 'orbit') orbitBy(dx, dy);
-  else if (mode === 'two' && ptr.size >= 2) {
+  if (mode === 'orbit') orbitBy(dx, dy);
+  else if (mode === 'two') {
+    if (p.t !== 'touch' || touchList().length < 2) return;
     const s = twoState();
     orbitBy(s.mx - two.mx, s.my - two.my);
-    if (two.d > 10 && s.d > 10) userZoom = true, orb.dist = THREE.MathUtils.clamp(orb.dist * two.d / s.d, 2.2, 9);
+    if (two.d > 10 && s.d > 10) { userZoom = true; orb.dist = THREE.MathUtils.clamp(orb.dist * two.d / s.d, 2.2, 9); }
     two = s;
+  }
+  else if (mode === 'line') lineB = [e.clientX, e.clientY];
+  else if (mode === 'handle') { pend.hs = [e.clientX, e.clientY]; refreshPend(); }
+  else if (mode === 'pen') {
+    const ev = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+    for (const c of ev.length ? ev : [e]) penPoint(c.clientX, c.clientY, e.pointerType === 'pen' ? c.pressure : -1);
   }
 });
 function orbitBy(dx, dy) {
@@ -761,21 +962,30 @@ function orbitBy(dx, dy) {
 function up(e) {
   if (!ptr.has(e.pointerId)) return;
   ptr.delete(e.pointerId);
-  if (mode === 'cut' && ptr.size === 0 && cutA) {
-    const a = cutA, b = cutB; cutA = null;
-    if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 14) performCut(a, b);
+  if (mode === 'line' && lineA) {
+    const a = lineA, b = lineB; lineA = null;
+    if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 14) { pend = makePending(a, b); if (pend) SND.chip(); }
+    mode = null;
+  } else if (mode === 'handle') {
+    const sl = pend && pend.sl;
+    if (sl) { const A = toScreen(pend.A.x, pend.A.y, pend.A.z), B = toScreen(pend.B.x, pend.B.y, pend.B.z); flashes.push({ p0: A, p1: B, t: 0 }); SND.swish(200); commitCut(sl); }
+    endPending(); mode = null;
+  } else if (mode === 'pen') {
+    if (curStroke) { if (curStroke.pts.length < 6) { disposeStroke(curStroke); strokes.splice(strokes.indexOf(curStroke), 1); } else showStroke(curStroke); }
+    curStroke = null; mode = null; saveSoon();
   }
-  if (ptr.size === 0) { mode = null; saveOrbSoon(); }
+  if (ptr.size === 0) { if (mode === 'orbit' || mode === 'two' || mode === 'wait') saveOrbSoon(); mode = null; }
+  else if (mode === 'two') mode = 'wait';
 }
 gl.addEventListener('pointerup', up);
-gl.addEventListener('pointercancel', e => { cutA = null; up(e); });
+gl.addEventListener('pointercancel', e => { cancelGesture(); up(e); });
 gl.addEventListener('wheel', e => { e.preventDefault(); userZoom = true; orb.dist = THREE.MathUtils.clamp(orb.dist * Math.exp(e.deltaY * 0.001), 2.2, 9); }, { passive: false });
 let orbT = 0;
 function saveOrbSoon() { clearTimeout(orbT); orbT = setTimeout(saveSoon, 1500); }
 
 /* ---------- UI ---------- */
 const sheet = $('#sheet'), settings = $('#settings');
-function closePops() { sheet.classList.remove('on'); settings.classList.remove('on'); }
+function closePops() { sheet.classList.remove('on'); settings.classList.remove('on'); $('#penPop').classList.remove('on'); }
 $('#matBtn').onclick = async () => { const on = !sheet.classList.contains('on'); closePops(); if (on) { await saveNow(); renderShelf(); sheet.classList.add('on'); } };
 $('#gearBtn').onclick = () => { const on = !settings.classList.contains('on'); closePops(); if (on) settings.classList.add('on'); };
 $('#mats').innerHTML = MATS.map(m => `<button data-m="${m.k}"><div class="cube" style="background:${m.sw}"></div><span>${m.name}</span></button>`).join('');
@@ -806,6 +1016,64 @@ for (const s of SL) $('#s_' + s.k).oninput = e => { S[s.k] = +e.target.value; $(
 $('#resRow').insertAdjacentHTML('beforeend', [72, 96, 128].map(r => `<button data-r="${r}" class="${S.res === r ? 'on' : ''}">${r}</button>`).join(''));
 $('#resRow').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.res = +b.dataset.r; lsSet('chokoku_set', S); $('#resRow').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };
 
+/* ---------- tools + pen color ---------- */
+function setTool(t) {
+  tool = t;
+  $('#tKnife').classList.toggle('on', t === 'knife'); $('#tPen').classList.toggle('on', t === 'pen');
+  $('#tUndo').style.display = t === 'pen' ? '' : 'none';
+  if (t === 'pen') endPending();
+}
+$('#tKnife').onclick = () => { closePops(); setTool('knife'); };
+$('#tPen').onclick = () => {
+  if (tool !== 'pen') { closePops(); setTool('pen'); return; }
+  const on = !$('#penPop').classList.contains('on'); closePops();
+  if (on) { $('#penPop').classList.add('on'); drawSV(); drawHue(); renderRecent(); }
+};
+$('#tUndo').onclick = () => { const st = strokes.pop(); if (st) { disposeStroke(st); saveSoon(); } };
+const svC = $('#sv'), hueC = $('#hue');
+function hsv2hex(hh, s2, v) { const f = n => { const k = (n + hh / 60) % 6; return v - v * s2 * Math.max(0, Math.min(k, 4 - k, 1)); }; return '#' + [f(5), f(3), f(1)].map(x => Math.round(x * 255).toString(16).padStart(2, '0')).join(''); }
+function hex2hsv(hx) {
+  const r = parseInt(hx.slice(1, 3), 16) / 255, g = parseInt(hx.slice(3, 5), 16) / 255, b = parseInt(hx.slice(5, 7), 16) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  let hh = 0;
+  if (d) hh = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [(hh * 60 + 360) % 360, mx ? d / mx : 0, mx];
+}
+function drawSV() {
+  const c = svC.getContext('2d'), w = svC.width, hh = svC.height;
+  const g1 = c.createLinearGradient(0, 0, w, 0); g1.addColorStop(0, '#fff'); g1.addColorStop(1, hsv2hex(S.penHSV[0], 1, 1));
+  c.fillStyle = g1; c.fillRect(0, 0, w, hh);
+  const g2 = c.createLinearGradient(0, 0, 0, hh); g2.addColorStop(0, 'rgba(0,0,0,0)'); g2.addColorStop(1, '#000');
+  c.fillStyle = g2; c.fillRect(0, 0, w, hh);
+  c.strokeStyle = S.penHSV[2] > 0.5 ? '#000' : '#fff'; c.lineWidth = 4;
+  c.beginPath(); c.arc(S.penHSV[1] * w, (1 - S.penHSV[2]) * hh, 14, 0, 6.29); c.stroke();
+}
+function drawHue() {
+  const c = hueC.getContext('2d'), w = hueC.width, hh = hueC.height, g = c.createLinearGradient(0, 0, w, 0);
+  for (let i = 0; i <= 6; i++) g.addColorStop(i / 6, hsv2hex(i * 60, 1, 1));
+  c.fillStyle = g; c.fillRect(0, 0, w, hh);
+  c.strokeStyle = '#fff'; c.lineWidth = 4; c.strokeRect(S.penHSV[0] / 360 * w - 5, 2, 10, hh - 4);
+}
+function setPenColor(hx, keep) {
+  S.penC = hx; if (!keep) S.penHSV = hex2hsv(hx);
+  $('#penDot').style.background = hx; lsSet('chokoku_set', S);
+}
+function addRecent() { S.recent = [S.penC, ...S.recent.filter(x => x !== S.penC)].slice(0, 8); lsSet('chokoku_set', S); renderRecent(); }
+function renderRecent() { $('#recent').innerHTML = S.recent.map(c => `<button data-c="${c}" style="background:${c}" aria-label="${c}"></button>`).join(''); }
+$('#recent').onclick = e => { const b = e.target.closest('button'); if (!b) return; setPenColor(b.dataset.c); drawSV(); drawHue(); };
+function picker(el, fn) {
+  let on = false;
+  const go = e => { const r = el.getBoundingClientRect(); fn(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))); };
+  el.addEventListener('pointerdown', e => { on = true; try { el.setPointerCapture(e.pointerId); } catch (err) {} go(e); });
+  el.addEventListener('pointermove', e => { if (on) go(e); });
+  el.addEventListener('pointerup', () => { if (on) { on = false; addRecent(); } });
+}
+picker(svC, (x, y) => { S.penHSV = [S.penHSV[0], x, 1 - y]; setPenColor(hsv2hex(...S.penHSV), true); drawSV(); });
+picker(hueC, x => { S.penHSV = [x * 360, S.penHSV[1], S.penHSV[2]]; setPenColor(hsv2hex(...S.penHSV), true); drawSV(); drawHue(); });
+$('#penW').value = S.penW; $('#penWv').textContent = Math.round(S.penW * 1000);
+$('#penW').oninput = e => { S.penW = +e.target.value; $('#penWv').textContent = Math.round(S.penW * 1000); lsSet('chokoku_set', S); };
+setPenColor(S.penC, true);
+
 /* ---------- overlay ---------- */
 let W = 0, H = 0, DPR = 1, userZoom = false;
 function resize() {
@@ -821,39 +1089,47 @@ function drawOverlay(now, dt) {
   oc.setTransform(DPR, 0, 0, DPR, 0, 0);
   oc.clearRect(0, 0, W, H);
   oc.lineCap = 'round';
-  if (mode === 'cut' && cutA) {
-    oc.strokeStyle = 'rgba(255,255,255,.18)'; oc.lineWidth = 10;
-    oc.beginPath(); oc.moveTo(cutA[0], cutA[1]); oc.lineTo(cutB[0], cutB[1]); oc.stroke();
-    oc.strokeStyle = 'rgba(255,255,255,.95)'; oc.lineWidth = 2;
-    oc.beginPath(); oc.moveTo(cutA[0], cutA[1]); oc.lineTo(cutB[0], cutB[1]); oc.stroke();
+  const seg = (a, b, col, w) => { oc.strokeStyle = col; oc.lineWidth = w; oc.beginPath(); oc.moveTo(a[0], a[1]); oc.lineTo(b[0], b[1]); oc.stroke(); };
+  if (mode === 'line' && lineA) { seg(lineA, lineB, 'rgba(255,255,255,.2)', 10); seg(lineA, lineB, 'rgba(255,255,255,.95)', 2); }
+  if (pend) {
+    const A = toScreen(pend.A.x, pend.A.y, pend.A.z), B = toScreen(pend.B.x, pend.B.y, pend.B.z), Ms = toScreen(pend.M.x, pend.M.y, pend.M.z);
+    seg(A, B, 'rgba(255,255,255,.25)', 8); seg(A, B, 'rgba(255,255,255,.95)', 2.5);
+    const hs = handleScreen();
+    if (mode === 'handle') { oc.setLineDash([5, 6]); seg(Ms, hs, 'rgba(255,120,100,.9)', 2); oc.setLineDash([]); }
+    else { const k = (now / 900) % 1; oc.strokeStyle = `rgba(255,110,90,${0.7 * (1 - k)})`; oc.lineWidth = 2; oc.beginPath(); oc.arc(hs[0], hs[1], 14 + k * 16, 0, 6.29); oc.stroke(); }
+    oc.fillStyle = '#fff'; oc.strokeStyle = '#ff5a4a'; oc.lineWidth = 3;
+    oc.beginPath(); oc.arc(hs[0], hs[1], 12, 0, 6.29); oc.fill(); oc.stroke();
   }
   for (let i = flashes.length - 1; i >= 0; i--) {
     const f = flashes[i]; f.t += dt;
     const k = 1 - f.t / 0.28;
     if (k <= 0) { flashes.splice(i, 1); continue; }
-    oc.strokeStyle = `rgba(255,236,190,${k})`; oc.lineWidth = 1 + 6 * k;
-    oc.beginPath(); oc.moveTo(f.p0[0], f.p0[1]); oc.lineTo(f.p1[0], f.p1[1]); oc.stroke();
+    seg(f.p0, f.p1, `rgba(255,236,190,${k})`, 1 + 6 * k);
   }
-  // hints (no words)
-  if (cuts === 0 && !mode && bb) {
-    const c = toScreen(0, 0.05, 0), top = toScreen(0, BLK.y1, 0), s = Math.abs(c[1] - top[1]) * 1.1;
-    const ph = (now / 2600) % 1, a = Math.min(1, ph * 3) * (1 - Math.max(0, ph - 0.7) / 0.3);
-    const A = [c[0] - s * 0.75, c[1] - s * 0.35], B = [c[0] + s * 0.75, c[1] + s * 0.05];
-    const t = Math.min(1, ph / 0.6), P = [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t];
-    oc.setLineDash([6, 8]); oc.strokeStyle = `rgba(255,255,255,${0.55 * a})`; oc.lineWidth = 2;
-    oc.beginPath(); oc.moveTo(A[0], A[1]); oc.lineTo(P[0], P[1]); oc.stroke(); oc.setLineDash([]);
-    oc.fillStyle = `rgba(255,255,255,${0.5 * a})`; oc.beginPath(); oc.arc(P[0], P[1], 13, 0, 6.29); oc.fill();
+  // hints, no words
+  if (cuts === 0 && !mode && !pend && bb && tool === 'knife') {
+    const c = toScreen(0, 0.05, 0), top = toScreen(0, BLK.y1, 0), s = Math.abs(c[1] - top[1]) * 0.9;
+    const ph = (now / 3200) % 1, al = Math.min(1, ph * 4) * (1 - Math.max(0, ph - 0.85) / 0.15);
+    const A = [c[0] - s * 0.55, c[1] - s * 0.3], B = [c[0] + s * 0.35, c[1] - s * 0.05];
+    const t = Math.min(1, ph / 0.35), P = [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t];
+    oc.setLineDash([6, 8]); seg(A, P, `rgba(255,255,255,${0.6 * al})`, 2); oc.setLineDash([]);
+    if (ph < 0.38) { oc.fillStyle = `rgba(255,255,255,${0.45 * al})`; oc.beginPath(); oc.arc(P[0], P[1], 13, 0, 6.29); oc.fill(); }
+    else {
+      const M = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], q = Math.min(1, (ph - 0.42) / 0.35), Hh = [M[0] + s * 0.25 * q, M[1] + s * 0.3 * q];
+      oc.setLineDash([4, 5]); seg(M, Hh, `rgba(255,120,100,${0.8 * al})`, 2); oc.setLineDash([]);
+      oc.fillStyle = `rgba(255,255,255,${0.8 * al})`; oc.strokeStyle = `rgba(255,90,74,${al})`; oc.lineWidth = 3;
+      oc.beginPath(); oc.arc(Hh[0], Hh[1], 11, 0, 6.29); oc.fill(); oc.stroke();
+    }
   }
   if (!rotated && !mode) {
-    const cx = W / 2, cy = H - 52 - (parseFloat(getComputedStyle(document.body).paddingBottom) || 0), sw = Math.sin(now / 520) * 22;
-    oc.fillStyle = 'rgba(255,255,255,.35)';
-    for (const o of [-13, 13]) { oc.beginPath(); oc.arc(cx + o + sw, cy, 9, 0, 6.29); oc.fill(); }
-    oc.strokeStyle = 'rgba(255,255,255,.25)'; oc.lineWidth = 2;
-    oc.beginPath(); oc.moveTo(cx - 36, cy + 18); oc.quadraticCurveTo(cx, cy + 30, cx + 36, cy + 18); oc.stroke();
+    const cx = W / 2, cy = Math.max(70, H * 0.13), sw = Math.sin(now / 600) * 50;
+    oc.fillStyle = 'rgba(255,255,255,.3)'; oc.beginPath(); oc.arc(cx + sw, cy, 11, 0, 6.29); oc.fill();
+    oc.strokeStyle = 'rgba(255,255,255,.18)'; oc.lineWidth = 2; oc.beginPath(); oc.moveTo(cx - 60, cy + 20); oc.quadraticCurveTo(cx, cy + 34, cx + 60, cy + 20); oc.stroke();
   }
 }
 
 /* ---------- loop ---------- */
+function dropChunk(c, i) { scene.remove(c.m); c.m.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); chunks.splice(i, 1); }
 let last = performance.now(), meltAcc = 0, meltN = 0;
 function tick(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -873,9 +1149,10 @@ function tick(now) {
     }
     if (c.hit && c.t - c.hit > 1.4) {
       const k = 1 - (c.t - c.hit - 1.4) / 0.8;
-      c.m.material.transparent = true; c.m.material.opacity = Math.max(0, k) * (mat === 'ice' ? 0.72 : 1);
-      if (k <= 0 || c.t > 8) { scene.remove(c.m); c.m.geometry.dispose(); c.m.material.dispose(); chunks.splice(i, 1); }
-    } else if (c.t > 8) { scene.remove(c.m); c.m.geometry.dispose(); c.m.material.dispose(); chunks.splice(i, 1); }
+      const op = Math.max(0, k);
+      c.m.traverse(o => { if (o.material) { o.material.transparent = true; o.material.opacity = op * (o === c.m && mat === 'ice' ? 0.72 : 1); } });
+      if (k <= 0 || c.t > 8) { dropChunk(c, i); }
+    } else if (c.t > 8) { dropChunk(c, i); }
   }
   for (let i = 0; i < DUSTN; i++) {
     if (dLife[i] <= 0) continue;
@@ -886,7 +1163,7 @@ function tick(now) {
     if (dPos[i * 3 + 1] < FLOOR_Y + 0.01) { dPos[i * 3 + 1] = FLOOR_Y + 0.01; dVel[i * 3] *= 0.5; dVel[i * 3 + 1] = 0; dVel[i * 3 + 2] *= 0.5; }
   }
   dGeo.attributes.position.needsUpdate = true;
-  if (mat === 'ice' && S.melt > 0 && bb && !mode && !document.hidden) {
+  if (mat === 'ice' && S.melt > 0 && bb && !mode && !pend && !document.hidden) {
     meltAcc += dt;
     if (meltAcc > 1.6) {
       meltAcc = 0; meltStep(); meltN++;
@@ -894,6 +1171,8 @@ function tick(now) {
       remesh(); saveSoon();
     }
   }
+  if (strokeDirty && curStroke) { showStroke(curStroke); strokeDirty = false; }
+  if (prevDirty && mode === 'handle' && now - prevT > 140) { prevDirty = false; prevT = now; runPreview(); prevT = performance.now(); }
   R.render(scene, cam);
   drawOverlay(now, dt);
   requestAnimationFrame(tick);
@@ -910,7 +1189,7 @@ resize(); placeCam();
   requestAnimationFrame(tick);
 })();
 addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
-window.__ck = { S, cutW(a, b) { placeCam(); performCut(toScreen(...a), toScreen(...b)); }, dbgNormal() { main.material = new THREE.MeshNormalMaterial({ flatShading: true }); }, performCut, get bb() { return bb; }, get F() { return F; }, get chunks() { return chunks; }, orb, newBlock, inside() { let n = 0; for (let i = 0; i < NN; i++) if (F[i] < 0) n++; return n; }, render() { placeCam(); R.render(scene, cam); }, step(t) { tick(performance.now() + t); } };
+window.__ck = { get handle() { return pend ? handleScreen() : null; }, S, cutIn(a, b, L, tilt = 0) { placeCam(); const p0 = toScreen(...a), p1 = toScreen(...b); pend = makePending(p0, p1); if (!pend) return 'nopend'; const d = pend.D0.clone().multiplyScalar(Math.cos(tilt)).addScaledVector(pend.w, Math.sin(tilt)); const F2 = pend.M.clone().addScaledVector(d, L); pend.hs = toScreen(F2.x, F2.y, F2.z); refreshPend(); runPreview(); const n = prevMeshes.length; const sl = pend.sl; const info = sl ? { n, L: sl.L, ae: Array.from(sl.ae).slice(0, 48).map(v => +v.toFixed(3)), dn: sl.dn.map(v => +v.toFixed(2)), u: sl.u.map(v => +v.toFixed(2)), M: sl.M.map(v => +v.toFixed(2)), s: [sl.s0, sl.s1, sl.e0, sl.e1].map(v => +v.toFixed(2)), D0: pend.D0.toArray().map(v => +v.toFixed(2)) } : { n, nosl: 1, hs: pend.hs }; if (sl) commitCut(sl); endPending(); return JSON.stringify(info); }, dbgNormal() { main.material = new THREE.MeshNormalMaterial({ flatShading: true }); }, get strokes() { return strokes; }, penAt(pts) { placeCam(); curStroke = null; for (const q of pts) { const sp = toScreen(...q); penPoint(sp[0], sp[1], -1); } if (curStroke) showStroke(curStroke); curStroke = null; saveSoon(); }, get bb() { return bb; }, get F() { return F; }, get chunks() { return chunks; }, orb, newBlock, inside() { let n = 0; for (let i = 0; i < NN; i++) if (F[i] < 0) n++; return n; }, render() { placeCam(); R.render(scene, cam); }, step(t) { tick(performance.now() + t); } };
 }
 </script>
 </body>
