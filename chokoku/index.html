@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>彫刻工房</title>
+<meta name="claude:search" content="四角い塊を指のスワイプでスパッと切って削り出す3Dの彫刻ゲーム。木・石・氷の素材を選べて、切り込みが2本交わると間の塊がゴトッと落ちる。戻すことはできない一発勝負の削り出し。木彫り、石彫り、氷の彫刻のような遊び。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#1f2227;--ink:#eef0f2;--dim:#9aa1aa;--acc:#ffb547;--panel:rgba(30,33,38,.86);color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.4 "Zen Kaku Gothic New",system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#gl,#ov{position:fixed;inset:0;width:100vw;height:100vh;display:block}
+#gl{touch-action:none}
+#ov{pointer-events:none}
+.fab{position:fixed;bottom:calc(14px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:50%;background:var(--panel);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:grid;place-items:center;box-shadow:0 4px 18px rgba(0,0,0,.35)}
+#matBtn{left:14px}
+#gearBtn{right:14px}
+.cube{width:24px;height:24px;border-radius:5px;box-shadow:inset -6px -6px 0 rgba(0,0,0,.22),inset 3px 3px 0 rgba(255,255,255,.25)}
+.pop{position:fixed;bottom:calc(80px + env(safe-area-inset-bottom));background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:16px;padding:12px;box-shadow:0 8px 30px rgba(0,0,0,.45);display:none;max-width:calc(100vw - 28px)}
+.pop.on{display:block}
+#sheet{left:14px;width:300px}
+#settings{right:14px;width:260px}
+.mats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.mats button{display:grid;justify-items:center;gap:6px;padding:10px 4px;border-radius:12px;background:rgba(255,255,255,.06)}
+.mats button .cube{width:38px;height:38px;border-radius:7px}
+.mats button:active{background:rgba(255,181,71,.25)}
+.shelf{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:10px}
+.shelf:empty{display:none}
+.shelf button{aspect-ratio:4/5;border-radius:8px;overflow:hidden;background:#15171a;outline:2px solid transparent}
+.shelf button.cur{outline-color:var(--acc)}
+.shelf img{width:100%;height:100%;object-fit:cover;display:block}
+.row{display:grid;grid-template-columns:4.2em 1fr 2.6em;align-items:center;gap:8px;margin:4px 0}
+.row span{font-size:13px;color:var(--dim)}
+.row b{font-size:13px;font-weight:500;text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--acc);height:28px}
+.res{display:grid;grid-template-columns:4.2em repeat(3,1fr);gap:6px;align-items:center;margin-top:6px}
+.res span{font-size:13px;color:var(--dim)}
+.res button{padding:6px 0;border-radius:8px;background:rgba(255,255,255,.06);font-size:13px}
+.res button.on{background:var(--acc);color:#222}
+#busy{position:fixed;top:14px;left:50%;transform:translateX(-50%);font-size:13px;color:var(--dim);opacity:0;transition:opacity .2s}
+</style>
+<canvas id="gl"></canvas>
+<canvas id="ov"></canvas>
+<div id="busy">…</div>
+
+<button class="fab" id="matBtn" aria-label="素材と新しい塊"><div class="cube" id="matSw"></div></button>
+<div class="pop" id="sheet">
+  <div class="mats" id="mats"></div>
+  <div class="shelf" id="shelf"></div>
+</div>
+
+<button class="fab" id="gearBtn" aria-label="調整"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#eef0f2" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button>
+<div class="pop" id="settings">
+  <div id="sliders"></div>
+  <div class="res" id="resRow"><span>細かさ</span></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const MATS = [
+  { k: 'wood', name: '木', sw: '#c99b68' },
+  { k: 'stone', name: '石', sw: '#aaa8a2' },
+  { k: 'ice', name: '氷', sw: '#bfe6f7' },
+];
+const lsGet = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const S = Object.assign({ depth: 1, grain: 0.5, chip: 0.5, melt: 0.3, res: 96 }, lsGet('chokoku_set') || {});
+
+/* ---------- three ---------- */
+const gl = $('#gl'), ov = $('#ov'), oc = ov.getContext('2d');
+const R = new THREE.WebGLRenderer({ canvas: gl, antialias: true });
+R.setPixelRatio(Math.min(devicePixelRatio, 2));
+R.shadowMap.enabled = true;
+R.shadowMap.type = THREE.PCFSoftShadowMap;
+R.outputColorSpace = THREE.SRGBColorSpace;
+R.toneMapping = THREE.ACESFilmicToneMapping;
+R.toneMappingExposure = 1.05;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1f2227);
+scene.fog = new THREE.Fog(0x1f2227, 7, 14);
+const cam = new THREE.PerspectiveCamera(32, 1, 0.05, 50);
+const orb = { th: 0.62, ph: 1.2, dist: 4.4, tgt: new THREE.Vector3(0, -0.22, 0) };
+function placeCam() {
+  const s = Math.sin(orb.ph);
+  cam.position.set(orb.tgt.x + orb.dist * s * Math.sin(orb.th), orb.tgt.y + orb.dist * Math.cos(orb.ph), orb.tgt.z + orb.dist * s * Math.cos(orb.th));
+  cam.lookAt(orb.tgt);
+  cam.updateMatrixWorld();
+}
+{ // environment for reflections
+  const pm = new THREE.PMREMGenerator(R);
+  const es = new THREE.Scene();
+  es.add(new THREE.Mesh(new THREE.BoxGeometry(10, 10, 10), new THREE.MeshBasicMaterial({ color: 0x30353d, side: THREE.BackSide })));
+  const panel = (w, hh, c, k, x, y, z) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, hh), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); es.add(m); };
+  panel(5, 2.5, 0xfff1dc, 5, 2, 4.5, 2.5);
+  panel(3, 3, 0xbcd6ff, 2, -4.5, 1, -1);
+  panel(6, 1, 0xffffff, 2.5, 0, 4.9, -2);
+  scene.environment = pm.fromScene(es, 0.04).texture;
+}
+scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x3a2f28, 0.55));
+const key = new THREE.DirectionalLight(0xfff2e0, 2.3);
+key.position.set(2.4, 4.2, 2.2);
+key.castShadow = true;
+key.shadow.mapSize.set(1024, 1024);
+Object.assign(key.shadow.camera, { left: -2, right: 2, top: 2, bottom: -2, near: 0.5, far: 12 });
+key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02;
+scene.add(key);
+const rim = new THREE.DirectionalLight(0x9fc4ff, 0.7); rim.position.set(-3, 2, -2.5); scene.add(rim);
+const FLOOR_Y = -1.27, PED_R = 0.64;
+const floor = new THREE.Mesh(new THREE.CircleGeometry(7, 72), new THREE.MeshStandardMaterial({ color: 0x2b2f35, roughness: 0.95 }));
+floor.rotation.x = -Math.PI / 2; floor.position.y = FLOOR_Y; floor.receiveShadow = true; scene.add(floor);
+const BLK = { hw: 0.42, hd: 0.42, y0: -0.92, y1: 0.6 };
+const ped = new THREE.Mesh(new THREE.CylinderGeometry(PED_R, PED_R + 0.04, BLK.y0 - FLOOR_Y, 64), new THREE.MeshStandardMaterial({ color: 0x3c4048, roughness: 0.8 }));
+ped.position.y = (BLK.y0 + FLOOR_Y) / 2; ped.castShadow = ped.receiveShadow = true; scene.add(ped);
+
+/* ---------- material (procedural grain) ---------- */
+const NOISE = `
+uniform float uMat; uniform vec3 uOff; varying vec3 vP;
+float h31(vec3 p){p=fract(p*0.3183099+.1);p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float vn(vec3 x){vec3 i=floor(x);vec3 f=fract(x);f=f*f*(3.-2.*f);
+ return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),
+            mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float fbm(vec3 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*vn(p);p*=2.03;a*=.5;}return s;}
+vec3 matCol(vec3 p){
+ vec3 c;
+ if(uMat<0.5){
+   vec2 q=p.xz-vec2(1.5,-2.1);
+   float r=length(q)*15.0+fbm(p*vec3(2.0,0.35,2.0))*2.2+p.y*0.25;
+   float fr=fract(r); float ring=1.0-smoothstep(0.62,0.8,fr)*(1.0-smoothstep(0.88,0.98,fr));
+   float st=fbm(p*vec3(60.,3.,60.));
+   c=mix(vec3(0.62,0.42,0.25),vec3(0.86,0.69,0.49),ring*0.85+0.15)*(0.94+0.12*st);
+ } else if(uMat<1.5){
+   float n=fbm(p*7.)*0.65+fbm(p*35.)*0.35;
+   c=mix(vec3(0.52,0.51,0.49),vec3(0.80,0.79,0.76),n);
+   float sp=smoothstep(0.78,0.9,vn(p*90.)); c*=1.-sp*0.25;
+   float vein=smoothstep(0.03,0.0,abs(fbm(p*3.+vec3(0,p.y*2.,0))-0.5)); c=mix(c,vec3(0.88,0.88,0.86),vein*0.3);
+ } else {
+   float n=fbm(p*5.);
+   c=mix(vec3(0.50,0.78,0.95),vec3(0.86,0.96,1.0),n);
+ }
+ return pow(c,vec3(2.2));
+}`;
+function makeMat(m, off) {
+  const ice = m === 'ice';
+  const M = new THREE.MeshStandardMaterial({
+    vertexColors: true, flatShading: !ice,
+    roughness: m === 'wood' ? 0.6 : m === 'stone' ? 0.88 : 0.05,
+    metalness: 0, transparent: ice, opacity: ice ? 0.72 : 1,
+    envMapIntensity: ice ? 2.2 : 0.55,
+  });
+  const U = { uMat: { value: m === 'wood' ? 0 : m === 'stone' ? 1 : 2 }, uOff: { value: off ? off.clone() : new THREE.Vector3() } };
+  M.userData.U = U;
+  M.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uOff; varying vec3 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=position+uOff;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + NOISE).replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb*=matCol(vP);');
+  };
+  M.customProgramCacheKey = () => 'chk' + (ice ? 'i' : 'o');
+  return M;
+}
+
+/* ---------- grid state ---------- */
+let NX, NY, NZ, SY, SZ, NN, h, OX, OY, OZ, yBase;
+let F, BX, BY, BZ, LAB, Q, G;
+let bb = null, slits = [], mat = 'wood', workId = null, cuts = 0, created = 0;
+function initGrid(res) {
+  h = (BLK.y1 - BLK.y0) / res;
+  NX = Math.ceil((2 * BLK.hw) / h) + 8; NZ = Math.ceil((2 * BLK.hd) / h) + 8; NY = res + 8;
+  OX = -BLK.hw - 3.5 * h; OY = BLK.y0 - 3.5 * h; OZ = -BLK.hd - 3.5 * h;
+  SY = NX; SZ = NX * NY; NN = NX * NY * NZ;
+  F = new Float32Array(NN); BX = new Uint16Array(NN); BY = new Uint16Array(NN); BZ = new Uint16Array(NN);
+  LAB = new Int32Array(NN); Q = new Int32Array(NN); G = new Float32Array(NN);
+  yBase = Math.floor((BLK.y0 - OY) / h + 1.5);
+}
+const px = x => OX + x * h, py = y => OY + y * h, pz = z => OZ + z * h;
+function fillBlock() {
+  const by = (BLK.y1 - BLK.y0) / 2, cy = (BLK.y1 + BLK.y0) / 2;
+  let i = 0;
+  for (let z = 0; z < NZ; z++) for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++, i++) {
+    const qx = Math.abs(px(x)) - BLK.hw, qy = Math.abs(py(y) - cy) - by, qz = Math.abs(pz(z)) - BLK.hd;
+    const o = Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0));
+    F[i] = o + Math.min(Math.max(qx, qy, qz), 0);
+  }
+}
+function computeBB() {
+  const r = bb ? [Math.max(0, bb[0] - 1), Math.min(NX - 1, bb[1] + 1), Math.max(0, bb[2] - 1), Math.min(NY - 1, bb[3] + 1), Math.max(0, bb[4] - 1), Math.min(NZ - 1, bb[5] + 1)] : [0, NX - 1, 0, NY - 1, 0, NZ - 1];
+  let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1, z0 = 1e9, z1 = -1;
+  for (let z = r[4]; z <= r[5]; z++) for (let y = r[2]; y <= r[3]; y++) {
+    let i = r[0] + y * SY + z * SZ;
+    for (let x = r[0]; x <= r[1]; x++, i++) if (F[i] < 0) {
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z;
+    }
+  }
+  bb = x1 < 0 ? null : [x0, x1, y0, y1, z0, z1];
+}
+function sample(x, y, z) {
+  let gx = (x - OX) / h, gy = (y - OY) / h, gz = (z - OZ) / h;
+  if (gx < 0 || gy < 0 || gz < 0 || gx > NX - 1.001 || gy > NY - 1.001 || gz > NZ - 1.001) return h * 4;
+  const ix = gx | 0, iy = gy | 0, iz = gz | 0, fx = gx - ix, fy = gy - iy, fz = gz - iz;
+  const i = ix + iy * SY + iz * SZ;
+  const a = F[i] + (F[i + 1] - F[i]) * fx, b = F[i + SY] + (F[i + SY + 1] - F[i + SY]) * fx;
+  const c = F[i + SZ] + (F[i + SZ + 1] - F[i + SZ]) * fx, d = F[i + SZ + SY] + (F[i + SZ + SY + 1] - F[i + SZ + SY]) * fx;
+  const e = a + (b - a) * fy, f = c + (d - c) * fy;
+  return e + (f - e) * fz;
+}
+function march(o, d) {
+  let t0 = 0, t1 = 1e9;
+  const lo = [OX + h, OY + h, OZ + h], hi = [OX + (NX - 2) * h, OY + (NY - 2) * h, OZ + (NZ - 2) * h], oo = [o.x, o.y, o.z], dd = [d.x, d.y, d.z];
+  for (let a = 0; a < 3; a++) {
+    if (Math.abs(dd[a]) < 1e-9) { if (oo[a] < lo[a] || oo[a] > hi[a]) return Infinity; continue; }
+    let ta = (lo[a] - oo[a]) / dd[a], tb = (hi[a] - oo[a]) / dd[a];
+    if (ta > tb) [ta, tb] = [tb, ta];
+    t0 = Math.max(t0, ta); t1 = Math.min(t1, tb);
+  }
+  if (t0 > t1) return Infinity;
+  const st = h * 0.5;
+  for (let t = t0; t <= t1; t += st) {
+    if (sample(o.x + d.x * t, o.y + d.y * t, o.z + d.z * t) < 0) {
+      let a = Math.max(t0, t - st), b = t;
+      for (let k = 0; k < 7; k++) { const m = (a + b) / 2; if (sample(o.x + d.x * m, o.y + d.y * m, o.z + d.z * m) < 0) b = m; else a = m; }
+      return b;
+    }
+  }
+  return Infinity;
+}
+
+/* ---------- slits ---------- */
+function inSlit(sl, x, y, z) {
+  const e = sl.pv;
+  const w = e[3] * x + e[7] * y + e[11] * z + e[15];
+  if (w <= 0) return false;
+  const sx = ((e[0] * x + e[4] * y + e[8] * z + e[12]) / w + 1) * 0.5 * sl.W;
+  const sy = (1 - (e[1] * x + e[5] * y + e[9] * z + e[13]) / w) * 0.5 * sl.H;
+  const t = ((sx - sl.p0[0]) * sl.u[0] + (sy - sl.p0[1]) * sl.u[1]) / sl.len;
+  if (t < -0.015 || t > 1.015) return false;
+  const k = Math.max(0, Math.min(47, Math.round(t * 47)));
+  return Math.hypot(x - sl.C[0], y - sl.C[1], z - sl.C[2]) <= sl.ent[k] + sl.L * sl.jag[k];
+}
+function markSlit(sl) {
+  if (!bb) return;
+  const [nx, ny, nz] = sl.n, d = sl.d, id = sl.id;
+  const x0 = Math.max(0, bb[0] - 1), x1 = Math.min(NX - 2, bb[1] + 1), y0 = Math.max(0, bb[2] - 1), y1 = Math.min(NY - 2, bb[3] + 1), z0 = Math.max(0, bb[4] - 1), z1 = Math.min(NZ - 2, bb[5] + 1);
+  const lim = h * 1.75;
+  for (let z = z0; z <= z1; z++) { const Z = pz(z);
+    for (let y = y0; y <= y1; y++) { const Y = py(y); let i = x0 + y * SY + z * SZ;
+      for (let x = x0; x <= x1; x++, i++) {
+        const X = px(x), s0 = nx * X + ny * Y + nz * Z - d;
+        if (s0 > lim || s0 < -lim) continue;
+        const n0 = s0 <= 0;
+        let s1 = s0 + nx * h;
+        if (n0 !== (s1 <= 0)) { const t = s0 / (s0 - s1); if (inSlit(sl, X + t * h, Y, Z)) BX[i] = id; }
+        s1 = s0 + ny * h;
+        if (n0 !== (s1 <= 0)) { const t = s0 / (s0 - s1); if (inSlit(sl, X, Y + t * h, Z)) BY[i] = id; }
+        s1 = s0 + nz * h;
+        if (n0 !== (s1 <= 0)) { const t = s0 / (s0 - s1); if (inSlit(sl, X, Y, Z + t * h)) BZ[i] = id; }
+      }
+    }
+  }
+}
+function edgeId(q, j) {
+  const df = j - q;
+  if (df === 1) return BX[q]; if (df === -1) return BX[j];
+  if (df === SY) return BY[q]; if (df === -SY) return BY[j];
+  if (df === SZ) return BZ[q]; return BZ[j];
+}
+const plDist = (i, sl) => { const x = i % NX, y = ((i / NX) | 0) % NY, z = (i / SZ) | 0; return Math.abs(sl.n[0] * px(x) + sl.n[1] * py(y) + sl.n[2] * pz(z) - sl.d); };
+const NB = () => [1, -1, SY, -SY, SZ, -SZ];
+
+/* ---------- separation (what falls) ---------- */
+function separate(silent) {
+  if (!bb) return { removed: 0, cand: [] };
+  const x0 = Math.max(0, bb[0] - 1), x1 = Math.min(NX - 1, bb[1] + 1), y0 = Math.max(0, bb[2] - 1), y1 = Math.min(NY - 1, bb[3] + 1), z0 = Math.max(0, bb[4] - 1), z1 = Math.min(NZ - 1, bb[5] + 1);
+  for (let z = z0; z <= z1; z++) for (let y = y0; y <= y1; y++) LAB.fill(0, x0 + y * SY + z * SZ, x1 + 1 + y * SY + z * SZ);
+  const comps = [];
+  let L = 0;
+  for (let z = bb[4]; z <= bb[5]; z++) for (let y = bb[2]; y <= bb[3]; y++) {
+    let i = bb[0] + y * SY + z * SZ;
+    for (let x = bb[0]; x <= bb[1]; x++, i++) {
+      if (F[i] >= 0 || LAB[i]) continue;
+      L++;
+      let head = 0, tail = 0, base = false; Q[tail++] = i; LAB[i] = L;
+      while (head < tail) {
+        const c = Q[head++];
+        const cx = c % NX, cy = ((c / NX) | 0) % NY, cz = (c / SZ) | 0;
+        if (cy <= yBase) base = true;
+        let j = c + 1; if (cx < NX - 1 && !BX[c] && F[j] < 0 && !LAB[j]) { LAB[j] = L; Q[tail++] = j; }
+        j = c - 1; if (cx > 0 && !BX[j] && F[j] < 0 && !LAB[j]) { LAB[j] = L; Q[tail++] = j; }
+        j = c + SY; if (cy < NY - 1 && !BY[c] && F[j] < 0 && !LAB[j]) { LAB[j] = L; Q[tail++] = j; }
+        j = c - SY; if (cy > 0 && !BY[j] && F[j] < 0 && !LAB[j]) { LAB[j] = L; Q[tail++] = j; }
+        j = c + SZ; if (cz < NZ - 1 && !BZ[c] && F[j] < 0 && !LAB[j]) { LAB[j] = L; Q[tail++] = j; }
+        j = c - SZ; if (cz > 0 && !BZ[j] && F[j] < 0 && !LAB[j]) { LAB[j] = L; Q[tail++] = j; }
+      }
+      comps.push({ L, size: tail, base });
+    }
+  }
+  if (comps.length <= 1) return { removed: 0, cand: [] };
+  let keep = null;
+  for (const c of comps) if (c.base && (!keep || c.size > keep.size)) keep = c;
+  if (!keep) for (const c of comps) if (!keep || c.size > keep.size) keep = c;
+  const K = keep.L;
+  const lists = new Map();
+  for (const c of comps) if (c.L !== K) lists.set(c.L, []);
+  for (let z = bb[4]; z <= bb[5]; z++) for (let y = bb[2]; y <= bb[3]; y++) {
+    let i = bb[0] + y * SY + z * SZ;
+    for (let x = bb[0]; x <= bb[1]; x++, i++) { const l = LAB[i]; if (l && l !== K) lists.get(l).push(i); }
+  }
+  // kept center (for push direction)
+  let kc = [0, 0];
+  { const sx = (bb[0] + bb[1]) / 2, sz = (bb[4] + bb[5]) / 2; kc = [px(sx), pz(sz)]; }
+  let removed = 0, big = 0;
+  for (const [l, pts] of lists) {
+    removed += pts.length;
+    if (!silent && pts.length >= 12) { spawnChunk(l, pts, kc); big = Math.max(big, pts.length); }
+    else dustAt(pts[0], 6);
+  }
+  // field update
+  const EPS = h * 1e-3, far = 2 * h, nb = NB(), cand = [];
+  for (const pts of lists.values()) for (const q of pts) F[q] = far;
+  for (const pts of lists.values()) for (const q of pts) for (const o of nb) {
+    const j = q + o;
+    if (LAB[j] !== K) continue;
+    const id = edgeId(q, j);
+    if (!id) continue;
+    const sl = slits[id - 1];
+    F[q] = Math.min(F[q], Math.max(plDist(q, sl), EPS));
+    F[j] = Math.max(F[j], -Math.max(plDist(j, sl), EPS));
+    cand.push(j);
+  }
+  computeBB();
+  return { removed, cand, big };
+}
+
+/* ---------- surface nets ---------- */
+const CO = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1]];
+const ED = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
+function surfaceNets(A, nx, ny, nz, r, ox, oy, oz, hh, edgeN) {
+  const sy = nx, sz = nx * ny;
+  const [x0, x1, y0, y1, z0, z1] = r;
+  const cx = x1 - x0, cy = y1 - y0, cz = z1 - z0;
+  if (cx < 1 || cy < 1 || cz < 1) return null;
+  const cv = new Int32Array(cx * cy * cz).fill(-1);
+  const off = CO.map(c => c[0] + c[1] * sy + c[2] * sz);
+  let pos = new Float32Array(65536 * 3), nv = 0;
+  const g = new Float32Array(8);
+  for (let z = z0; z < z1; z++) for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+    const i = x + y * sy + z * sz;
+    let m = 0;
+    for (let k = 0; k < 8; k++) { g[k] = A[i + off[k]]; if (g[k] < 0) m |= 1 << k; }
+    if (m === 0 || m === 255) continue;
+    // dual contouring: crossing points + normals -> QEF (keeps cut edges sharp)
+    let mx = 0, my = 0, mz = 0, n = 0;
+    let a00 = 0, a01 = 0, a02 = 0, a11 = 0, a12 = 0, a22 = 0, b0 = 0, b1 = 0, b2 = 0;
+    for (let e = 0; e < 12; e++) {
+      const a = ED[e][0], b = ED[e][1];
+      if ((g[a] < 0) === (g[b] < 0)) continue;
+      const t = g[a] / (g[a] - g[b]), A0 = CO[a], B0 = CO[b];
+      const qx = A0[0] + (B0[0] - A0[0]) * t, qy = A0[1] + (B0[1] - A0[1]) * t, qz = A0[2] + (B0[2] - A0[2]) * t;
+      mx += qx; my += qy; mz += qz; n++;
+      let N = edgeN ? edgeN(i + off[a], e >> 2, t) : null, gx, gy, gz;
+      if (N) { gx = N[0]; gy = N[1]; gz = N[2]; }
+      else {
+        const u = qx, v = qy, w = qz;
+        gx = (1 - v) * (1 - w) * (g[1] - g[0]) + v * (1 - w) * (g[3] - g[2]) + (1 - v) * w * (g[5] - g[4]) + v * w * (g[7] - g[6]);
+        gy = (1 - u) * (1 - w) * (g[2] - g[0]) + u * (1 - w) * (g[3] - g[1]) + (1 - u) * w * (g[6] - g[4]) + u * w * (g[7] - g[5]);
+        gz = (1 - u) * (1 - v) * (g[4] - g[0]) + u * (1 - v) * (g[5] - g[1]) + (1 - u) * v * (g[6] - g[2]) + u * v * (g[7] - g[3]);
+        const l = Math.hypot(gx, gy, gz) || 1; gx /= l; gy /= l; gz /= l;
+      }
+      const d = gx * qx + gy * qy + gz * qz;
+      a00 += gx * gx; a01 += gx * gy; a02 += gx * gz; a11 += gy * gy; a12 += gy * gz; a22 += gz * gz;
+      b0 += gx * d; b1 += gy * d; b2 += gz * d;
+    }
+    mx /= n; my /= n; mz /= n;
+    const lam = 0.08;
+    a00 += lam; a11 += lam; a22 += lam; b0 += lam * mx; b1 += lam * my; b2 += lam * mz;
+    const det = a00 * (a11 * a22 - a12 * a12) - a01 * (a01 * a22 - a12 * a02) + a02 * (a01 * a12 - a11 * a02);
+    let vx = mx, vy = my, vz = mz;
+    if (Math.abs(det) > 1e-9) {
+      const sx = (b0 * (a11 * a22 - a12 * a12) - a01 * (b1 * a22 - a12 * b2) + a02 * (b1 * a12 - a11 * b2)) / det;
+      const sy2 = (a00 * (b1 * a22 - a12 * b2) - b0 * (a01 * a22 - a12 * a02) + a02 * (a01 * b2 - b1 * a02)) / det;
+      const sz2 = (a00 * (a11 * b2 - b1 * a12) - a01 * (a01 * b2 - b1 * a02) + b0 * (a01 * a12 - a11 * a02)) / det;
+      if (sx > -0.2 && sx < 1.2 && sy2 > -0.2 && sy2 < 1.2 && sz2 > -0.2 && sz2 < 1.2) { vx = sx; vy = sy2; vz = sz2; }
+    }
+    if (nv * 3 + 3 > pos.length) { const p2 = new Float32Array(pos.length * 2); p2.set(pos); pos = p2; }
+    pos[nv * 3] = ox + (x + vx) * hh; pos[nv * 3 + 1] = oy + (y + vy) * hh; pos[nv * 3 + 2] = oz + (z + vz) * hh;
+    cv[(x - x0) + (y - y0) * cx + (z - z0) * cx * cy] = nv++;
+  }
+  const C = (x, y, z) => cv[(x - x0) + (y - y0) * cx + (z - z0) * cx * cy];
+  let idx = new Uint32Array(65536 * 3), ni = 0;
+  const push = (a, b, c, d, flip) => {
+    if (a < 0 || b < 0 || c < 0 || d < 0) return;
+    if (ni + 6 > idx.length) { const i2 = new Uint32Array(idx.length * 2); i2.set(idx); idx = i2; }
+    if (flip) { idx[ni++] = a; idx[ni++] = c; idx[ni++] = b; idx[ni++] = a; idx[ni++] = d; idx[ni++] = c; }
+    else { idx[ni++] = a; idx[ni++] = b; idx[ni++] = c; idx[ni++] = a; idx[ni++] = c; idx[ni++] = d; }
+  };
+  for (let z = z0; z < z1; z++) for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+    const i = x + y * sy + z * sz, in0 = A[i] < 0;
+    if (y > y0 && z > z0 && in0 !== (A[i + 1] < 0)) push(C(x, y, z), C(x, y - 1, z), C(x, y - 1, z - 1), C(x, y, z - 1), !in0);
+    if (x > x0 && z > z0 && in0 !== (A[i + sy] < 0)) push(C(x, y, z), C(x, y, z - 1), C(x - 1, y, z - 1), C(x - 1, y, z), !in0);
+    if (x > x0 && y > y0 && in0 !== (A[i + sz] < 0)) push(C(x, y, z), C(x - 1, y, z), C(x - 1, y - 1, z), C(x, y - 1, z), !in0);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos.slice(0, nv * 3), 3));
+  geo.setIndex(new THREE.BufferAttribute(idx.slice(0, ni), 1));
+  return geo;
+}
+
+/* ---------- main mesh ---------- */
+function slitN(i, ax, t) {
+  const id = (ax === 0 ? BX : ax === 1 ? BY : BZ)[i];
+  if (!id) return null;
+  const sl = slits[id - 1];
+  let x = px(i % NX), y = py(((i / NX) | 0) % NY), z = pz((i / SZ) | 0);
+  if (ax === 0) x += t * h; else if (ax === 1) y += t * h; else z += t * h;
+  return Math.abs(sl.n[0] * x + sl.n[1] * y + sl.n[2] * z - sl.d) < h * 0.15 ? sl.n : null;
+}
+let mainMat = makeMat('wood');
+const main = new THREE.Mesh(new THREE.BufferGeometry(), mainMat);
+main.castShadow = main.receiveShadow = true;
+scene.add(main);
+function setMaterial() {
+  mainMat.dispose();
+  mainMat = makeMat(mat);
+  main.material = mainMat;
+  $('#matSw').style.background = MATS.find(m => m.k === mat).sw;
+}
+function markColors(geo) {
+  const P = geo.attributes.position.array, Nm = geo.attributes.normal.array, n = P.length / 3;
+  const col = new Float32Array(n * 3).fill(1);
+  const mark = mat === 'ice' ? 1.75 : 0.3;
+  const open = slits.filter(s => s.live !== false);
+  for (let v = 0; v < n; v++) {
+    const x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2], ax = Nm[v * 3], ay = Nm[v * 3 + 1], az = Nm[v * 3 + 2];
+    for (const s of open) {
+      const dd = s.n[0] * x + s.n[1] * y + s.n[2] * z - s.d;
+      if (dd > h * 0.85 || dd < -h * 0.85) continue;
+      if (Math.abs(s.n[0] * ax + s.n[1] * ay + s.n[2] * az) > 0.8) continue;
+      if (!inSlit(s, x, y, z)) continue;
+      const bx = x - ax * h * 1.3, by = y - ay * h * 1.3, bz = z - az * h * 1.3;
+      if (sample(bx + s.n[0] * h, by + s.n[1] * h, bz + s.n[2] * h) < 0 && sample(bx - s.n[0] * h, by - s.n[1] * h, bz - s.n[2] * h) < 0) {
+        col[v * 3] = col[v * 3 + 1] = col[v * 3 + 2] = mark; break;
+      }
+    }
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+}
+function remesh() {
+  main.geometry.dispose();
+  if (!bb) { main.geometry = new THREE.BufferGeometry(); return; }
+  const r = [Math.max(0, bb[0] - 2), Math.min(NX - 1, bb[1] + 2), Math.max(0, bb[2] - 2), Math.min(NY - 1, bb[3] + 2), Math.max(0, bb[4] - 2), Math.min(NZ - 1, bb[5] + 2)];
+  const geo = surfaceNets(F, NX, NY, NZ, r, OX, OY, OZ, h, (i, ax, t) => slitN(i, ax, t)) || new THREE.BufferGeometry();
+  if (geo.attributes.position) { geo.computeVertexNormals(); markColors(geo); }
+  main.geometry = geo;
+}
+
+/* ---------- falling chunks + dust ---------- */
+const chunks = [];
+function spawnChunk(l, pts, kc) {
+  let mx = 1e9, Mx = -1, my = 1e9, My = -1, mz = 1e9, Mz = -1, sx = 0, sy = 0, sz = 0;
+  for (const q of pts) {
+    const x = q % NX, y = ((q / NX) | 0) % NY, z = (q / SZ) | 0;
+    if (x < mx) mx = x; if (x > Mx) Mx = x; if (y < my) my = y; if (y > My) My = y; if (z < mz) mz = z; if (z > Mz) Mz = z;
+    sx += x; sy += y; sz += z;
+  }
+  mx = Math.max(0, mx - 2); my = Math.max(0, my - 2); mz = Math.max(0, mz - 2); Mx = Math.min(NX - 1, Mx + 2); My = Math.min(NY - 1, My + 2); Mz = Math.min(NZ - 1, Mz + 2);
+  const lx = Mx - mx + 1, ly = My - my + 1, lz = Mz - mz + 1;
+  const lf = new Float32Array(lx * ly * lz), far = 2 * h, EPS = h * 1e-3;
+  const li = i => { const x = i % NX - mx, y = ((i / NX) | 0) % NY - my, z = ((i / SZ) | 0) - mz; return x + y * lx + z * lx * ly; };
+  for (let z = 0; z < lz; z++) for (let y = 0; y < ly; y++) for (let x = 0; x < lx; x++) {
+    const gi = (x + mx) + (y + my) * SY + (z + mz) * SZ, v = F[gi];
+    lf[x + y * lx + z * lx * ly] = LAB[gi] === l ? v : v < 0 ? far : Math.min(v, far);
+  }
+  const nb = NB();
+  for (const q of pts) for (const o of nb) {
+    const j = q + o;
+    if (LAB[j] === l || F[j] >= 0) continue;
+    const id = edgeId(q, j);
+    if (!id) continue;
+    const sl = slits[id - 1];
+    const a = li(q), b = li(j);
+    lf[a] = Math.max(lf[a], -Math.max(plDist(q, sl), EPS));
+    lf[b] = Math.min(lf[b], Math.max(plDist(j, sl), EPS));
+  }
+  const geo = surfaceNets(lf, lx, ly, lz, [0, lx - 1, 0, ly - 1, 0, lz - 1], px(mx), py(my), pz(mz), h, (i, ax, t) => slitN((i % lx + mx) + ((((i / lx) | 0) % ly) + my) * SY + (((i / (lx * ly)) | 0) + mz) * SZ, ax, t));
+  if (!geo || !geo.index || geo.index.count === 0) return;
+  const n = pts.length, com = new THREE.Vector3(px(sx / n), py(sy / n), pz(sz / n));
+  geo.translate(-com.x, -com.y, -com.z);
+  geo.computeVertexNormals();
+  geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 3).fill(1), 3));
+  geo.computeBoundingSphere();
+  const m = new THREE.Mesh(geo, makeMat(mat, com));
+  m.castShadow = true; m.position.copy(com);
+  scene.add(m);
+  let ax = com.x - kc[0], az = com.z - kc[1], al = Math.hypot(ax, az) || 1;
+  if (al < 1e-3) { const a = Math.random() * 6.28; ax = Math.cos(a); az = Math.sin(a); al = 1; }
+  const sp = 0.7 + Math.random() * 0.4;
+  chunks.push({ m, v: new THREE.Vector3(ax / al * sp, 0.55 + Math.random() * 0.3, az / al * sp), w: new THREE.Vector3((Math.random() - .5) * 5, (Math.random() - .5) * 3, (Math.random() - .5) * 5), r: geo.boundingSphere.radius, t: 0, hit: 0, size: n });
+  dustBurst(com, 10);
+}
+const DUSTN = 700;
+const dGeo = new THREE.BufferGeometry();
+const dPos = new Float32Array(DUSTN * 3).fill(-99), dVel = new Float32Array(DUSTN * 3), dLife = new Float32Array(DUSTN);
+dGeo.setAttribute('position', new THREE.BufferAttribute(dPos, 3));
+const dMat = new THREE.PointsMaterial({ size: 0.022, color: 0xd8b48a, transparent: true, opacity: 0.9, depthWrite: false });
+const dust = new THREE.Points(dGeo, dMat); dust.frustumCulled = false; scene.add(dust);
+let dHead = 0;
+function dustBurst(p, n, spread = 0.12) {
+  for (let k = 0; k < n; k++) {
+    const i = dHead; dHead = (dHead + 1) % DUSTN;
+    dPos[i * 3] = p.x + (Math.random() - .5) * spread; dPos[i * 3 + 1] = p.y + (Math.random() - .5) * spread; dPos[i * 3 + 2] = p.z + (Math.random() - .5) * spread;
+    dVel[i * 3] = (Math.random() - .5) * 1.2; dVel[i * 3 + 1] = Math.random() * 1.1; dVel[i * 3 + 2] = (Math.random() - .5) * 1.2;
+    dLife[i] = 0.6 + Math.random() * 0.8;
+  }
+}
+function dustAt(i, n) { dustBurst(new THREE.Vector3(px(i % NX), py(((i / NX) | 0) % NY), pz((i / SZ) | 0)), n, 0.04); }
+function dustColor() { dMat.color.set(mat === 'wood' ? 0xd8b48a : mat === 'stone' ? 0xc9c7c2 : 0xeaf8ff); }
+
+/* ---------- sound ---------- */
+let AC = null, NBUF = null;
+function audio() {
+  if (AC) { if (AC.state === 'suspended') AC.resume(); return AC; }
+  try {
+    AC = new (window.AudioContext || window.webkitAudioContext)();
+    NBUF = AC.createBuffer(1, AC.sampleRate * 0.6, AC.sampleRate);
+    const d = NBUF.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  } catch (e) { AC = null; }
+  return AC;
+}
+function nz(dur, type, f0, f1, q, vol, dl = 0) {
+  if (!AC) return; const t = AC.currentTime + dl;
+  const s = AC.createBufferSource(); s.buffer = NBUF;
+  const f = AC.createBiquadFilter(); f.type = type; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur); f.Q.value = q;
+  const g = AC.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(f).connect(g).connect(AC.destination); s.start(t); s.stop(t + dur + 0.05);
+}
+function tn(fr, dur, vol, type = 'sine', dl = 0, fr1) {
+  if (!AC) return; const t = AC.currentTime + dl;
+  const o = AC.createOscillator(); o.type = type; o.frequency.setValueAtTime(fr, t); if (fr1) o.frequency.exponentialRampToValueAtTime(fr1, t + dur);
+  const g = AC.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(AC.destination); o.start(t); o.stop(t + dur + 0.05);
+}
+const SND = {
+  swish(len) { nz(0.14 + Math.min(len, 600) / 3000, 'bandpass', 1600, 6800, 1.1, 0.22); },
+  cut() {
+    if (mat === 'wood') { tn(230, 0.08, 0.3, 'triangle', 0.02, 160); nz(0.06, 'bandpass', 1100, 600, 2, 0.28, 0.02); }
+    else if (mat === 'stone') { nz(0.05, 'highpass', 2600, 2000, 0.7, 0.32, 0.02); tn(1400, 0.05, 0.1, 'square', 0.02); }
+    else { tn(2700, 0.28, 0.16, 'sine', 0.02, 2500); nz(0.04, 'highpass', 5200, 4200, 0.7, 0.18, 0.02); }
+  },
+  thud(size) {
+    const v = Math.min(0.55, 0.12 + size / 6000);
+    if (mat === 'wood') { tn(100, 0.24, v, 'sine', 0, 62); nz(0.12, 'lowpass', 900, 200, 0.7, v * 0.7); tn(330, 0.06, v * 0.35, 'triangle'); }
+    else if (mat === 'stone') { tn(72, 0.3, v, 'sine', 0, 48); nz(0.16, 'lowpass', 1500, 300, 0.7, v); nz(0.05, 'highpass', 3000, 2500, 0.7, v * 0.4, 0.01); }
+    else { tn(1900 + Math.random() * 500, 0.45, v * 0.35); tn(2900 + Math.random() * 400, 0.3, v * 0.22, 'sine', 0.02); nz(0.08, 'lowpass', 1200, 400, 0.7, v * 0.5); }
+  },
+  chip() { nz(0.035, 'highpass', 3500, 3000, 1, 0.16); },
+};
+
+/* ---------- cutting ---------- */
+const flashes = [];
+let lastBusy = 0;
+function rayAt(sx, sy, W, H) { return new THREE.Vector3(sx / W * 2 - 1, -(sy / H) * 2 + 1, 0.5).unproject(cam).sub(cam.position).normalize(); }
+function buildSlit(p0, p1) {
+  const W = innerWidth, H = innerHeight;
+  cam.updateMatrixWorld();
+  const pv = new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).elements.slice();
+  const C = cam.position.clone();
+  const ent = new Float32Array(48);
+  let any = false;
+  for (let k = 0; k < 48; k++) {
+    const t = k / 47, d = rayAt(p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t, W, H);
+    ent[k] = march(C, d); if (isFinite(ent[k])) any = true;
+  }
+  if (!any) return null;
+  for (let k = 0; k < 48; k++) if (!isFinite(ent[k])) {
+    let best = Infinity, bd = 99;
+    for (let j = 0; j < 48; j++) if (isFinite(ent[j]) && Math.abs(j - k) < bd) { bd = Math.abs(j - k); best = ent[j]; }
+    ent[k] = best;
+  }
+  const d0 = rayAt(p0[0], p0[1], W, H), d1 = rayAt(p1[0], p1[1], W, H);
+  const n = d0.clone().cross(d1).normalize();
+  const len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+  let hits = [...ent].sort((a, b) => a - b), mid = hits[24];
+  const wpp = 2 * mid * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) / H;
+  let L = len * wpp * S.depth;
+  let anchor = C.clone();
+  if (mat === 'wood' && S.grain > 0) {
+    const dm = rayAt((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, W, H);
+    anchor = C.clone().addScaledVector(dm, ent[24]);
+    n.y *= 1 - 0.65 * S.grain; n.normalize();
+    if (Math.abs(n.y) < 0.3) L *= 1 + 0.6 * S.grain;
+  }
+  const jag = new Float32Array(48).fill(1);
+  if (mat === 'stone' && S.chip > 0) {
+    const a = Math.random() * 6, b = Math.random() * 6;
+    for (let k = 0; k < 48; k++) jag[k] = 1 + S.chip * 0.3 * (Math.sin(k * 0.55 + a) * 0.6 + Math.sin(k * 1.7 + b) * 0.4);
+  }
+  return { id: slits.length + 1, n: [n.x, n.y, n.z], d: n.dot(anchor), C: [C.x, C.y, C.z], pv, W, H, p0: [...p0], u: [(p1[0] - p0[0]) / len, (p1[1] - p0[1]) / len], len, ent, L, jag };
+}
+function performCut(p0, p1) {
+  audio();
+  const len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+  SND.swish(len);
+  flashes.push({ p0, p1, t: 0 });
+  if (!bb || slits.length >= 65000) return;
+  const sl = buildSlit(p0, p1);
+  if (!sl) return;
+  slits.push(sl);
+  markSlit(sl);
+  cuts++;
+  SND.cut();
+  const res = separate(false);
+  if (res.removed) {
+    if (mat === 'stone' && S.chip > 0 && res.cand.length) chipStone(res.cand);
+    if (mat === 'stone') separate(true);
+  }
+  remesh();
+  saveSoon();
+}
+function chipStone(cand) {
+  const edge = cand.filter(j => NB().some(o => F[j + o] >= 0 && LAB[j + o] === 0));
+  const pool = edge.length ? edge : cand;
+  const n = Math.round(1 + S.chip * 5);
+  for (let k = 0; k < n; k++) {
+    const j = pool[(Math.random() * pool.length) | 0];
+    const cx = px(j % NX), cy = py(((j / NX) | 0) % NY), cz = pz((j / SZ) | 0);
+    const r = h * (1.4 + Math.random() * 2.6 * S.chip);
+    const R2 = Math.ceil(r * 1.8 / h) + 1, jx = j % NX, jy = ((j / NX) | 0) % NY, jz = (j / SZ) | 0;
+    const rot = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(Math.random() * 6, Math.random() * 6, Math.random() * 6)).elements;
+    for (let z = Math.max(1, jz - R2); z <= Math.min(NZ - 2, jz + R2); z++) for (let y = Math.max(yBase + 1, jy - R2); y <= Math.min(NY - 2, jy + R2); y++) for (let x = Math.max(1, jx - R2); x <= Math.min(NX - 2, jx + R2); x++) {
+      const ex = px(x) - cx, ey = py(y) - cy, ez = pz(z) - cz;
+      const ux = rot[0] * ex + rot[1] * ey + rot[2] * ez, uy = rot[4] * ex + rot[5] * ey + rot[6] * ez, uz = rot[8] * ex + rot[9] * ey + rot[10] * ez;
+      const i = x + y * SY + z * SZ, dd = (r - (Math.abs(ux) + Math.abs(uy) + Math.abs(uz))) * 0.577;
+      if (dd > F[i]) F[i] = dd;
+    }
+    dustBurst(new THREE.Vector3(cx, cy, cz), 8, 0.05);
+    SND.chip();
+  }
+  computeBB();
+}
+function meltStep() {
+  if (!bb) return;
+  const a = 0.35 * S.melt, lim = h * 2.5, x0 = Math.max(1, bb[0] - 1), x1 = Math.min(NX - 2, bb[1] + 1), y0 = Math.max(yBase + 1, bb[2] - 1), y1 = Math.min(NY - 2, bb[3] + 1), z0 = Math.max(1, bb[4] - 1), z1 = Math.min(NZ - 2, bb[5] + 1);
+  for (let z = z0; z <= z1; z++) for (let y = y0; y <= y1; y++) {
+    let i = x0 + y * SY + z * SZ;
+    for (let x = x0; x <= x1; x++, i++) {
+      const v = F[i];
+      if (v > lim || v < -lim) { G[i] = v; continue; }
+      const av = (F[i + 1] + F[i - 1] + F[i + SY] + F[i - SY] + F[i + SZ] + F[i - SZ]) / 6;
+      G[i] = v + a * (av - v) + a * 0.03 * h;
+    }
+  }
+  for (let z = z0; z <= z1; z++) for (let y = y0; y <= y1; y++) { const s = x0 + y * SY + z * SZ; F.set(G.subarray(s, s + x1 - x0 + 1), s); }
+  computeBB();
+}
+
+/* ---------- save / load ---------- */
+const DB = {
+  db: null,
+  open() {
+    if (this.db) return Promise.resolve(this.db);
+    return new Promise((res, rej) => {
+      try {
+        const r = indexedDB.open('chokoku', 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('works', { keyPath: 'id' });
+        r.onsuccess = () => res(this.db = r.result); r.onerror = () => rej(r.error);
+      } catch (e) { rej(e); }
+    });
+  },
+  async tx(mode, fn) { const db = await this.open(); return new Promise((res, rej) => { const t = db.transaction('works', mode); const r = fn(t.objectStore('works')); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); }); },
+  put(o) { return this.tx('readwrite', s => s.put(o)); },
+  get(id) { return this.tx('readonly', s => s.get(id)); },
+  all() { return this.tx('readonly', s => s.getAll()); },
+};
+function thumb() {
+  try {
+    R.render(scene, cam);
+    const c = document.createElement('canvas'); c.width = 128; c.height = 160;
+    const W = gl.width, H = gl.height, cw = Math.min(W, H * 0.8), ch = cw / 0.8;
+    c.getContext('2d').drawImage(gl, (W - cw) / 2, (H - ch) / 2, cw, ch, 0, 0, 128, 160);
+    return c.toDataURL('image/jpeg', 0.8);
+  } catch (e) { return ''; }
+}
+function serialize() {
+  const q = new Int8Array(NN), k = 20 / h;
+  for (let i = 0; i < NN; i++) { let v = Math.round(F[i] * k); if (F[i] < 0 && v > -1) v = -1; q[i] = v > 127 ? 127 : v < -127 ? -127 : v; }
+  const bi = [], bv = [];
+  if (bb) for (let z = Math.max(0, bb[4] - 1); z <= Math.min(NZ - 2, bb[5] + 1); z++) for (let y = Math.max(0, bb[2] - 1); y <= Math.min(NY - 2, bb[3] + 1); y++) {
+    let i = Math.max(0, bb[0] - 1) + y * SY + z * SZ;
+    for (let x = Math.max(0, bb[0] - 1); x <= Math.min(NX - 2, bb[1] + 1); x++, i++) {
+      const a = F[i] < 0;
+      if (BX[i] && (a || F[i + 1] < 0)) { bi.push(i * 3); bv.push(BX[i]); }
+      if (BY[i] && (a || F[i + SY] < 0)) { bi.push(i * 3 + 1); bv.push(BY[i]); }
+      if (BZ[i] && (a || F[i + SZ] < 0)) { bi.push(i * 3 + 2); bv.push(BZ[i]); }
+    }
+  }
+  return { id: workId, v: 1, mat, res: S.res, resNow: NY - 8, q, bi: new Int32Array(bi), bv: new Uint16Array(bv), slits: slits.map(s => ({ ...s, ent: Array.from(s.ent), jag: Array.from(s.jag) })), cuts, created, updated: Date.now(), thumb: thumb(), orb: { th: orb.th, ph: orb.ph } };
+}
+function restore(w) {
+  initGrid(w.resNow);
+  const k = h / 20;
+  for (let i = 0; i < NN; i++) F[i] = w.q[i] * k;
+  for (let n = 0; n < w.bi.length; n++) { const e = w.bi[n], i = (e / 3) | 0, a = e % 3; (a === 0 ? BX : a === 1 ? BY : BZ)[i] = w.bv[n]; }
+  slits = w.slits.map(s => ({ ...s, ent: Float32Array.from(s.ent), jag: Float32Array.from(s.jag) }));
+  mat = w.mat; workId = w.id; cuts = w.cuts || 0; created = w.created || Date.now();
+  if (w.orb) Object.assign(orb, w.orb);
+  bb = null; computeBB(); setMaterial(); dustColor(); remesh();
+}
+let saveT = 0;
+function saveSoon() { clearTimeout(saveT); saveT = setTimeout(saveNow, 900); }
+async function saveNow() {
+  clearTimeout(saveT);
+  if (!workId) return;
+  try { await DB.put(serialize()); lsSet('chokoku_cur', workId); } catch (e) {}
+}
+function newBlock(m) {
+  initGrid(S.res);
+  mat = m; slits = []; cuts = 0; created = Date.now(); workId = 'w' + created.toString(36);
+  fillBlock(); bb = null; computeBB();
+  setMaterial(); dustColor(); remesh();
+  lsSet('chokoku_cur', workId);
+}
+
+/* ---------- input ---------- */
+const ptr = new Map();
+let mode = null, cutA = null, cutB = null, two = null, rotated = !!lsGet('chokoku_rot');
+gl.addEventListener('contextmenu', e => e.preventDefault());
+gl.addEventListener('pointerdown', e => {
+  closePops();
+  gl.setPointerCapture(e.pointerId);
+  ptr.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (e.pointerType === 'mouse' && e.button !== 0) { mode = 'orbit'; return; }
+  if (ptr.size === 1) { mode = 'cut'; cutA = [e.clientX, e.clientY]; cutB = [...cutA]; }
+  else if (ptr.size === 2) { mode = 'two'; cutA = null; two = twoState(); }
+});
+function twoState() { const [a, b] = [...ptr.values()]; return { mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) }; }
+gl.addEventListener('pointermove', e => {
+  const p = ptr.get(e.pointerId); if (!p) return;
+  const dx = e.clientX - p.x, dy = e.clientY - p.y;
+  p.x = e.clientX; p.y = e.clientY;
+  if (mode === 'cut') cutB = [e.clientX, e.clientY];
+  else if (mode === 'orbit') orbitBy(dx, dy);
+  else if (mode === 'two' && ptr.size >= 2) {
+    const s = twoState();
+    orbitBy(s.mx - two.mx, s.my - two.my);
+    if (two.d > 10 && s.d > 10) userZoom = true, orb.dist = THREE.MathUtils.clamp(orb.dist * two.d / s.d, 2.2, 9);
+    two = s;
+  }
+});
+function orbitBy(dx, dy) {
+  orb.th -= dx * 0.008; orb.ph = THREE.MathUtils.clamp(orb.ph - dy * 0.008, 0.18, 1.72);
+  if (!rotated && Math.hypot(dx, dy) > 2) { rotated = true; lsSet('chokoku_rot', 1); }
+}
+function up(e) {
+  if (!ptr.has(e.pointerId)) return;
+  ptr.delete(e.pointerId);
+  if (mode === 'cut' && ptr.size === 0 && cutA) {
+    const a = cutA, b = cutB; cutA = null;
+    if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 14) performCut(a, b);
+  }
+  if (ptr.size === 0) { mode = null; saveOrbSoon(); }
+}
+gl.addEventListener('pointerup', up);
+gl.addEventListener('pointercancel', e => { cutA = null; up(e); });
+gl.addEventListener('wheel', e => { e.preventDefault(); userZoom = true; orb.dist = THREE.MathUtils.clamp(orb.dist * Math.exp(e.deltaY * 0.001), 2.2, 9); }, { passive: false });
+let orbT = 0;
+function saveOrbSoon() { clearTimeout(orbT); orbT = setTimeout(saveSoon, 1500); }
+
+/* ---------- UI ---------- */
+const sheet = $('#sheet'), settings = $('#settings');
+function closePops() { sheet.classList.remove('on'); settings.classList.remove('on'); }
+$('#matBtn').onclick = async () => { const on = !sheet.classList.contains('on'); closePops(); if (on) { await saveNow(); renderShelf(); sheet.classList.add('on'); } };
+$('#gearBtn').onclick = () => { const on = !settings.classList.contains('on'); closePops(); if (on) settings.classList.add('on'); };
+$('#mats').innerHTML = MATS.map(m => `<button data-m="${m.k}"><div class="cube" style="background:${m.sw}"></div><span>${m.name}</span></button>`).join('');
+$('#mats').onclick = async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  await saveNow(); closePops(); newBlock(b.dataset.m); saveSoon();
+};
+async function renderShelf() {
+  let all = [];
+  try { all = await DB.all(); } catch (e) {}
+  all.sort((a, b) => b.updated - a.updated);
+  $('#shelf').innerHTML = all.slice(0, 15).map(w => `<button data-id="${w.id}" class="${w.id === workId ? 'cur' : ''}">${w.thumb ? `<img src="${w.thumb}" alt="">` : ''}</button>`).join('');
+}
+$('#shelf').onclick = async e => {
+  const b = e.target.closest('button'); if (!b || b.dataset.id === workId) return;
+  await saveNow();
+  try { const w = await DB.get(b.dataset.id); if (w) { restore(w); lsSet('chokoku_cur', workId); } } catch (err) {}
+  closePops();
+};
+const SL = [
+  { k: 'depth', name: '深さ', min: 0.3, max: 3, st: 0.05, f: v => '×' + v.toFixed(2) },
+  { k: 'grain', name: '木目', min: 0, max: 1, st: 0.05, f: v => Math.round(v * 100) },
+  { k: 'chip', name: '欠け', min: 0, max: 1, st: 0.05, f: v => Math.round(v * 100) },
+  { k: 'melt', name: '溶け', min: 0, max: 1, st: 0.05, f: v => Math.round(v * 100) },
+];
+$('#sliders').innerHTML = SL.map(s => `<label class="row"><span>${s.name}</span><input id="s_${s.k}" type="range" min="${s.min}" max="${s.max}" step="${s.st}" value="${S[s.k]}"><b id="v_${s.k}">${s.f(S[s.k])}</b></label>`).join('');
+for (const s of SL) $('#s_' + s.k).oninput = e => { S[s.k] = +e.target.value; $('#v_' + s.k).textContent = s.f(S[s.k]); lsSet('chokoku_set', S); };
+$('#resRow').insertAdjacentHTML('beforeend', [72, 96, 128].map(r => `<button data-r="${r}" class="${S.res === r ? 'on' : ''}">${r}</button>`).join(''));
+$('#resRow').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.res = +b.dataset.r; lsSet('chokoku_set', S); $('#resRow').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };
+
+/* ---------- overlay ---------- */
+let W = 0, H = 0, DPR = 1, userZoom = false;
+function resize() {
+  W = innerWidth; H = innerHeight; DPR = Math.min(devicePixelRatio, 2);
+  R.setSize(W, H, false); cam.aspect = W / H;
+  cam.fov = W < H ? 38 : 32; cam.updateProjectionMatrix();
+  if (!userZoom) orb.dist = 4.4 * Math.pow(Math.max(1, 0.8 / cam.aspect), 0.75);
+  ov.width = W * DPR; ov.height = H * DPR;
+}
+addEventListener('resize', resize);
+function toScreen(x, y, z) { const v = new THREE.Vector3(x, y, z).project(cam); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]; }
+function drawOverlay(now, dt) {
+  oc.setTransform(DPR, 0, 0, DPR, 0, 0);
+  oc.clearRect(0, 0, W, H);
+  oc.lineCap = 'round';
+  if (mode === 'cut' && cutA) {
+    oc.strokeStyle = 'rgba(255,255,255,.18)'; oc.lineWidth = 10;
+    oc.beginPath(); oc.moveTo(cutA[0], cutA[1]); oc.lineTo(cutB[0], cutB[1]); oc.stroke();
+    oc.strokeStyle = 'rgba(255,255,255,.95)'; oc.lineWidth = 2;
+    oc.beginPath(); oc.moveTo(cutA[0], cutA[1]); oc.lineTo(cutB[0], cutB[1]); oc.stroke();
+  }
+  for (let i = flashes.length - 1; i >= 0; i--) {
+    const f = flashes[i]; f.t += dt;
+    const k = 1 - f.t / 0.28;
+    if (k <= 0) { flashes.splice(i, 1); continue; }
+    oc.strokeStyle = `rgba(255,236,190,${k})`; oc.lineWidth = 1 + 6 * k;
+    oc.beginPath(); oc.moveTo(f.p0[0], f.p0[1]); oc.lineTo(f.p1[0], f.p1[1]); oc.stroke();
+  }
+  // hints (no words)
+  if (cuts === 0 && !mode && bb) {
+    const c = toScreen(0, 0.05, 0), top = toScreen(0, BLK.y1, 0), s = Math.abs(c[1] - top[1]) * 1.1;
+    const ph = (now / 2600) % 1, a = Math.min(1, ph * 3) * (1 - Math.max(0, ph - 0.7) / 0.3);
+    const A = [c[0] - s * 0.75, c[1] - s * 0.35], B = [c[0] + s * 0.75, c[1] + s * 0.05];
+    const t = Math.min(1, ph / 0.6), P = [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t];
+    oc.setLineDash([6, 8]); oc.strokeStyle = `rgba(255,255,255,${0.55 * a})`; oc.lineWidth = 2;
+    oc.beginPath(); oc.moveTo(A[0], A[1]); oc.lineTo(P[0], P[1]); oc.stroke(); oc.setLineDash([]);
+    oc.fillStyle = `rgba(255,255,255,${0.5 * a})`; oc.beginPath(); oc.arc(P[0], P[1], 13, 0, 6.29); oc.fill();
+  }
+  if (!rotated && !mode) {
+    const cx = W / 2, cy = H - 52 - (parseFloat(getComputedStyle(document.body).paddingBottom) || 0), sw = Math.sin(now / 520) * 22;
+    oc.fillStyle = 'rgba(255,255,255,.35)';
+    for (const o of [-13, 13]) { oc.beginPath(); oc.arc(cx + o + sw, cy, 9, 0, 6.29); oc.fill(); }
+    oc.strokeStyle = 'rgba(255,255,255,.25)'; oc.lineWidth = 2;
+    oc.beginPath(); oc.moveTo(cx - 36, cy + 18); oc.quadraticCurveTo(cx, cy + 30, cx + 36, cy + 18); oc.stroke();
+  }
+}
+
+/* ---------- loop ---------- */
+let last = performance.now(), meltAcc = 0, meltN = 0;
+function tick(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  placeCam();
+  for (let i = chunks.length - 1; i >= 0; i--) {
+    const c = chunks[i]; c.t += dt;
+    if (!c.hit || c.t - c.hit < 0.9) {
+      c.v.y -= 7.5 * dt;
+      c.m.position.addScaledVector(c.v, dt);
+      c.m.rotation.x += c.w.x * dt; c.m.rotation.y += c.w.y * dt; c.m.rotation.z += c.w.z * dt;
+      const p = c.m.position, gy = (p.x * p.x + p.z * p.z < PED_R * PED_R ? BLK.y0 : FLOOR_Y) + c.r * 0.45;
+      if (p.y < gy) {
+        p.y = gy;
+        if (c.v.y < -0.6) { if (!c.hit) { SND.thud(c.size); dustBurst(p, 6); c.hit = c.t; } c.v.y *= -0.22; c.v.x *= 0.55; c.v.z *= 0.55; c.w.multiplyScalar(0.45); }
+        else { c.v.y = 0; c.v.x *= 0.9; c.v.z *= 0.9; c.w.multiplyScalar(0.9); if (!c.hit) c.hit = c.t; }
+      }
+    }
+    if (c.hit && c.t - c.hit > 1.4) {
+      const k = 1 - (c.t - c.hit - 1.4) / 0.8;
+      c.m.material.transparent = true; c.m.material.opacity = Math.max(0, k) * (mat === 'ice' ? 0.72 : 1);
+      if (k <= 0 || c.t > 8) { scene.remove(c.m); c.m.geometry.dispose(); c.m.material.dispose(); chunks.splice(i, 1); }
+    } else if (c.t > 8) { scene.remove(c.m); c.m.geometry.dispose(); c.m.material.dispose(); chunks.splice(i, 1); }
+  }
+  for (let i = 0; i < DUSTN; i++) {
+    if (dLife[i] <= 0) continue;
+    dLife[i] -= dt;
+    if (dLife[i] <= 0) { dPos[i * 3 + 1] = -99; continue; }
+    dVel[i * 3 + 1] -= 4 * dt;
+    dPos[i * 3] += dVel[i * 3] * dt; dPos[i * 3 + 1] += dVel[i * 3 + 1] * dt; dPos[i * 3 + 2] += dVel[i * 3 + 2] * dt;
+    if (dPos[i * 3 + 1] < FLOOR_Y + 0.01) { dPos[i * 3 + 1] = FLOOR_Y + 0.01; dVel[i * 3] *= 0.5; dVel[i * 3 + 1] = 0; dVel[i * 3 + 2] *= 0.5; }
+  }
+  dGeo.attributes.position.needsUpdate = true;
+  if (mat === 'ice' && S.melt > 0 && bb && !mode && !document.hidden) {
+    meltAcc += dt;
+    if (meltAcc > 1.6) {
+      meltAcc = 0; meltStep(); meltN++;
+      if (meltN % 4 === 0) separate(false);
+      remesh(); saveSoon();
+    }
+  }
+  R.render(scene, cam);
+  drawOverlay(now, dt);
+  requestAnimationFrame(tick);
+}
+
+/* ---------- boot ---------- */
+resize(); placeCam();
+(async () => {
+  let w = null;
+  const cur = lsGet('chokoku_cur');
+  if (cur) { try { w = await DB.get(cur); } catch (e) {} }
+  if (w) { try { restore(w); } catch (e) { w = null; } }
+  if (!w) newBlock('wood');
+  requestAnimationFrame(tick);
+})();
+addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
+window.__ck = { S, cutW(a, b) { placeCam(); performCut(toScreen(...a), toScreen(...b)); }, dbgNormal() { main.material = new THREE.MeshNormalMaterial({ flatShading: true }); }, performCut, get bb() { return bb; }, get F() { return F; }, get chunks() { return chunks; }, orb, newBlock, inside() { let n = 0; for (let i = 0; i < NN; i++) if (F[i] < 0) n++; return n; }, render() { placeCam(); R.render(scene, cam); }, step(t) { tick(performance.now() + t); } };
+}
+</script>
+</body>
+</html>
