@@ -348,6 +348,11 @@ function march(o, d) {
 
 /* ---------- slits ---------- */
 function inSlit(sl, x, y, z) {
+  if (sl.kind === 3) {
+    const E = sl.E, tol = h * 0.9;
+    for (let k = 0; k < 12; k += 4) if (E[k] * x + E[k + 1] * y + E[k + 2] * z - E[k + 3] < -tol) return false;
+    return true;
+  }
   if (sl.kind === 2) {
     const rx = x - sl.M[0], ry = y - sl.M[1], rz = z - sl.M[2];
     const s = rx * sl.u[0] + ry * sl.u[1] + rz * sl.u[2];
@@ -370,7 +375,8 @@ function inSlit(sl, x, y, z) {
 function markSlit(sl, rec) {
   if (!bb) return;
   const [nx, ny, nz] = sl.n, d = sl.d, id = sl.id;
-  const x0 = Math.max(0, bb[0] - 1), x1 = Math.min(NX - 2, bb[1] + 1), y0 = Math.max(0, bb[2] - 1), y1 = Math.min(NY - 2, bb[3] + 1), z0 = Math.max(0, bb[4] - 1), z1 = Math.min(NZ - 2, bb[5] + 1);
+  let x0 = Math.max(0, bb[0] - 1), x1 = Math.min(NX - 2, bb[1] + 1), y0 = Math.max(0, bb[2] - 1), y1 = Math.min(NY - 2, bb[3] + 1), z0 = Math.max(0, bb[4] - 1), z1 = Math.min(NZ - 2, bb[5] + 1);
+  if (sl.box) { x0 = Math.max(x0, sl.box[0]); x1 = Math.min(x1, sl.box[1]); y0 = Math.max(y0, sl.box[2]); y1 = Math.min(y1, sl.box[3]); z0 = Math.max(z0, sl.box[4]); z1 = Math.min(z1, sl.box[5]); }
   const lim = h * 1.75;
   const set = (A, i) => { if (rec) rec.push(A, i, A[i]); A[i] = id; };
   for (let z = z0; z <= z1; z++) { const Z = pz(z);
@@ -591,7 +597,7 @@ function markColors(geo) {
   const P = geo.attributes.position.array, Nm = geo.attributes.normal.array, n = P.length / 3;
   const col = new Float32Array(n * 3).fill(1);
   const mark = mat === 'ice' ? 1.75 : 0.3;
-  const open = slits.filter(s => s.live !== false);
+  const open = slits.filter(s => s.live !== false && s.kind !== 3);
   for (let v = 0; v < n; v++) {
     const x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2], ax = Nm[v * 3], ay = Nm[v * 3 + 1], az = Nm[v * 3 + 2];
     for (const s of open) {
@@ -608,6 +614,7 @@ function markColors(geo) {
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
 }
 function remesh() {
+  kVer++;
   main.geometry.dispose();
   if (!bb) { main.geometry = new THREE.BufferGeometry(); return; }
   const r = [Math.max(0, bb[0] - 2), Math.min(NX - 1, bb[1] + 2), Math.max(0, bb[2] - 2), Math.min(NY - 1, bb[3] + 2), Math.max(0, bb[4] - 2), Math.min(NZ - 1, bb[5] + 2)];
@@ -847,6 +854,160 @@ function commitCut(sl) {
   saveSoon();
 }
 
+/* ---------- knife: points connected on the surface ---------- */
+// tap = point, consecutive taps are joined by straight lines. tap the current point again = lift the knife.
+// when a new line closes a loop, the loop is spanned straight through (min-area triangles);
+// if that surface frees a piece, the piece comes off.
+const KP = [], KS = [];
+let kCur = -1, kVer = 0, kBusy = false, kFlash = null, kVisKey = '', kVisC = null;
+function kLift(i) { const P = KP[i]; return new THREE.Vector3(P.p[0] + P.n[0] * h * 0.3, P.p[1] + P.n[1] * h * 0.3, P.p[2] + P.n[2] * h * 0.3); }
+function kVis() {
+  const e = cam.matrixWorld.elements;
+  const key = kVer + '|' + W + 'x' + H + '|' + e.map(v => v.toFixed(4)).join(',');
+  if (key === kVisKey && kVisC) return kVisC;
+  kVisKey = key;
+  const C = cam.position;
+  const vis = q => { const d = q.clone().sub(C), dist = d.length(); const t = march(C, d.divideScalar(dist)); return !(t < dist - h * 2.5); };
+  const segs = KS.map(([a, b]) => {
+    const A = kLift(a), B = kLift(b), n = Math.min(28, Math.max(2, Math.ceil(A.distanceTo(B) / (h * 2.5)))), out = [];
+    for (let k = 0; k <= n; k++) { const P = A.clone().lerp(B, k / n); out.push([...toScreen(P.x, P.y, P.z), vis(P)]); }
+    return out;
+  });
+  const dots = KP.map((P, i) => { const q = kLift(i); return [...toScreen(q.x, q.y, q.z), vis(q)]; });
+  kVisC = { segs, dots };
+  return kVisC;
+}
+function kNear(x, y) {
+  const { dots } = kVis(); let best = -1, bd = 24;
+  dots.forEach((d, i) => { if (!d[2]) return; const dd = Math.hypot(d[0] - x, d[1] - y); if (dd < bd) { bd = dd; best = i; } });
+  return best;
+}
+function kHas(a, b) { return KS.some(s => (s[0] === a && s[1] === b) || (s[0] === b && s[1] === a)); }
+function kCycles(u, v) {
+  // simple paths v -> u not using the new edge (last in KS)
+  const adj = KP.map(() => []);
+  KS.forEach(([a, b], k) => { if (k === KS.length - 1) return; adj[a].push(b); adj[b].push(a); });
+  const out = [], seen = new Uint8Array(KP.length), path = [v];
+  seen[v] = 1;
+  const dfs = c => {
+    if (out.length >= 60) return;
+    if (c === u) { if (path.length >= 3) out.push(path.slice()); return; }
+    if (path.length >= 16) return;
+    for (const n of adj[c]) if (!seen[n]) { seen[n] = 1; path.push(n); dfs(n); path.pop(); seen[n] = 0; }
+  };
+  dfs(v);
+  return out;
+}
+function onSurf(a, b, c) {
+  // a triangle lying on the block's skin is not a cut
+  const t = h * 0.9, f = (u, v, w) => Math.abs(sample(a[0] * u + b[0] * v + c[0] * w, a[1] * u + b[1] * v + c[1] * w, a[2] * u + b[2] * v + c[2] * w)) < t;
+  return f(1 / 3, 1 / 3, 1 / 3) && f(0.5, 0.5, 0) && f(0, 0.5, 0.5) && f(0.5, 0, 0.5);
+}
+function minAreaTris(P) {
+  const n = P.length, cost = [], cut = [];
+  const area = (i, j, k) => { const a = P[i], b = P[j], c = P[k]; const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2]; return Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx); };
+  for (let i = 0; i < n; i++) { cost.push(new Float64Array(n)); cut.push(new Int16Array(n)); }
+  for (let len = 2; len < n; len++) for (let i = 0; i + len < n; i++) {
+    const j = i + len; let best = Infinity, bk = -1;
+    for (let k = i + 1; k < j; k++) { const c = cost[i][k] + cost[k][j] + (onSurf(P[i], P[k], P[j]) ? Infinity : area(i, k, j)); if (c < best) { best = c; bk = k; } }
+    cost[i][j] = best; cut[i][j] = bk;
+  }
+  if (!isFinite(cost[0][n - 1])) return [];
+  const tris = [];
+  const rec = (i, j) => { if (j - i < 2) return; const k = cut[i][j]; tris.push([i, k, j]); rec(i, k); rec(k, j); };
+  rec(0, n - 1);
+  return tris;
+}
+function triSlit(a, b, c) {
+  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), Cc = new THREE.Vector3(...c);
+  const n = new THREE.Vector3().crossVectors(B.clone().sub(A), Cc.clone().sub(A));
+  if (n.length() < h * h * 0.5) return null;
+  n.normalize();
+  const E = [];
+  for (const [p, q, r] of [[A, B, Cc], [B, Cc, A], [Cc, A, B]]) {
+    const m = new THREE.Vector3().crossVectors(n, q.clone().sub(p)).normalize();
+    if (r.clone().sub(p).dot(m) < 0) m.negate();
+    E.push(m.x, m.y, m.z, m.dot(p));
+  }
+  const g = v => [Math.floor((Math.min(A[v], B[v], Cc[v]) - (v === 'x' ? OX : v === 'y' ? OY : OZ)) / h) - 2, Math.ceil((Math.max(A[v], B[v], Cc[v]) - (v === 'x' ? OX : v === 'y' ? OY : OZ)) / h) + 2];
+  return { kind: 3, n: [n.x, n.y, n.z], d: n.dot(A), E, box: [...g('x'), ...g('y'), ...g('z')], tri: [a, b, c] };
+}
+function kTest(cyc) {
+  const sls = [], tris = minAreaTris(cyc.map(q => KP[q].p));
+  for (const [i, j, k] of tris) { const s = triSlit(KP[cyc[i]].p, KP[cyc[j]].p, KP[cyc[k]].p); if (s) sls.push(s); }
+  if (!sls.length || slits.length + sls.length >= 65000) return null;
+  const rec = [], n0 = slits.length;
+  for (const s of sls) { s.id = slits.length + 1; slits.push(s); markSlit(s, rec); }
+  const R0 = label();
+  let removed = 0;
+  if (R0) for (const pts of R0.lists.values()) removed += pts.length;
+  for (let i = rec.length - 3; i >= 0; i -= 3) rec[i][rec[i + 1]] = rec[i + 2];
+  slits.length = n0;
+  return { cyc, sls, removed, tris };
+}
+function kTryCut(u, v) {
+  let best = null;
+  for (const cyc of kCycles(u, v)) {
+    const r = kTest(cyc);
+    if (r && r.removed >= 25 && (!best || cyc.length > best.cyc.length || (cyc.length === best.cyc.length && r.removed > best.removed))) best = r;
+  }
+  if (!best) return false;
+  kBusy = true; kCur = -1; kVer++;
+  const segs = [];
+  const tri = best.tris;
+  const ek = new Set();
+  for (const t of tri) for (const [a, b] of [[t[0], t[1]], [t[1], t[2]], [t[2], t[0]]]) { const A = best.cyc[a], B = best.cyc[b], k = Math.min(A, B) + '-' + Math.max(A, B); if (!ek.has(k)) { ek.add(k); segs.push([kLift(A), kLift(B)]); } }
+  kFlash = { segs, t: 0 };
+  SND.swish(200);
+  setTimeout(() => {
+    kFlash = null;
+    audio();
+    for (const s of best.sls) { s.id = slits.length + 1; slits.push(s); markSlit(s); }
+    cuts++;
+    SND.cut();
+    const res = separate(false);
+    if (res.removed && mat === 'stone') { if (S.chip > 0 && res.cand.length) chipStone(res.cand); separate(true); }
+    remesh();
+    kCleanup(best.cyc);
+    kBusy = false;
+    saveSoon();
+  }, 420);
+  return true;
+}
+function kCleanup(cyc) {
+  const inCyc = new Set();
+  for (let i = 0; i < cyc.length; i++) { const a = cyc[i], b = cyc[(i + 1) % cyc.length]; inCyc.add(Math.min(a, b) + '-' + Math.max(a, b)); }
+  const near = i => Math.abs(sample(...KP[i].p)) < h * 1.5;
+  const cv = new Set(cyc);
+  const keepS = KS.filter(([a, b]) => !inCyc.has(Math.min(a, b) + '-' + Math.max(a, b)) && !(cv.has(a) && cv.has(b)) && near(a) && near(b));
+  const used = new Set(); keepS.forEach(([a, b]) => { used.add(a); used.add(b); });
+  const map = new Map(), NP = [];
+  KP.forEach((P, i) => { if (used.has(i)) { map.set(i, NP.length); NP.push(P); } });
+  KP.length = 0; KP.push(...NP);
+  KS.length = 0; KS.push(...keepS.map(([a, b]) => [map.get(a), map.get(b)]));
+  kCur = -1; kVer++;
+}
+function kTap(x, y) {
+  if (kBusy || !bb) return;
+  audio();
+  let j = kNear(x, y), isNew = false;
+  if (j < 0) {
+    const p = hitAt(x, y); if (!p) { kCur = -1; kVer++; return; }
+    KP.push({ p: p.toArray(), n: gradAt(p).toArray() }); j = KP.length - 1; isNew = true;
+  }
+  SND.chip();
+  if (kCur < 0) { kCur = j; kVer++; saveSoon(); return; }
+  if (j === kCur) { kCur = -1; kVer++; saveSoon(); return; }
+  const prev = kCur;
+  kCur = j; kVer++;
+  if (!kHas(prev, j)) {
+    KS.push([prev, j]);
+    if (!isNew && kTryCut(prev, j)) return;
+  }
+  saveSoon();
+}
+function kReset() { KP.length = 0; KS.length = 0; kCur = -1; kFlash = null; kBusy = false; kVer++; }
+
 /* ---------- sketch pen (lines stick to the surface) ---------- */
 const strokes = [];
 let curStroke = null, strokeDirty = false;
@@ -982,15 +1143,17 @@ function serialize() {
       if (BZ[i] && (a || F[i + SZ] < 0)) { bi.push(i * 3 + 2); bv.push(BZ[i]); }
     }
   }
-  return { id: workId, v: 1, tLeft, tLimit, done: wDone, name: wName, author: wAuthor, notes: wNotes, light: wLight, mat, res: S.res, resNow: NY - 8, q, bi: new Int32Array(bi), bv: new Uint16Array(bv), slits: slits.map(s => ({ ...s, ent: s.ent ? Array.from(s.ent) : undefined, ae: s.ae ? Array.from(s.ae) : undefined, jag: Array.from(s.jag) })), strokes: strokes.map(t => ({ c: t.c, pts: t.pts.slice(), nrm: t.nrm.slice(), wd: t.wd.slice() })), cuts, created, updated: Date.now(), thumb: wDone ? thumbStd() : thumb(), orb: { th: orb.th, ph: orb.ph } };
+  return { id: workId, v: 1, tLeft, tLimit, done: wDone, name: wName, author: wAuthor, notes: wNotes, light: wLight, mat, res: S.res, resNow: NY - 8, q, bi: new Int32Array(bi), bv: new Uint16Array(bv), slits: slits.map(s => ({ ...s, ent: s.ent ? Array.from(s.ent) : undefined, ae: s.ae ? Array.from(s.ae) : undefined, jag: s.jag ? Array.from(s.jag) : undefined })), kp: KP.map(P => ({ p: P.p.slice(), n: P.n.slice() })), ks: KS.map(e => e.slice()), strokes: strokes.map(t => ({ c: t.c, pts: t.pts.slice(), nrm: t.nrm.slice(), wd: t.wd.slice() })), cuts, created, updated: Date.now(), thumb: wDone ? thumbStd() : thumb(), orb: { th: orb.th, ph: orb.ph } };
 }
 function restore(w) {
   initGrid(w.resNow);
   const k = h / 20;
   for (let i = 0; i < NN; i++) F[i] = w.q[i] * k;
   for (let n = 0; n < w.bi.length; n++) { const e = w.bi[n], i = (e / 3) | 0, a = e % 3; (a === 0 ? BX : a === 1 ? BY : BZ)[i] = w.bv[n]; }
-  slits = w.slits.map(s => ({ ...s, ent: s.ent ? Float32Array.from(s.ent) : undefined, ae: s.ae ? Float32Array.from(s.ae) : undefined, jag: Float32Array.from(s.jag) }));
-  clearStrokes(); endPending();
+  slits = w.slits.map(s => ({ ...s, ent: s.ent ? Float32Array.from(s.ent) : undefined, ae: s.ae ? Float32Array.from(s.ae) : undefined, jag: s.jag ? Float32Array.from(s.jag) : undefined }));
+  clearStrokes(); endPending(); kReset();
+  for (const P of w.kp || []) KP.push({ p: P.p, n: P.n });
+  for (const e of w.ks || []) KS.push(e.slice());
   for (const t of w.strokes || []) { const st = { c: t.c, pts: t.pts, nrm: t.nrm, wd: t.wd }; strokes.push(st); showStroke(st); }
   mat = w.mat; workId = w.id; cuts = w.cuts || 0; created = w.created || Date.now();
   tLeft = w.tLeft ?? 300; tLimit = w.tLimit ?? 300;
@@ -1015,7 +1178,7 @@ async function saveNow() {
 function newBlock(m) {
   initGrid(S.res);
   mat = m; slits = []; cuts = 0; created = Date.now(); workId = 'w' + created.toString(36);
-  clearStrokes(); endPending();
+  clearStrokes(); endPending(); kReset();
   fillBlock(); bb = null; computeBB();
   wDone = false; wName = ''; wAuthor = ''; wNotes = []; wLight = 'sun'; tLimit = tLeft = (S.limit || 5) * 60;
   setMaterial(); dustColor(); remesh();
@@ -1030,7 +1193,7 @@ gl.addEventListener('contextmenu', e => e.preventDefault());
 function touchList() { return [...ptr.values()].filter(p => p.t === 'touch'); }
 function twoState() { const [a, b] = touchList(); return { mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) }; }
 function cancelGesture() {
-  if (mode === 'line') lineA = null;
+  if (mode === 'ktap') lineA = null;
   if (mode === 'pen' && curStroke) { if (curStroke.pts.length < 6) { disposeStroke(curStroke); strokes.splice(strokes.indexOf(curStroke), 1); } curStroke = null; }
   if (mode === 'handle' && pend) { pend.hs = null; refreshPend(); }
 }
@@ -1046,14 +1209,13 @@ gl.addEventListener('pointerdown', e => {
   if (e.pointerType === 'touch' && penSeen) { if (!mode) mode = 'orbit'; return; }
   if (mode) return;
   const x = e.clientX, y = e.clientY;
-  if (pend && tool === 'knife') {
-    const hs = handleScreen();
-    if (Math.hypot(x - hs[0], y - hs[1]) < 38) { mode = 'handle'; pend.hs = [x, y]; refreshPend(); return; }
+  if (tool === 'knife') {
+    if (kNear(x, y) >= 0 || hitAt(x, y)) { mode = 'ktap'; lineA = [x, y]; } else mode = 'orbit';
+    return;
   }
   if (!hitAt(x, y)) { mode = 'orbit'; return; }
   audio();
-  if (tool === 'pen') { mode = 'pen'; curStroke = null; penPoint(x, y, e.pointerType === 'pen' ? e.pressure : -1); }
-  else { endPending(); mode = 'line'; lineA = [x, y]; lineB = [x, y]; }
+  mode = 'pen'; curStroke = null; penPoint(x, y, e.pointerType === 'pen' ? e.pressure : -1);
 });
 gl.addEventListener('pointermove', e => {
   const p = ptr.get(e.pointerId); if (!p) return;
@@ -1075,7 +1237,7 @@ gl.addEventListener('pointermove', e => {
     if (two.d > 10 && s.d > 10) { userZoom = true; orb.dist = THREE.MathUtils.clamp(orb.dist * two.d / s.d, 2.2, 9); }
     two = s;
   }
-  else if (mode === 'line') lineB = [e.clientX, e.clientY];
+  else if (mode === 'ktap') { if (Math.hypot(e.clientX - lineA[0], e.clientY - lineA[1]) > 10) { mode = 'orbit'; lineA = null; orbitBy(dx, dy); } }
   else if (mode === 'handle') { pend.hs = [e.clientX, e.clientY]; refreshPend(); }
   else if (mode === 'pen') {
     const ev = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
@@ -1107,14 +1269,9 @@ function orbitBy(dx, dy) {
 function up(e) {
   if (!ptr.has(e.pointerId)) return;
   ptr.delete(e.pointerId);
-  if (mode === 'line' && lineA) {
-    const a = lineA, b = lineB; lineA = null;
-    if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 14) { pend = makePending(a, b); if (pend) SND.chip(); }
-    mode = null;
-  } else if (mode === 'handle') {
-    const sl = pend && pend.sl;
-    if (sl) { const A = toScreen(pend.A.x, pend.A.y, pend.A.z), B = toScreen(pend.B.x, pend.B.y, pend.B.z); flashes.push({ p0: A, p1: B, t: 0 }); SND.swish(200); commitCut(sl); }
-    endPending(); mode = null;
+  if (mode === 'ktap' && lineA) {
+    const a = lineA; lineA = null; mode = null;
+    kTap(a[0], a[1]);
   } else if (mode === 'pen') {
     if (curStroke) { if (curStroke.pts.length < 6) { disposeStroke(curStroke); strokes.splice(strokes.indexOf(curStroke), 1); } else showStroke(curStroke); }
     curStroke = null; mode = null; saveSoon();
@@ -1312,7 +1469,6 @@ $('#noteOk').onclick = () => {
 };
 
 const SL = [
-  { k: 'depth', name: '深さ', min: 0.3, max: 3, st: 0.05, f: v => '×' + v.toFixed(2) },
   { k: 'grain', name: '木目', min: 0, max: 1, st: 0.05, f: v => Math.round(v * 100) },
   { k: 'chip', name: '欠け', min: 0, max: 1, st: 0.05, f: v => Math.round(v * 100) },
   { k: 'melt', name: '溶け', min: 0, max: 1, st: 0.05, f: v => Math.round(v * 100) },
@@ -1328,7 +1484,7 @@ $('#resRow').onclick = e => { const b = e.target.closest('button'); if (!b) retu
 function setTool(t) {
   tool = t;
   $('#tKnife').classList.toggle('on', t === 'knife'); $('#tPen').classList.toggle('on', t === 'pen');
-  if (t === 'pen') endPending();
+  if (t === 'pen') { endPending(); kCur = -1; kVer++; }
 }
 $('#tKnife').onclick = () => { closePops(); setTool('knife'); };
 $('#tPen').onclick = () => {
@@ -1396,7 +1552,7 @@ function drawOverlay(now, dt) {
   oc.clearRect(0, 0, W, H);
   oc.lineCap = 'round';
   const seg = (a, b, col, w) => { oc.strokeStyle = col; oc.lineWidth = w; oc.beginPath(); oc.moveTo(a[0], a[1]); oc.lineTo(b[0], b[1]); oc.stroke(); };
-  if (mode === 'line' && lineA) { seg(lineA, lineB, 'rgba(255,255,255,.2)', 10); seg(lineA, lineB, 'rgba(255,255,255,.95)', 2); }
+  if (screen === 'carve' && (KP.length || kFlash)) drawKnife(now, dt, seg);
   if (pend) {
     const A = toScreen(pend.A.x, pend.A.y, pend.A.z), B = toScreen(pend.B.x, pend.B.y, pend.B.z), Ms = toScreen(pend.M.x, pend.M.y, pend.M.z);
     seg(A, B, 'rgba(255,255,255,.25)', 8); seg(A, B, 'rgba(255,255,255,.95)', 2.5);
@@ -1415,19 +1571,18 @@ function drawOverlay(now, dt) {
   // hints, no words
   if (screen === 'stand') drawFlags(now);
   if (screen !== 'carve') return;
-  if (cuts === 0 && !mode && !pend && bb && tool === 'knife') {
-    const c = toScreen(0, 0.05, 0), top = toScreen(0, BLK.y1, 0), s = Math.abs(c[1] - top[1]) * 0.9;
-    const ph = (now / 3200) % 1, al = Math.min(1, ph * 4) * (1 - Math.max(0, ph - 0.85) / 0.15);
-    const A = [c[0] - s * 0.55, c[1] - s * 0.3], B = [c[0] + s * 0.35, c[1] - s * 0.05];
-    const t = Math.min(1, ph / 0.35), P = [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t];
-    oc.setLineDash([6, 8]); seg(A, P, `rgba(255,255,255,${0.6 * al})`, 2); oc.setLineDash([]);
-    if (ph < 0.38) { oc.fillStyle = `rgba(255,255,255,${0.45 * al})`; oc.beginPath(); oc.arc(P[0], P[1], 13, 0, 6.29); oc.fill(); }
-    else {
-      const M = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], q = Math.min(1, (ph - 0.42) / 0.35), Hh = [M[0] + s * 0.25 * q, M[1] + s * 0.3 * q];
-      oc.setLineDash([4, 5]); seg(M, Hh, `rgba(255,120,100,${0.8 * al})`, 2); oc.setLineDash([]);
-      oc.fillStyle = `rgba(255,255,255,${0.8 * al})`; oc.strokeStyle = `rgba(255,90,74,${al})`; oc.lineWidth = 3;
-      oc.beginPath(); oc.arc(Hh[0], Hh[1], 11, 0, 6.29); oc.fill(); oc.stroke();
-    }
+  if (cuts === 0 && !KP.length && !mode && bb && tool === 'knife') {
+    // hint: tap, tap, tap... the dots join up
+    const c = toScreen(0, 0.05, 0), top = toScreen(0, BLK.y1, 0), sz = Math.abs(c[1] - top[1]) * 0.8;
+    const ph = (now / 3600) % 1, al = 1 - Math.max(0, ph - 0.82) / 0.18;
+    const D = [[-0.5, -0.35], [0.3, -0.2], [0.25, 0.3], [-0.45, 0.2]].map(q => [c[0] + q[0] * sz, c[1] + q[1] * sz]);
+    const nOn = Math.min(4, Math.floor(ph / 0.15) + 1);
+    oc.strokeStyle = `rgba(255,255,255,${0.55 * al})`; oc.lineWidth = 2; oc.beginPath();
+    for (let i = 0; i < nOn; i++) i ? oc.lineTo(D[i][0], D[i][1]) : oc.moveTo(D[i][0], D[i][1]);
+    oc.stroke();
+    for (let i = 0; i < nOn; i++) { oc.fillStyle = `rgba(255,255,255,${0.75 * al})`; oc.beginPath(); oc.arc(D[i][0], D[i][1], 5, 0, 6.29); oc.fill(); }
+    const tp = (ph % 0.15) / 0.15, L2 = D[nOn - 1];
+    if (ph < 0.6) { oc.strokeStyle = `rgba(255,255,255,${0.5 * (1 - tp)})`; oc.lineWidth = 2; oc.beginPath(); oc.arc(L2[0], L2[1], 8 + tp * 16, 0, 6.29); oc.stroke(); }
   }
   if (!rotated && !mode) {
     const cx = W / 2, cy = Math.max(70, H * 0.13), sw = Math.sin(now / 600) * 50;
@@ -1436,6 +1591,35 @@ function drawOverlay(now, dt) {
   }
 }
 
+function drawKnife(now, dt, seg) {
+  const { segs, dots } = kVis();
+  oc.lineCap = 'round';
+  const runs = (vis, col, w) => {
+    oc.strokeStyle = col; oc.lineWidth = w; oc.beginPath();
+    for (const pts of segs) { let on = false; for (let k = 0; k < pts.length; k++) { const q = pts[k], v = vis ? q[2] : !q[2]; if (v) { on ? oc.lineTo(q[0], q[1]) : oc.moveTo(q[0], q[1]); on = true; } else on = false; } }
+    oc.stroke();
+  };
+  // behind the block: a faint dotted line, like a hidden edge in a sketch
+  oc.setLineDash([2, 5]); runs(false, 'rgba(255,190,170,.45)', 1.6); oc.setLineDash([]);
+  oc.lineJoin = 'round';
+  runs(true, 'rgba(40,10,5,.45)', 5); runs(true, '#ff5a4a', 2.6);
+  dots.forEach((d, i) => {
+    if (!d[2]) return;
+    oc.fillStyle = '#ff5a4a'; oc.strokeStyle = '#fff'; oc.lineWidth = 1.6;
+    oc.beginPath(); oc.arc(d[0], d[1], i === kCur ? 6.5 : 4.6, 0, 6.29); oc.fill(); oc.stroke();
+  });
+  if (kCur >= 0 && dots[kCur] && dots[kCur][2]) {
+    const d = dots[kCur], k = (now / 900) % 1;
+    oc.strokeStyle = `rgba(255,255,255,${0.85 * (1 - k)})`; oc.lineWidth = 2; oc.beginPath(); oc.arc(d[0], d[1], 9 + k * 12, 0, 6.29); oc.stroke();
+  }
+  if (kFlash) {
+    kFlash.t += dt;
+    const al = Math.min(1, kFlash.t * 8);
+    oc.setLineDash([7, 6]);
+    for (const [A, B] of kFlash.segs) seg(toScreen(A.x, A.y, A.z), toScreen(B.x, B.y, B.z), `rgba(255,230,190,${al})`, 2.4);
+    oc.setLineDash([]);
+  }
+}
 function drawFlags(now) {
   const C = cam.position;
   for (const n of wNotes) {
@@ -1529,7 +1713,7 @@ resize(); placeCam();
   requestAnimationFrame(tick);
 })();
 addEventListener('visibilitychange', () => { if (document.hidden && screen !== 'start' && screen !== 'expo') saveNow(); });
-window.__ck = { get hall() { return { n: hallItems.length, phi: hallPhi, front: frontIndex(), names: hallItems.map(i => i.m.name) }; }, setTime(t) { tLeft = t; }, get dbg() { return { mode, lp: !!lp, lpMoved: lp && lp.moved, screen }; }, setScreen, get screen() { return screen; }, get notes() { return wNotes; }, addNote(q, t) { noteAt = { p: q, n: gradAt(new THREE.Vector3(...q)).toArray() }; $('#noteText').value = t; $('#noteOk').onclick(); }, get handle() { return pend ? handleScreen() : null; }, S, cutIn(a, b, L, tilt = 0) { placeCam(); const p0 = toScreen(...a), p1 = toScreen(...b); pend = makePending(p0, p1); if (!pend) return 'nopend'; const d = pend.D0.clone().multiplyScalar(Math.cos(tilt)).addScaledVector(pend.w, Math.sin(tilt)); const F2 = pend.M.clone().addScaledVector(d, L); pend.hs = toScreen(F2.x, F2.y, F2.z); refreshPend(); runPreview(); const n = prevMeshes.length; const sl = pend.sl; const info = sl ? { n, L: sl.L, ae: Array.from(sl.ae).slice(0, 48).map(v => +v.toFixed(3)), dn: sl.dn.map(v => +v.toFixed(2)), u: sl.u.map(v => +v.toFixed(2)), M: sl.M.map(v => +v.toFixed(2)), s: [sl.s0, sl.s1, sl.e0, sl.e1].map(v => +v.toFixed(2)), D0: pend.D0.toArray().map(v => +v.toFixed(2)) } : { n, nosl: 1, hs: pend.hs }; if (sl) commitCut(sl); endPending(); return JSON.stringify(info); }, dbgNormal() { main.material = new THREE.MeshNormalMaterial({ flatShading: true }); }, get strokes() { return strokes; }, penAt(pts) { placeCam(); curStroke = null; for (const q of pts) { const sp = toScreen(...q); penPoint(sp[0], sp[1], -1); } if (curStroke) showStroke(curStroke); curStroke = null; saveSoon(); }, get bb() { return bb; }, get F() { return F; }, get chunks() { return chunks; }, orb, newBlock, inside() { let n = 0; for (let i = 0; i < NN; i++) if (F[i] < 0) n++; return n; }, render() { placeCam(); R.render(scene, cam); }, step(t) { tick(performance.now() + t); } };
+window.__ck = { kDbg() { const u = KS[KS.length - 1]; const cy = kCycles(u[0], u[1]); return cy.map(c => { const r = kTest(c); return { c, rem: r && r.removed, nt: r && r.sls.length }; }); }, KP, KS, kTapW(q) { placeCam(); cam.updateMatrixWorld(); const s = toScreen(...q); kTap(s[0], s[1]); return { np: KP.length, ns: KS.length, cur: kCur, busy: kBusy }; }, get kn() { return { np: KP.length, ns: KS.length, cur: kCur, busy: kBusy, cuts }; }, get hall() { return { n: hallItems.length, phi: hallPhi, front: frontIndex(), names: hallItems.map(i => i.m.name) }; }, setTime(t) { tLeft = t; }, get dbg() { return { mode, lp: !!lp, lpMoved: lp && lp.moved, screen }; }, setScreen, get screen() { return screen; }, get notes() { return wNotes; }, addNote(q, t) { noteAt = { p: q, n: gradAt(new THREE.Vector3(...q)).toArray() }; $('#noteText').value = t; $('#noteOk').onclick(); }, get handle() { return pend ? handleScreen() : null; }, S, cutIn(a, b, L, tilt = 0) { placeCam(); const p0 = toScreen(...a), p1 = toScreen(...b); pend = makePending(p0, p1); if (!pend) return 'nopend'; const d = pend.D0.clone().multiplyScalar(Math.cos(tilt)).addScaledVector(pend.w, Math.sin(tilt)); const F2 = pend.M.clone().addScaledVector(d, L); pend.hs = toScreen(F2.x, F2.y, F2.z); refreshPend(); runPreview(); const n = prevMeshes.length; const sl = pend.sl; const info = sl ? { n, L: sl.L, ae: Array.from(sl.ae).slice(0, 48).map(v => +v.toFixed(3)), dn: sl.dn.map(v => +v.toFixed(2)), u: sl.u.map(v => +v.toFixed(2)), M: sl.M.map(v => +v.toFixed(2)), s: [sl.s0, sl.s1, sl.e0, sl.e1].map(v => +v.toFixed(2)), D0: pend.D0.toArray().map(v => +v.toFixed(2)) } : { n, nosl: 1, hs: pend.hs }; if (sl) commitCut(sl); endPending(); return JSON.stringify(info); }, dbgNormal() { main.material = new THREE.MeshNormalMaterial({ flatShading: true }); }, get strokes() { return strokes; }, penAt(pts) { placeCam(); curStroke = null; for (const q of pts) { const sp = toScreen(...q); penPoint(sp[0], sp[1], -1); } if (curStroke) showStroke(curStroke); curStroke = null; saveSoon(); }, get bb() { return bb; }, get F() { return F; }, get chunks() { return chunks; }, orb, newBlock, inside() { let n = 0; for (let i = 0; i < NN; i++) if (F[i] < 0) n++; return n; }, render() { placeCam(); R.render(scene, cam); }, step(t) { tick(performance.now() + t); } };
 }
 </script>
 </body>
