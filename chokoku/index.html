@@ -20,11 +20,11 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 #gl,#ov{position:fixed;inset:0;width:100vw;height:100vh;display:block}
 #gl{touch-action:none}
 #ov{pointer-events:none}
-.fab{position:fixed;bottom:calc(14px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:50%;background:var(--panel);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:grid;place-items:center;box-shadow:0 4px 18px rgba(0,0,0,.35)}
+.fab{z-index:6;position:fixed;bottom:calc(14px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:50%;background:var(--panel);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:grid;place-items:center;box-shadow:0 4px 18px rgba(0,0,0,.35)}
 #matBtn{left:14px}
 #gearBtn{right:14px}
 .cube{width:24px;height:24px;border-radius:5px;box-shadow:inset -6px -6px 0 rgba(0,0,0,.22),inset 3px 3px 0 rgba(255,255,255,.25)}
-.pop{position:fixed;bottom:calc(80px + env(safe-area-inset-bottom));background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:16px;padding:12px;box-shadow:0 8px 30px rgba(0,0,0,.45);display:none;max-width:calc(100vw - 28px)}
+.pop{z-index:7;position:fixed;bottom:calc(80px + env(safe-area-inset-bottom));background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:16px;padding:12px;box-shadow:0 8px 30px rgba(0,0,0,.45);display:none;max-width:calc(100vw - 28px)}
 .pop.on{display:block}
 #sheet{left:14px;width:300px}
 #settings{right:14px;width:260px}
@@ -51,12 +51,82 @@ input[type=range]{width:100%;accent-color:var(--acc);height:28px}
 <canvas id="ov"></canvas>
 <div id="busy">…</div>
 
-<button class="fab" id="matBtn" aria-label="素材と新しい塊"><div class="cube" id="matSw"></div></button>
-<div class="pop" id="sheet">
-  <div class="mats" id="mats"></div>
-  <div class="shelf" id="shelf"></div>
+<style>
+.top{z-index:3;position:fixed;top:calc(12px + env(safe-area-inset-top));height:44px;padding:0 18px;border-radius:22px;background:var(--panel);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:flex;align-items:center;gap:8px;box-shadow:0 4px 18px rgba(0,0,0,.35);font-weight:700}
+#finBtn{right:14px;background:var(--acc);color:#222}
+#backBtn{left:14px}
+#standTitle{left:50%;transform:translateX(-50%);max-width:60vw;font-weight:500;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scr{position:fixed;inset:0;display:none;z-index:5}
+.scr.on{display:flex}
+#startScr{background:rgba(20,22,26,.78);flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:24px;text-align:center}
+#startScr h1{margin:0;font-size:44px;line-height:1.05;letter-spacing:.04em}
+#startScr .theme{color:var(--dim);font-size:15px}
+.mats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;width:min(420px,90vw)}
+.mats button{display:grid;justify-items:center;gap:8px;padding:16px 6px;border-radius:16px;background:rgba(255,255,255,.07);font-size:17px}
+.mats button .cube{width:58px;height:58px;border-radius:10px}
+.mats button:active{background:rgba(255,181,71,.3)}
+.btn{height:48px;padding:0 26px;border-radius:24px;background:rgba(255,255,255,.1);font-weight:700;font-size:16px}
+.btn.pri{background:var(--acc);color:#222}
+.row2{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+#finScr{inset:auto 0 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);flex-direction:column;gap:10px;align-items:center;border-radius:20px 20px 0 0}
+#finScr input{width:min(420px,90vw);height:46px;border-radius:12px;border:0;background:rgba(255,255,255,.1);color:var(--ink);font:inherit;font-size:17px;padding:0 14px}
+#standBar{inset:auto 0 calc(14px + env(safe-area-inset-bottom)) 0;justify-content:center;gap:8px;flex-wrap:wrap;padding:0 12px;pointer-events:none}
+#standBar>*{pointer-events:auto}
+.chip{height:44px;padding:0 16px;border-radius:22px;background:var(--panel);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-weight:500}
+.chip.on{background:#fff;color:#222}
+#noteModal{background:rgba(0,0,0,.45);align-items:center;justify-content:center}
+#noteBox{width:min(360px,88vw);padding:16px;border-radius:14px;background:#ffd84a;color:#3a2a10;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+#noteBox textarea{width:100%;height:90px;border:0;background:transparent;font:inherit;font-size:18px;color:inherit;resize:none;outline:none}
+#noteBox .row2{justify-content:flex-end}
+#noteBox .btn{background:rgba(0,0,0,.12);color:#3a2a10;height:42px}
+#noteBox .btn.pri{background:#3a2a10;color:#ffd84a}
+#bubble{position:fixed;z-index:4;display:none;max-width:220px;padding:10px 12px;border-radius:8px;background:#ffd84a;color:#3a2a10;font-size:16px;box-shadow:0 6px 18px rgba(0,0,0,.35);pointer-events:none;white-space:pre-wrap;word-break:break-word}
+#expoScr{background:#e9e4da;color:#2a2622;flex-direction:column;align-items:center;padding:calc(14px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom))}
+#expoScr h2{margin:4px 0 2px;font-size:clamp(22px,4.2vw,34px);line-height:1.1}
+#expoScr .sub{font-size:14px;color:#7a7066;margin-bottom:6px}
+#tiers{flex:1;width:100%;max-width:980px;display:grid;grid-template-rows:1.5fr 1.1fr .9fr;gap:10px;min-height:0}
+.tier{display:flex;justify-content:center;align-items:flex-end;gap:10px;border-bottom:8px solid #cfc8bb;padding-bottom:4px;min-height:0}
+.wk{height:100%;aspect-ratio:4/5.6;max-width:31%;display:flex;flex-direction:column;align-items:center;min-height:0;color:#2a2622;position:relative}
+.t1 .wk{max-width:23%}.t2 .wk{max-width:15.5%}
+.wk img{flex:1;min-height:0;width:100%;object-fit:cover;border-radius:8px;background:#1f2227}
+.wk .nm{font-size:13px;font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:3px}
+.wk .au{font-size:11px;color:#7a7066;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wk .cnt{position:absolute;top:4px;right:4px;background:#ffd84a;color:#3a2a10;font-size:12px;border-radius:5px;padding:1px 6px}
+.t2 .nm,.t2 .au{font-size:10px}
+#expoFoot{display:flex;align-items:center;gap:14px;margin-top:8px}
+#expoFoot .btn{background:#2a2622;color:#e9e4da}
+#expoFoot .btn.pri{background:var(--acc);color:#222}
+.pg{width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,.08);font-size:20px}
+#expoEmpty{display:none;color:#7a7066;margin:auto}
+</style>
+<button class="fab" id="homeBtn" aria-label="はじめにもどる" style="left:14px"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#eef0f2" stroke-width="2" stroke-linejoin="round"><path d="M4 11 L12 4 L20 11 V20 H14 V14 H10 V20 H4 Z"/></svg></button>
+<button class="top" id="finBtn">完成</button>
+<button class="top" id="backBtn">‹ 展覧会</button>
+<div class="top" id="standTitle"></div>
+<div class="scr" id="standBar">
+  <button class="chip" data-l="sun">日なた</button><button class="chip" data-l="shade">木陰</button><button class="chip" data-l="night">夜灯り</button>
+  <button class="chip pri" id="toExpo" style="background:var(--acc);color:#222;font-weight:700">展覧会へ</button>
 </div>
-
+<div class="scr" id="finScr">
+  <input id="wName" maxlength="24" placeholder="作品名" autocomplete="off">
+  <input id="wAuthor" maxlength="16" placeholder="作者名" autocomplete="off">
+  <div class="row2"><button class="btn" id="finBack">もう少し彫る</button><button class="btn pri" id="finOk">鑑賞台に置く</button></div>
+</div>
+<div class="scr" id="startScr">
+  <h1>彫刻工房</h1>
+  <div class="theme" id="startTheme"></div>
+  <div class="mats" id="mats"></div>
+  <div class="row2"><button class="btn" id="contBtn" style="display:none">つづきから</button><button class="btn" id="expoBtn">展覧会を見る</button></div>
+</div>
+<div class="scr" id="expoScr">
+  <h2 id="expoTitle"></h2>
+  <div class="sub" id="expoSub"></div>
+  <div id="tiers"></div>
+  <div id="expoEmpty">まだ作品がありません</div>
+  <div id="expoFoot"><button class="pg" id="pgPrev" aria-label="前のページ">‹</button><span id="pgNo"></span><button class="pg" id="pgNext" aria-label="次のページ">›</button><button class="btn pri" id="expoStart">彫りはじめる</button></div>
+</div>
+<div class="scr" id="noteModal"><div id="noteBox"><textarea id="noteText" maxlength="40" placeholder="ひとこと"></textarea><div class="row2"><button class="btn" id="noteNo">やめる</button><button class="btn pri" id="noteOk">貼る</button></div></div></div>
+<div id="bubble"></div>
 <style>
 #tools{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:6px;padding:6px;border-radius:32px;background:var(--panel);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 4px 18px rgba(0,0,0,.35)}
 #tools button{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;position:relative}
@@ -85,6 +155,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:28px}
 <div class="pop" id="settings">
   <div id="sliders"></div>
   <div class="res" id="resRow"><span>細かさ</span></div>
+  <label class="row" style="grid-template-columns:4.2em 1fr"><span>テーマ</span><input id="themeIn" maxlength="20" style="height:36px;border-radius:8px;border:0;background:rgba(255,255,255,.1);color:var(--ink);font:inherit;padding:0 10px"></label>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
@@ -98,7 +169,7 @@ const MATS = [
 ];
 const lsGet = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
-const S = Object.assign({ depth: 1, grain: 0.5, chip: 0.5, melt: 0.3, res: 96, penC: '#3a2a1e', penHSV: [25, 0.48, 0.23], penW: 0.008, recent: ['#3a2a1e', '#1f4fa8', '#c0392b', '#ffffff'] }, lsGet('chokoku_set') || {});
+const S = Object.assign({ depth: 1, grain: 0.5, chip: 0.5, melt: 0.3, res: 96, theme: '自由', penC: '#3a2a1e', penHSV: [25, 0.48, 0.23], penW: 0.008, recent: ['#3a2a1e', '#1f4fa8', '#c0392b', '#ffffff'] }, lsGet('chokoku_set') || {});
 
 /* ---------- three ---------- */
 const gl = $('#gl'), ov = $('#ov'), oc = ov.getContext('2d');
@@ -130,7 +201,7 @@ function placeCam() {
   panel(6, 1, 0xffffff, 2.5, 0, 4.9, -2);
   scene.environment = pm.fromScene(es, 0.04).texture;
 }
-scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x3a2f28, 0.55));
+const hemi = new THREE.HemisphereLight(0xdfe8ff, 0x3a2f28, 0.55); scene.add(hemi);
 const key = new THREE.DirectionalLight(0xfff2e0, 2.3);
 key.position.set(2.4, 4.2, 2.2);
 key.castShadow = true;
@@ -496,7 +567,7 @@ function setMaterial() {
   mainMat.dispose();
   mainMat = makeMat(mat);
   main.material = mainMat;
-  $('#matSw').style.background = MATS.find(m => m.k === mat).sw;
+
 }
 function markColors(geo) {
   const P = geo.attributes.position.array, Nm = geo.attributes.normal.array, n = P.length / 3;
@@ -840,17 +911,26 @@ const DB = {
     if (this.db) return Promise.resolve(this.db);
     return new Promise((res, rej) => {
       try {
-        const r = indexedDB.open('chokoku', 1);
-        r.onupgradeneeded = () => r.result.createObjectStore('works', { keyPath: 'id' });
+        const r = indexedDB.open('chokoku', 2);
+        r.onupgradeneeded = () => { const db = r.result; if (!db.objectStoreNames.contains('works')) db.createObjectStore('works', { keyPath: 'id' }); if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', { keyPath: 'id' }); };
         r.onsuccess = () => res(this.db = r.result); r.onerror = () => rej(r.error);
       } catch (e) { rej(e); }
     });
   },
-  async tx(mode, fn) { const db = await this.open(); return new Promise((res, rej) => { const t = db.transaction('works', mode); const r = fn(t.objectStore('works')); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); }); },
-  put(o) { return this.tx('readwrite', s => s.put(o)); },
-  get(id) { return this.tx('readonly', s => s.get(id)); },
-  all() { return this.tx('readonly', s => s.getAll()); },
+  async tx(st, mode, fn) { const db = await this.open(); return new Promise((res, rej) => { const t = db.transaction(st, mode); const r = fn(t.objectStore(st)); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); }); },
+  put(o) { return this.tx('works', 'readwrite', s => s.put(o)); },
+  putMeta(o) { return this.tx('meta', 'readwrite', s => s.put(o)); },
+  get(id) { return this.tx('works', 'readonly', s => s.get(id)); },
+  allMeta() { return this.tx('meta', 'readonly', s => s.getAll()); },
 };
+let wDone = false, wName = '', wAuthor = '', wNotes = [], wLight = 'sun', canSave = false;
+function thumbStd() {
+  const keep = { th: orb.th, ph: orb.ph, dist: orb.dist };
+  Object.assign(orb, { th: 0.62, ph: 1.18 }); placeCam();
+  const t = thumb();
+  Object.assign(orb, keep); placeCam();
+  return t;
+}
 function thumb() {
   try {
     R.render(scene, cam);
@@ -873,7 +953,7 @@ function serialize() {
       if (BZ[i] && (a || F[i + SZ] < 0)) { bi.push(i * 3 + 2); bv.push(BZ[i]); }
     }
   }
-  return { id: workId, v: 1, mat, res: S.res, resNow: NY - 8, q, bi: new Int32Array(bi), bv: new Uint16Array(bv), slits: slits.map(s => ({ ...s, ent: s.ent ? Array.from(s.ent) : undefined, ae: s.ae ? Array.from(s.ae) : undefined, jag: Array.from(s.jag) })), strokes: strokes.map(t => ({ c: t.c, pts: t.pts.slice(), nrm: t.nrm.slice(), wd: t.wd.slice() })), cuts, created, updated: Date.now(), thumb: thumb(), orb: { th: orb.th, ph: orb.ph } };
+  return { id: workId, v: 1, done: wDone, name: wName, author: wAuthor, notes: wNotes, light: wLight, mat, res: S.res, resNow: NY - 8, q, bi: new Int32Array(bi), bv: new Uint16Array(bv), slits: slits.map(s => ({ ...s, ent: s.ent ? Array.from(s.ent) : undefined, ae: s.ae ? Array.from(s.ae) : undefined, jag: Array.from(s.jag) })), strokes: strokes.map(t => ({ c: t.c, pts: t.pts.slice(), nrm: t.nrm.slice(), wd: t.wd.slice() })), cuts, created, updated: Date.now(), thumb: wDone ? thumbStd() : thumb(), orb: { th: orb.th, ph: orb.ph } };
 }
 function restore(w) {
   initGrid(w.resNow);
@@ -884,6 +964,7 @@ function restore(w) {
   clearStrokes(); endPending();
   for (const t of w.strokes || []) { const st = { c: t.c, pts: t.pts, nrm: t.nrm, wd: t.wd }; strokes.push(st); showStroke(st); }
   mat = w.mat; workId = w.id; cuts = w.cuts || 0; created = w.created || Date.now();
+  wDone = !!w.done; wName = w.name || ''; wAuthor = w.author || ''; wNotes = w.notes || []; wLight = w.light || 'sun';
   if (w.orb) Object.assign(orb, w.orb);
   bb = null; computeBB(); setMaterial(); dustColor(); remesh();
 }
@@ -891,16 +972,21 @@ let saveT = 0;
 function saveSoon() { clearTimeout(saveT); saveT = setTimeout(saveNow, 900); }
 async function saveNow() {
   clearTimeout(saveT);
-  if (!workId) return;
-  try { await DB.put(serialize()); lsSet('chokoku_cur', workId); } catch (e) {}
+  if (!workId || !canSave) return;
+  try {
+    const w = serialize();
+    await DB.put(w);
+    await DB.putMeta({ id: w.id, done: w.done, name: w.name, author: w.author, n: w.notes.length, thumb: w.thumb, created: w.created, updated: w.updated, mat: w.mat });
+    lsSet('chokoku_cur', wDone ? null : workId);
+  } catch (e) {}
 }
 function newBlock(m) {
   initGrid(S.res);
   mat = m; slits = []; cuts = 0; created = Date.now(); workId = 'w' + created.toString(36);
   clearStrokes(); endPending();
   fillBlock(); bb = null; computeBB();
+  wDone = false; wName = ''; wAuthor = ''; wNotes = []; wLight = 'sun';
   setMaterial(); dustColor(); remesh();
-  lsSet('chokoku_cur', workId);
 }
 
 /* ---------- input ---------- */
@@ -922,6 +1008,7 @@ gl.addEventListener('pointerdown', e => {
   try { gl.setPointerCapture(e.pointerId); } catch (err) {}
   ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, t: e.pointerType });
   if (e.pointerType === 'pen') penSeen = true;
+  if (screen !== 'carve') { viewDown(e); return; }
   if (e.pointerType === 'mouse' && e.button !== 0) { mode = 'orbit'; return; }
   if (e.pointerType === 'touch' && touchList().length >= 2) { cancelGesture(); mode = 'two'; two = twoState(); return; }
   if (e.pointerType === 'touch' && penSeen) { if (!mode) mode = 'orbit'; return; }
@@ -940,7 +1027,10 @@ gl.addEventListener('pointermove', e => {
   const p = ptr.get(e.pointerId); if (!p) return;
   const dx = e.clientX - p.x, dy = e.clientY - p.y;
   p.x = e.clientX; p.y = e.clientY;
-  if (mode === 'orbit') orbitBy(dx, dy);
+  if (mode === 'orbit') {
+    if (lp && !lp.moved) { if (Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 9) { lp.moved = true; clearTimeout(lp.t); } else return; }
+    orbitBy(dx, dy);
+  }
   else if (mode === 'two') {
     if (p.t !== 'touch' || touchList().length < 2) return;
     const s = twoState();
@@ -955,6 +1045,22 @@ gl.addEventListener('pointermove', e => {
     for (const c of ev.length ? ev : [e]) penPoint(c.clientX, c.clientY, e.pointerType === 'pen' ? c.pressure : -1);
   }
 });
+let lp = null;
+function cancelLP() { if (lp) { clearTimeout(lp.t); lp = null; } }
+function viewDown(e) {
+  if (screen !== 'stand' && screen !== 'finish') return;
+  if (e.pointerType === 'mouse' && e.button !== 0) { mode = 'orbit'; return; }
+  if (e.pointerType === 'touch' && touchList().length >= 2) { cancelLP(); mode = 'two'; two = twoState(); return; }
+  if (mode) return;
+  if (screen === 'stand') {
+    const fi = flagAt(e.clientX, e.clientY);
+    if (fi >= 0) { showNote(fi); mode = 'wait'; return; }
+    hideNote();
+    const x = e.clientX, y = e.clientY;
+    lp = { x, y, moved: false, t: setTimeout(() => { if (lp && !lp.moved && mode === 'orbit') { const p = hitAt(x, y); if (p) { mode = 'wait'; openNoteInput(p); } } }, 480) };
+  }
+  mode = 'orbit';
+}
 function orbitBy(dx, dy) {
   orb.th -= dx * 0.008; orb.ph = THREE.MathUtils.clamp(orb.ph - dy * 0.008, 0.18, 1.72);
   if (!rotated && Math.hypot(dx, dy) > 2) { rotated = true; lsSet('chokoku_rot', 1); }
@@ -974,7 +1080,7 @@ function up(e) {
     if (curStroke) { if (curStroke.pts.length < 6) { disposeStroke(curStroke); strokes.splice(strokes.indexOf(curStroke), 1); } else showStroke(curStroke); }
     curStroke = null; mode = null; saveSoon();
   }
-  if (ptr.size === 0) { if (mode === 'orbit' || mode === 'two' || mode === 'wait') saveOrbSoon(); mode = null; }
+  if (ptr.size === 0) { cancelLP(); if (screen === 'carve' && (mode === 'orbit' || mode === 'two' || mode === 'wait')) saveOrbSoon(); mode = null; }
   else if (mode === 'two') mode = 'wait';
 }
 gl.addEventListener('pointerup', up);
@@ -984,27 +1090,126 @@ let orbT = 0;
 function saveOrbSoon() { clearTimeout(orbT); orbT = setTimeout(saveSoon, 1500); }
 
 /* ---------- UI ---------- */
-const sheet = $('#sheet'), settings = $('#settings');
-function closePops() { sheet.classList.remove('on'); settings.classList.remove('on'); $('#penPop').classList.remove('on'); }
-$('#matBtn').onclick = async () => { const on = !sheet.classList.contains('on'); closePops(); if (on) { await saveNow(); renderShelf(); sheet.classList.add('on'); } };
-$('#gearBtn').onclick = () => { const on = !settings.classList.contains('on'); closePops(); if (on) settings.classList.add('on'); };
+const settings = $('#settings');
+function closePops() { settings.classList.remove('on'); $('#penPop').classList.remove('on'); }
 $('#mats').innerHTML = MATS.map(m => `<button data-m="${m.k}"><div class="cube" style="background:${m.sw}"></div><span>${m.name}</span></button>`).join('');
-$('#mats').onclick = async e => {
-  const b = e.target.closest('button'); if (!b) return;
-  await saveNow(); closePops(); newBlock(b.dataset.m); saveSoon();
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* ---------- screens: start -> carve -> finish -> stand -> expo ---------- */
+let screen = 'start', expoPage = 0, standSetup = false, noteAt = null;
+const LIGHTS = {
+  sun: { bg: 0x1f2227, key: [0xfff2e0, 2.3, [2.4, 4.2, 2.2]], hemi: [0xdfe8ff, 0x3a2f28, 0.55], rim: 0.7, floor: 0x2b2f35 },
+  shade: { bg: 0x1a231d, key: [0xd8ecd0, 0.9, [1.0, 5, -1.8]], hemi: [0xcfe8d0, 0x22301f, 1.0], rim: 0.35, floor: 0x25302a },
+  night: { bg: 0x0a0b0e, key: [0xffc77a, 3.4, [0.3, 5.5, 0.9]], hemi: [0x5a6a99, 0x0c0c0c, 0.12], rim: 0.45, floor: 0x14161a },
 };
-async function renderShelf() {
-  let all = [];
-  try { all = await DB.all(); } catch (e) {}
-  all.sort((a, b) => b.updated - a.updated);
-  $('#shelf').innerHTML = all.slice(0, 15).map(w => `<button data-id="${w.id}" class="${w.id === workId ? 'cur' : ''}">${w.thumb ? `<img src="${w.thumb}" alt="">` : ''}</button>`).join('');
+function applyLight(k) {
+  const L = LIGHTS[k] || LIGHTS.sun;
+  scene.background.setHex(L.bg); scene.fog.color.setHex(L.bg);
+  key.color.setHex(L.key[0]); key.intensity = L.key[1]; key.position.set(...L.key[2]);
+  hemi.color.setHex(L.hemi[0]); hemi.groundColor.setHex(L.hemi[1]); hemi.intensity = L.hemi[2];
+  rim.intensity = L.rim; floor.material.color.setHex(L.floor);
+  document.querySelectorAll('#standBar .chip[data-l]').forEach(b => b.classList.toggle('on', b.dataset.l === k));
 }
-$('#shelf').onclick = async e => {
-  const b = e.target.closest('button'); if (!b || b.dataset.id === workId) return;
-  await saveNow();
-  try { const w = await DB.get(b.dataset.id); if (w) { restore(w); lsSet('chokoku_cur', workId); } } catch (err) {}
-  closePops();
+function show(id, on) { const el = $(id); if (el) el.style.display = on ? '' : 'none'; }
+function setScreen(sc, opt = {}) {
+  screen = sc; closePops(); hideNote(); endPending(); cancelLP(); mode = null;
+  $('#startScr').classList.toggle('on', sc === 'start');
+  $('#expoScr').classList.toggle('on', sc === 'expo');
+  $('#finScr').classList.toggle('on', sc === 'finish');
+  $('#standBar').classList.toggle('on', sc === 'stand');
+  show('#tools', sc === 'carve'); show('#homeBtn', sc === 'carve'); show('#finBtn', sc === 'carve');
+  show('#gearBtn', sc === 'carve' || sc === 'start');
+  show('#backBtn', sc === 'stand' && !standSetup); show('#standTitle', sc === 'stand');
+  document.querySelectorAll('#standBar .chip[data-l]').forEach(b => b.style.display = standSetup ? '' : 'none');
+  show('#toExpo', standSetup);
+  applyLight(sc === 'stand' || sc === 'finish' ? wLight : 'sun');
+  if (sc === 'stand') $('#standTitle').textContent = `${wName || '無題'}　${wAuthor || ''}`;
+  if (sc === 'start') renderStart();
+  if (sc === 'expo') renderExpo();
+}
+async function renderStart() {
+  $('#startTheme').textContent = `展覧会のテーマ「${S.theme || '自由'}」`;
+  let d = null; const cur = lsGet('chokoku_cur');
+  if (cur) { try { d = await DB.get(cur); } catch (e) {} }
+  show('#contBtn', !!(d && !d.done));
+}
+$('#mats').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  audio(); newBlock(b.dataset.m); Object.assign(orb, { th: 0.62, ph: 1.2 }); userZoom = false; resize();
+  canSave = true; lsSet('chokoku_cur', workId); setTool('knife'); setScreen('carve'); saveSoon();
 };
+$('#contBtn').onclick = async () => {
+  const cur = lsGet('chokoku_cur'); let w = null;
+  try { w = await DB.get(cur); } catch (e) {}
+  if (!w) return;
+  audio(); restore(w); canSave = true; setTool('knife'); setScreen('carve');
+};
+$('#expoBtn').onclick = () => setScreen('expo');
+$('#homeBtn').onclick = async () => { await saveNow(); setScreen('start'); };
+$('#finBtn').onclick = () => { setScreen('finish'); $('#wName').value = wName; $('#wAuthor').value = wAuthor; };
+$('#finBack').onclick = () => setScreen('carve');
+$('#finOk').onclick = async () => {
+  wName = $('#wName').value.trim() || '無題'; wAuthor = $('#wAuthor').value.trim() || '名無し';
+  wDone = true; wLight = 'sun'; standSetup = true;
+  Object.assign(orb, { th: 0.62, ph: 1.18 });
+  setScreen('stand'); await saveNow();
+};
+document.querySelectorAll('#standBar .chip[data-l]').forEach(b => b.onclick = () => { wLight = b.dataset.l; applyLight(wLight); saveSoon(); });
+$('#toExpo').onclick = async () => { await saveNow(); standSetup = false; setScreen('expo'); };
+$('#backBtn').onclick = async () => { await saveNow(); setScreen('expo'); };
+$('#expoStart').onclick = () => setScreen('start');
+$('#pgPrev').onclick = () => { expoPage--; renderExpo(); };
+$('#pgNext').onclick = () => { expoPage++; renderExpo(); };
+async function renderExpo() {
+  $('#expoTitle').textContent = `テーマ「${S.theme || '自由'}」`;
+  let ms = [];
+  try { ms = await DB.allMeta(); } catch (e) {}
+  ms = ms.filter(m => m.done).sort((a, b) => (b.n - a.n) || (a.created - b.created));
+  $('#expoSub').textContent = `${ms.length}作品　付箋の多い順`;
+  const pages = Math.max(1, Math.ceil(ms.length / 12));
+  expoPage = Math.max(0, Math.min(pages - 1, expoPage));
+  const sl = ms.slice(expoPage * 12, expoPage * 12 + 12);
+  const tiers = [sl.slice(0, 2), sl.slice(2, 6), sl.slice(6, 12)];
+  $('#tiers').innerHTML = tiers.map((t, i) => `<div class="tier t${i}">${t.map(m => `<button class="wk" data-id="${esc(m.id)}">${m.thumb ? `<img src="${m.thumb}" alt="">` : '<img alt="">'}<span class="nm">${esc(m.name || '無題')}</span><span class="au">${esc(m.author || '')}</span>${m.n ? `<b class="cnt">${m.n}</b>` : ''}</button>`).join('')}</div>`).join('');
+  $('#tiers').style.display = ms.length ? '' : 'none'; $('#expoEmpty').style.display = ms.length ? 'none' : 'block';
+  $('#pgNo').textContent = `${expoPage + 1} / ${pages}`;
+  $('#pgPrev').style.visibility = expoPage > 0 ? '' : 'hidden'; $('#pgNext').style.visibility = expoPage < pages - 1 ? '' : 'hidden';
+}
+$('#tiers').onclick = async e => {
+  const b = e.target.closest('.wk'); if (!b) return;
+  let w = null; try { w = await DB.get(b.dataset.id); } catch (err) {}
+  if (!w) return;
+  restore(w); canSave = true; standSetup = false;
+  Object.assign(orb, { th: 0.62, ph: 1.18 }); userZoom = false; resize();
+  setScreen('stand');
+};
+
+/* ---------- sticky notes on the stand ---------- */
+const NOTE_COL = ['#ffd84a', '#9fe1cb', '#f4c0d1', '#b5d4f4'];
+function noteTop(n) { return [n.p[0] + n.n[0] * 0.09, n.p[1] + n.n[1] * 0.09 + 0.07, n.p[2] + n.n[2] * 0.09]; }
+function flagAt(x, y) {
+  for (let i = wNotes.length - 1; i >= 0; i--) { const t = toScreen(...noteTop(wNotes[i])); if (Math.hypot(x - t[0] - 12, y - t[1] + 7) < 24) return i; }
+  return -1;
+}
+function showNote(i) {
+  const n = wNotes[i], t = toScreen(...noteTop(n)), b = $('#bubble');
+  b.textContent = n.text; b.style.background = n.c; b.style.display = 'block';
+  b.style.left = Math.min(innerWidth - 230, Math.max(8, t[0] + 14)) + 'px'; b.style.top = Math.max(8, t[1] - 50) + 'px';
+}
+function hideNote() { $('#bubble').style.display = 'none'; }
+function openNoteInput(p) {
+  const g = gradAt(p); noteAt = { p: [p.x, p.y, p.z], n: [g.x, g.y, g.z] };
+  $('#noteText').value = ''; $('#noteModal').classList.add('on');
+  setTimeout(() => $('#noteText').focus(), 50);
+  SND.chip();
+}
+$('#noteNo').onclick = () => { $('#noteModal').classList.remove('on'); noteAt = null; };
+$('#noteOk').onclick = () => {
+  const t = $('#noteText').value.trim();
+  if (t && noteAt) { wNotes.push({ ...noteAt, text: t.slice(0, 40), c: NOTE_COL[wNotes.length % NOTE_COL.length], t: Date.now() }); saveNow(); SND.cut(); }
+  $('#noteModal').classList.remove('on'); noteAt = null;
+};
+
 const SL = [
   { k: 'depth', name: '深さ', min: 0.3, max: 3, st: 0.05, f: v => '×' + v.toFixed(2) },
   { k: 'grain', name: '木目', min: 0, max: 1, st: 0.05, f: v => Math.round(v * 100) },
@@ -1014,6 +1219,8 @@ const SL = [
 $('#sliders').innerHTML = SL.map(s => `<label class="row"><span>${s.name}</span><input id="s_${s.k}" type="range" min="${s.min}" max="${s.max}" step="${s.st}" value="${S[s.k]}"><b id="v_${s.k}">${s.f(S[s.k])}</b></label>`).join('');
 for (const s of SL) $('#s_' + s.k).oninput = e => { S[s.k] = +e.target.value; $('#v_' + s.k).textContent = s.f(S[s.k]); lsSet('chokoku_set', S); };
 $('#resRow').insertAdjacentHTML('beforeend', [72, 96, 128].map(r => `<button data-r="${r}" class="${S.res === r ? 'on' : ''}">${r}</button>`).join(''));
+$('#themeIn').value = S.theme || '';
+$('#themeIn').oninput = e => { S.theme = e.target.value; lsSet('chokoku_set', S); if (screen === 'start') $('#startTheme').textContent = `展覧会のテーマ「${S.theme || '自由'}」`; };
 $('#resRow').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.res = +b.dataset.r; lsSet('chokoku_set', S); $('#resRow').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };
 
 /* ---------- tools + pen color ---------- */
@@ -1107,6 +1314,8 @@ function drawOverlay(now, dt) {
     seg(f.p0, f.p1, `rgba(255,236,190,${k})`, 1 + 6 * k);
   }
   // hints, no words
+  if (screen === 'stand') drawFlags(now);
+  if (screen !== 'carve') return;
   if (cuts === 0 && !mode && !pend && bb && tool === 'knife') {
     const c = toScreen(0, 0.05, 0), top = toScreen(0, BLK.y1, 0), s = Math.abs(c[1] - top[1]) * 0.9;
     const ph = (now / 3200) % 1, al = Math.min(1, ph * 4) * (1 - Math.max(0, ph - 0.85) / 0.15);
@@ -1128,11 +1337,33 @@ function drawOverlay(now, dt) {
   }
 }
 
+function drawFlags(now) {
+  const C = cam.position;
+  for (const n of wNotes) {
+    const b = toScreen(...n.p), t = toScreen(...noteTop(n));
+    const d = new THREE.Vector3(n.p[0] + n.n[0] * h * 2, n.p[1] + n.n[1] * h * 2, n.p[2] + n.n[2] * h * 2).sub(C), dist = d.length();
+    const hit = march(C, d.normalize()), vis = !(hit < dist - h * 2);
+    oc.globalAlpha = vis ? 1 : 0.22;
+    oc.strokeStyle = 'rgba(255,255,255,.85)'; oc.lineWidth = 2; oc.beginPath(); oc.moveTo(b[0], b[1]); oc.lineTo(t[0], t[1]); oc.stroke();
+    oc.fillStyle = '#fff'; oc.beginPath(); oc.arc(b[0], b[1], 2.5, 0, 6.29); oc.fill();
+    oc.fillStyle = n.c; oc.fillRect(t[0], t[1] - 15, 24, 16);
+    oc.strokeStyle = 'rgba(0,0,0,.25)'; oc.lineWidth = 1; oc.strokeRect(t[0], t[1] - 15, 24, 16);
+    oc.globalAlpha = 1;
+  }
+  if (!wNotes.length && !mode) {
+    const c = toScreen(0, -0.1, 0), k = (now / 1600) % 1;
+    oc.strokeStyle = 'rgba(255,216,74,.85)'; oc.lineWidth = 4;
+    oc.beginPath(); oc.arc(c[0], c[1], 20, -Math.PI / 2, -Math.PI / 2 + Math.min(1, k * 1.4) * 6.283); oc.stroke();
+    oc.fillStyle = 'rgba(255,255,255,.55)'; oc.beginPath(); oc.arc(c[0], c[1], 10, 0, 6.29); oc.fill();
+  }
+}
+
 /* ---------- loop ---------- */
 function dropChunk(c, i) { scene.remove(c.m); c.m.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); chunks.splice(i, 1); }
 let last = performance.now(), meltAcc = 0, meltN = 0;
 function tick(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (screen === 'finish') orb.th += dt * 0.5;
   placeCam();
   for (let i = chunks.length - 1; i >= 0; i--) {
     const c = chunks[i]; c.t += dt;
@@ -1163,7 +1394,7 @@ function tick(now) {
     if (dPos[i * 3 + 1] < FLOOR_Y + 0.01) { dPos[i * 3 + 1] = FLOOR_Y + 0.01; dVel[i * 3] *= 0.5; dVel[i * 3 + 1] = 0; dVel[i * 3 + 2] *= 0.5; }
   }
   dGeo.attributes.position.needsUpdate = true;
-  if (mat === 'ice' && S.melt > 0 && bb && !mode && !pend && !document.hidden) {
+  if (screen === 'carve' && mat === 'ice' && S.melt > 0 && bb && !mode && !pend && !document.hidden) {
     meltAcc += dt;
     if (meltAcc > 1.6) {
       meltAcc = 0; meltStep(); meltN++;
@@ -1184,12 +1415,14 @@ resize(); placeCam();
   let w = null;
   const cur = lsGet('chokoku_cur');
   if (cur) { try { w = await DB.get(cur); } catch (e) {} }
-  if (w) { try { restore(w); } catch (e) { w = null; } }
+  if (w && !w.done) { try { restore(w); } catch (e) { w = null; } } else w = null;
   if (!w) newBlock('wood');
+  canSave = false;
+  setScreen('start');
   requestAnimationFrame(tick);
 })();
-addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
-window.__ck = { get handle() { return pend ? handleScreen() : null; }, S, cutIn(a, b, L, tilt = 0) { placeCam(); const p0 = toScreen(...a), p1 = toScreen(...b); pend = makePending(p0, p1); if (!pend) return 'nopend'; const d = pend.D0.clone().multiplyScalar(Math.cos(tilt)).addScaledVector(pend.w, Math.sin(tilt)); const F2 = pend.M.clone().addScaledVector(d, L); pend.hs = toScreen(F2.x, F2.y, F2.z); refreshPend(); runPreview(); const n = prevMeshes.length; const sl = pend.sl; const info = sl ? { n, L: sl.L, ae: Array.from(sl.ae).slice(0, 48).map(v => +v.toFixed(3)), dn: sl.dn.map(v => +v.toFixed(2)), u: sl.u.map(v => +v.toFixed(2)), M: sl.M.map(v => +v.toFixed(2)), s: [sl.s0, sl.s1, sl.e0, sl.e1].map(v => +v.toFixed(2)), D0: pend.D0.toArray().map(v => +v.toFixed(2)) } : { n, nosl: 1, hs: pend.hs }; if (sl) commitCut(sl); endPending(); return JSON.stringify(info); }, dbgNormal() { main.material = new THREE.MeshNormalMaterial({ flatShading: true }); }, get strokes() { return strokes; }, penAt(pts) { placeCam(); curStroke = null; for (const q of pts) { const sp = toScreen(...q); penPoint(sp[0], sp[1], -1); } if (curStroke) showStroke(curStroke); curStroke = null; saveSoon(); }, get bb() { return bb; }, get F() { return F; }, get chunks() { return chunks; }, orb, newBlock, inside() { let n = 0; for (let i = 0; i < NN; i++) if (F[i] < 0) n++; return n; }, render() { placeCam(); R.render(scene, cam); }, step(t) { tick(performance.now() + t); } };
+addEventListener('visibilitychange', () => { if (document.hidden && screen !== 'start' && screen !== 'expo') saveNow(); });
+window.__ck = { get dbg() { return { mode, lp: !!lp, lpMoved: lp && lp.moved, screen }; }, setScreen, get screen() { return screen; }, get notes() { return wNotes; }, addNote(q, t) { noteAt = { p: q, n: gradAt(new THREE.Vector3(...q)).toArray() }; $('#noteText').value = t; $('#noteOk').onclick(); }, get handle() { return pend ? handleScreen() : null; }, S, cutIn(a, b, L, tilt = 0) { placeCam(); const p0 = toScreen(...a), p1 = toScreen(...b); pend = makePending(p0, p1); if (!pend) return 'nopend'; const d = pend.D0.clone().multiplyScalar(Math.cos(tilt)).addScaledVector(pend.w, Math.sin(tilt)); const F2 = pend.M.clone().addScaledVector(d, L); pend.hs = toScreen(F2.x, F2.y, F2.z); refreshPend(); runPreview(); const n = prevMeshes.length; const sl = pend.sl; const info = sl ? { n, L: sl.L, ae: Array.from(sl.ae).slice(0, 48).map(v => +v.toFixed(3)), dn: sl.dn.map(v => +v.toFixed(2)), u: sl.u.map(v => +v.toFixed(2)), M: sl.M.map(v => +v.toFixed(2)), s: [sl.s0, sl.s1, sl.e0, sl.e1].map(v => +v.toFixed(2)), D0: pend.D0.toArray().map(v => +v.toFixed(2)) } : { n, nosl: 1, hs: pend.hs }; if (sl) commitCut(sl); endPending(); return JSON.stringify(info); }, dbgNormal() { main.material = new THREE.MeshNormalMaterial({ flatShading: true }); }, get strokes() { return strokes; }, penAt(pts) { placeCam(); curStroke = null; for (const q of pts) { const sp = toScreen(...q); penPoint(sp[0], sp[1], -1); } if (curStroke) showStroke(curStroke); curStroke = null; saveSoon(); }, get bb() { return bb; }, get F() { return F; }, get chunks() { return chunks; }, orb, newBlock, inside() { let n = 0; for (let i = 0; i < NN; i++) if (F[i] < 0) n++; return n; }, render() { placeCam(); R.render(scene, cam); }, step(t) { tick(performance.now() + t); } };
 }
 </script>
 </body>
