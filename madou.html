@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>彫刻魔導士の戦い</title>
+<meta name="claude:search" content="兵を彫ってアニメを付け、攻めてくる悪魔像から工房を守る3Dアクションゲーム。準備の時間に荒野と工房を行き来し、時間が来たら兵に宿って戦う。左右のパッドは自分で組む。ゲームの中に仕様書のページがある。">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@700;800&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap">
+<link rel="stylesheet" href="madou/style.css?v=3a8131ba20b1"></head><body>
+<canvas id="v" aria-label="荒野"></canvas>
+<div id="hud">
+  <canvas id="map" width="224" height="224" aria-hidden="true"></canvas>
+  <div id="mid"><div id="phase"></div><div id="house"><i></i></div></div>
+  <div id="btns"><button id="bSpec">仕様書</button><button id="bTune" aria-label="調整">⚙</button></div>
+  <div id="arrow"><i></i><b></b></div>
+  <div id="soul"><span></span><div><i></i></div></div>
+  <div id="acts"></div>
+</div>
+<div id="stick"><i></i></div>
+<div id="pads"></div>
+<div id="tune"></div>
+<div id="pick"></div>
+<div id="spec"></div>
+<div id="shop"><iframe id="fT" title="工房"></iframe><div id="shopBar"><b id="shopT"></b><button id="shopOut">荒野へ戻る</button></div><div id="ask"><div><p>まだ保存していません</p><button data-a="save">保存して戻る</button><button data-a="go">保存しないで戻る</button><button data-a="stay">工房に残る</button></div></div></div>
+<div id="err"></div>
+<script src="vendor/three.min.js?v=170c6789f432"></script>
+<script src="shared/project-data.js?v=bee291e8a4e1"></script>
+<script src="shared/storage.js?v=a551dd3e6396"></script>
+<script src="shared/input.js?v=5c8ce66cf4c1"></script>
+<script src="shared/templates.js?v=264bc2cc2f12"></script>
+<script src="shared/paint-cut.js?v=5966d010acb5"></script>
+<script src="shared/bones.js?v=a13370f37c9a"></script>
+<script src="shared/stress-rec.js?v=fec81ab6cd4b"></script>
+<script src="shared/stress-ui.js?v=b59401360f96"></script>
+<script src="madou/body.js?v=39152bf2bcf2"></script>
+<script src="madou/demon.js?v=7ab433a5022a"></script>
+<script src="madou/pads.js?v=f7cb1ddf2fbb"></script>
+<script src="madou/spec.js?v=753390fd64c3"></script>
+<script src="madou/app.js?v=304133fce336"></script>
+</body></html>
