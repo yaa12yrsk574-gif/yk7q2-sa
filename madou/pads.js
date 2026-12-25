@@ -4,7 +4,7 @@ window.MadouPads = (() => {
   const leaf = b => ({ b: b || {} }), el = (t, c, p) => { const e = document.createElement(t); if (c) e.className = c; if (p) p.appendChild(e); return e; };
   const fxDef = () => ({ type: 'none', color: '#8fc4ff', size: 1, speed: 14, life: 0.8 });
   const base = acts => { const a = acts.find(x => /^attack/.test(x.slot)) || acts.find(x => !['idle', 'walk', 'run'].includes(x.slot)); return { L: leaf({ stick: { act: 'move' } }), R: leaf(a ? { tap: { act: a.name, fx: fxDef() } } : {}) }; };
-  function create(opt) { // opt: {root, fire(bind, info), move(x,y), tune()}
+  function create(opt) { // opt: {root, fire(bind, info), tune(), look(dx,dy) スティックのない所のドラッグ}
     let conf = null, acts = [], edit = false, sel = null, judge = 'tap', fxi = 'size', onChange = () => {}; const root = opt.root, box = { L: el('div', 'pad L', root), R: el('div', 'pad R', root) }, ed = el('div', 'pedit', root), live = new Map(); let cells = [];
     const actName = n => n === 'move' ? '移動' : n;
     function each(n, r, side, par, key, f) { if (n.d) { const v = n.d === 'v', k = n.k; each(n.a, v ? [r[0], r[1], r[2] * k, r[3]] : [r[0], r[1], r[2], r[3] * k], side, n, 'a', f); each(n.c, v ? [r[0] + r[2] * k, r[1], r[2] * (1 - k), r[3]] : [r[0], r[1] + r[3] * k, r[2], r[3] * (1 - k)], side, n, 'c', f); f(null, r, side, n); } else f(n, r, side, par, key); }
@@ -27,7 +27,7 @@ window.MadouPads = (() => {
     function down(e, side) { let B = box[side].getBoundingClientRect(), u = (e.clientX - B.left) / B.width, v = (e.clientY - B.top) / B.height, c = cells.find(x => x.side === side && u >= x.r[0] && u <= x.r[0] + x.r[2] && v >= x.r[1] && v <= x.r[1] + x.r[3]); if (!c) return;
       if (edit && !(sel && sel.n === c.n)) { sel = c; const k = JUDGE.find(([k]) => c.n.b[k]); judge = k ? k[0] : 'tap'; draw(); drawEdit(); c = sel = cells.find(x => x.n === c.n); }
       box[side].setPointerCapture(e.pointerId); const now = performance.now(), cn = c.n; cn._n = now - (cn._t || 0) < 380 ? (cn._n || 0) + 1 : 1; const p = { c, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: now, held: false, R: Math.min(56, B.width * 0.3) }; live.set(e.pointerId, p); c.e.classList.add('hit'); }
-    function mv(e) { const p = live.get(e.pointerId); if (!p) return; p.x = e.clientX; p.y = e.clientY; }
+    function mv(e) { const p = live.get(e.pointerId); if (!p) return; if (opt.look && !edit && !p.c.n.b.stick) opt.look(e.clientX - p.x, e.clientY - p.y); p.x = e.clientX; p.y = e.clientY; }
     function up(e, cancel) { const p = live.get(e.pointerId); if (!p) return; live.delete(e.pointerId); p.c.e.classList.remove('hit'); const kn = p.c.e.querySelector('.knob'); if (kn) kn.style.transform = ''; const b = p.c.n.b, dt = (performance.now() - p.t0) / 1000, dx = p.x - p.x0, dy = p.y - p.y0, d = Math.hypot(dx, dy); if (p.held) opt.fire(null, { end: true, id: e.pointerId }); if (cancel) return;
       p.c.n._t = performance.now(); if (d > 26 && dt < 0.32) { const k = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'); if (b[k]) { opt.fire(b[k], { kind: k }); return; } }
       if (d < 20 && dt < opt.tune().holdSec) { if (b.multi && p.c.n._n >= 3) { opt.fire(b.multi, { kind: 'multi' }); return; } if (b.tap) { opt.fire(b.tap, { kind: 'tap' }); return; } } if (b.release && dt >= opt.tune().holdSec) opt.fire(b.release, { kind: 'release', charge: Math.min(1, dt / 1.5) }); }
@@ -35,5 +35,5 @@ window.MadouPads = (() => {
     function tick() { let mx = 0, my = 0; for (const [id, p] of live) { const b = p.c.n.b, dx = p.x - p.x0, dy = p.y - p.y0, d = Math.hypot(dx, dy), k = d ? Math.min(1, d / p.R) / d : 0, sx = dx * k, sy = dy * k; if (b.stick) { const kn = p.c.e.querySelector('.knob'); if (kn) kn.style.transform = `translate(${sx * p.R * 0.6}px,${sy * p.R * 0.6}px)`; if (Math.hypot(sx, sy) > 0.14) { if (b.stick.act === 'move') { mx += sx; my += sy; } else if (Math.hypot(sx, sy) > 0.55) opt.fire(b.stick, { kind: 'stick', x: sx, y: sy }); } }
         if (b.hold && !p.held && d < 24 && (performance.now() - p.t0) / 1000 >= opt.tune().holdSec) { p.held = true; opt.fire(b.hold, { kind: 'hold', id }); } } return [mx, my]; }
     return { base, tick, fxDef, set(c, a, ch) { conf = c; acts = a; onChange = ch || (() => {}); sel = null; draw(); drawEdit(); }, edit(v) { edit = v; root.classList.toggle('editing', v); if (!v) sel = null; else if (!sel && cells.length) { sel = cells.find(c => c.side === 'R') || cells[0]; const k = JUDGE.find(([k]) => sel.n.b[k]); judge = k ? k[0] : 'tap'; } draw(); drawEdit(); }, get editing() { return edit; }, clear() { live.clear(); cells.forEach(c => c.e.classList.remove('hit')); } }; }
-  return { create, base };
+  return { create, base, fx: fxDef };
 })();

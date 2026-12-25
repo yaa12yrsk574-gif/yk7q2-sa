@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>彫刻魔導士の戦い</title>
+<meta name="claude:search" content="木の部品をつないで兵を組み、攻めてくる悪魔像から工房を守る3Dアクションゲーム。倒した悪魔像の部品を拾い、曲げて、つなぎ直して、技を直してまた守る。ゲームの中に仕様書のページがある。">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@700;800&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap">
+<link rel="stylesheet" href="madou/style.css?v=3a8131ba20b1"><link rel="stylesheet" href="madou2/style.css?v=332b6d7db7cb"></head><body>
+<canvas id="v" aria-label="荒野"></canvas>
+<div id="hud">
+  <canvas id="map" width="224" height="224" aria-hidden="true"></canvas>
+  <div id="mid"><div id="phase"></div><div id="house"><i></i></div></div>
+  <div id="btns"><button id="bSpec">仕様書</button><button id="bTune" aria-label="調整">⚙</button></div>
+  <div id="arrow"><i></i><b></b></div>
+  <div id="cross"></div><div id="lock"><div><i></i></div></div>
+  <div id="soul"><span></span><div><i></i></div></div>
+  <div id="acts"></div>
+</div>
+<div id="stick"><i></i></div>
+<div id="pads"></div>
+<div id="tune"></div>
+<div id="pick"></div>
+<div id="shop"></div>
+<div id="spec"></div>
+<div id="err"></div>
+<script src="vendor/three.min.js?v=170c6789f432"></script>
+<script src="shared/stress-rec.js?v=fec81ab6cd4b"></script>
+<script src="shared/stress-ui.js?v=b59401360f96"></script>
+<script src="madou/pads.js?v=dd8e21fed775"></script>
+<script src="madou2/parts.js?v=99e6268b00a9"></script>
+<script src="madou2/shop.js?v=b4fab843536f"></script>
+<script src="madou2/spec.js?v=9aab117ba5f5"></script>
+<script src="madou2/app.js?v=a0e4f2c72ad5"></script>
+</body></html>
